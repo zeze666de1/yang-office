@@ -124,7 +124,7 @@ function Settings({ item, store }: { item: WorkshopItem; store: Workshop }) {
           </Button>
         </>
       )
-    default:
+    case '发现':
       return null
   }
 }

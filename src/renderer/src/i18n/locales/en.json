@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "Yang Office",
+    "returnToBuilding": "Back to the office",
+    "updates": {
+      "title": "Version and updates",
+      "manual": "Download a new installer from GitHub Releases. The app does not download or install updates automatically.",
+      "open": "Open releases",
+      "restart": "Restart Yang Office"
+    }
+  },
   "queueBatch": {
     "changed": "The queue changed. Check the latest messages and try again.",
     "stopping": "Wait for the agent to stop before sending the queue.",
@@ -3504,7 +3514,6 @@
       "df1d56bf87": "The workspace shell hit an error.",
       "9e0b441a91": "Toggle right sidebar",
       "e81217c1b7": "Hide App Name",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Application menu",
       "caea5b51b9": "Restart now",
       "0a9e810705": "Changes won't be saved until restart. Your previous tabs are safe on disk.",
@@ -9233,7 +9242,6 @@
           "selectedProjects_other": "{{count}} projects"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Restart Orca",
           "29c56f30ee": "Check for Updates",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

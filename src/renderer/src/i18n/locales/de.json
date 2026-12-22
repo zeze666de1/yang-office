@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "Yang Office",
+    "returnToBuilding": "Zurück ins Büro",
+    "updates": {
+      "title": "Version und Updates",
+      "manual": "Lade das neue Installationsprogramm von GitHub Releases herunter. Die App lädt Updates nicht automatisch herunter und installiert sie auch nicht automatisch.",
+      "open": "Releases öffnen",
+      "restart": "Yang Office neu starten"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Verbinde dich mit dem SSH-Host dieses Arbeitsbereichs und versuche es erneut.",
     "sshUnavailable": "Der Terminalstart ist auf diesem SSH-Host nicht verfügbar. Öffne ein Terminal im Arbeitsbereich und starte den Agenten dort.",
@@ -3489,7 +3499,6 @@
       "df1d56bf87": "In der Arbeitsbereichs-Shell ist ein Fehler aufgetreten.",
       "9e0b441a91": "Rechte Seitenleiste ein-/ausblenden",
       "e81217c1b7": "App-Namen ausblenden",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Anwendungsmenü",
       "caea5b51b9": "Jetzt neu starten",
       "0a9e810705": "Änderungen werden erst nach einem Neustart gespeichert. Die bisherigen Tabs sind sicher auf dem Datenträger gespeichert.",
@@ -9210,7 +9219,6 @@
           "selectedProjects_other": "{{count}} Projekte"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca neu starten",
           "29c56f30ee": "Nach Updates suchen",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

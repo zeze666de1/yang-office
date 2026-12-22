@@ -3,7 +3,7 @@
 import * as React from 'react'
 import * as PopoverPrimitive from 'radix-ui/popover'
 import { useComposedRefs } from 'radix-ui/internal'
-import { cva } from 'class-variance-authority'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/class-names'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
@@ -38,6 +38,11 @@ const popoverToneVariants = cva('', {
       // Why --foreground: the fill follows a theme's --popover, so text-foreground labels inside must follow its pair.
       panel:
         'overflow-hidden rounded-[10px] border border-panel-border bg-panel-surface p-0 text-popover-foreground [--foreground:var(--popover-foreground)] shadow-[0_22px_52px_rgba(0,0,0,0.16),0_5px_14px_rgba(0,0,0,0.08)] dark:shadow-[0_22px_52px_rgba(0,0,0,0.62),0_5px_14px_rgba(0,0,0,0.38)]'
+    },
+    surface: {
+      'yang-paper': 'yo-paper',
+      'yang-deliveries': 'yo-paper scrollbar-sleek space-y-2 overflow-auto',
+      'session-facts': 'scrollbar-sleek space-y-2 overflow-y-auto text-xs'
     }
   }
 })
@@ -145,11 +150,13 @@ function PopoverContent({
   onWheel,
   onWheelCapture,
   ref: forwardedRef,
+  surface,
   tone = 'default',
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content> & {
   portalContainer?: HTMLElement | null
   wheelScroll?: boolean
+  surface?: VariantProps<typeof popoverToneVariants>['surface']
   /** `inverted` styles callouts. `menu` matches dropdown menus for search pickers. */
   tone?: PopoverTone
 }) {
@@ -207,7 +214,7 @@ function PopoverContent({
               // Match dropdown surface/border/shadow tokens so popovers remain distinct from the dark canvas.
               className={cn(
                 'z-[60] outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
-                popoverToneVariants({ tone }),
+                popoverToneVariants({ tone, surface }),
                 wheelScroll && 'popover-wheel-scroll',
                 className
               )}

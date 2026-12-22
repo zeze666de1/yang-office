@@ -2,16 +2,39 @@ import { Suspense, useState, type ReactNode } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
 import { GameArt } from '../illustration'
+import { markdownPlainText } from '../../../../../shared/markdown/markdown-plain-text'
 import { hint, row } from '../company/elements'
 import { dateLabel } from '../history/reader'
 import { useDailyPaper } from './use-daily-paper'
 
 const PaperMarkdown = lazy(() => import('./PaperMarkdown'))
 
+/** Quote the lead from the same redacted edition the reader opens. No second request or bot turn. */
+export function PaperLead({ text }: { text: string }) {
+  const lines = text
+    .slice(0, 2048)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+  const lead =
+    lines.find((line) => line.startsWith('**') && line.includes('**', 2)) ??
+    lines.find((line) => !line.startsWith('#') && /[。！？.!?]$/u.test(line))
+  const excerpt = lead && markdownPlainText(lead)
+  return excerpt ? (
+    <p className="line-clamp-2 text-sm leading-relaxed wrap-anywhere" data-testid="yang-paper-lead">
+      <b>发现岗摘报 · </b>
+      {excerpt}
+    </p>
+  ) : null
+}
+
 export function PaperContents({ text }: { text: string }) {
   return (
     <Suspense
-      fallback={<p className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere">{text}</p>}
+      fallback={
+        <p className="scrollbar-sleek max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere">
+          {text}
+        </p>
+      }
     >
       <PaperMarkdown text={text} />
     </Suspense>
@@ -48,7 +71,7 @@ export function DailyPaper({
           <Button
             size="sm"
             variant="ghost"
-            className="ga-button px-3 text-[#173459]"
+            surface="office"
             aria-expanded={open}
             onClick={() => show(!open)}
           >
@@ -93,6 +116,7 @@ export function DailyPaper({
           </Button>
         )}
       </div>
+      {ready && !open && <PaperLead text={ready.text} />}
       {!linked && result && (
         <p className={hint}>选择已有的本机文件夹，每天只读当天的 {today}.md，不发到群里。</p>
       )}

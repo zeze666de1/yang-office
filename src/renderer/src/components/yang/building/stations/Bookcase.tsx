@@ -50,7 +50,7 @@ export function Bookcase({
   const selected = eligible.find((p) => p.id === owner)
   return (
     <Dialog open onOpenChange={close}>
-      <DialogContent className="yo-paper max-w-[92vw] sm:max-w-md">
+      <DialogContent surface="yang-paper" className="max-w-[92vw] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>环形书架</DialogTitle>
           <DialogDescription>

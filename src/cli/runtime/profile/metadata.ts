@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
 import { desktopUserDataPath } from '../../../shared/app-lifecycle/identity/desktop-user-data-path'
+import { resolveDesktopProfile } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import {
   findTransport,
   getRuntimeMetadataPath,
@@ -77,7 +78,18 @@ export function getDefaultUserDataPath(
 ): string {
   const isDev = env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1'
   const override = env.ORCA_USER_DATA_PATH || (isDev ? env.ORCA_DEV_USER_DATA_PATH : undefined)
-  return desktopUserDataPath(isDev, platformAppDataPath(platform, homeDir, env), homeDir, override)
+  const appData = platformAppDataPath(platform, homeDir, env)
+  const profile = resolveDesktopProfile({
+    requested: desktopUserDataPath(isDev, appData, homeDir, override),
+    fallback: desktopUserDataPath(isDev, appData, homeDir),
+    appData,
+    home: homeDir,
+    platform
+  })
+  if (!profile) {
+    throw new Error('The Yang Office profile points to an Orca profile.')
+  }
+  return profile.path
 }
 
 /** The packaged app's own default profile, ignoring any CLI override. */

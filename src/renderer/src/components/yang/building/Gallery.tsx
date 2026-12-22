@@ -35,9 +35,8 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '没能打开这一版')
-    } finally {
-      lock(false)
     }
+    lock(false)
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">

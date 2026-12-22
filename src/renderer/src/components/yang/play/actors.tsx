@@ -172,7 +172,7 @@ export function Conversation({ actor, room, screen, profile }: ActorProps) {
               <Button
                 key={index}
                 size="xs"
-                className={i === 0 ? 'ga-button' : undefined}
+                surface={i === 0 ? 'office' : undefined}
                 variant="secondary"
                 onClick={() => {
                   setChoice(index)

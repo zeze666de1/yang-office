@@ -86,16 +86,20 @@ export function frozenDelivery(rows: readonly Delivery[], source: DeliverySource
 }
 
 /** The explicit receipt action names one current file, even if several replies linked it. */
+export function copyGroupKey(source: DeliverySource) {
+  return JSON.stringify([
+    source.room,
+    source.original.startsWith('data:') ? source.operation : source.original
+  ])
+}
+
 export function pendingCopies(sources: readonly DeliverySource[], saved: readonly Delivery[]) {
   const byPath = new Map<string, DeliverySource[]>()
   for (const source of sources) {
     if (frozenDelivery(saved, source)) {
       continue
     }
-    const key = JSON.stringify([
-      source.room,
-      source.original.startsWith('data:') ? source.operation : source.original
-    ])
+    const key = copyGroupKey(source)
     const entries = byPath.get(key) ?? []
     entries.push(source)
     byPath.set(key, entries)

@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "Yang Office",
+    "returnToBuilding": "Volver a la oficina",
+    "updates": {
+      "title": "Versión y actualizaciones",
+      "manual": "Descarga el nuevo instalador desde la página de versiones de GitHub. La aplicación no descarga ni instala actualizaciones automáticamente.",
+      "open": "Ver versiones",
+      "restart": "Reiniciar Yang Office"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "Conéctate al host SSH de este espacio de trabajo e inténtalo de nuevo.",
     "sshUnavailable": "El inicio en terminal no está disponible en este host SSH. Abre un terminal en el espacio de trabajo e inicia el agente allí.",
@@ -2496,7 +2506,6 @@
       "df1d56bf87": "La vista del espacio de trabajo tuvo un error.",
       "9e0b441a91": "Alternar barra lateral derecha",
       "e81217c1b7": "Ocultar nombre de la aplicación",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "Menú de aplicaciones",
       "caea5b51b9": "Reiniciar ahora",
       "0a9e810705": "Hasta que reinicies, los cambios no se guardarán. Tus pestañas anteriores siguen guardadas en disco.",
@@ -8321,7 +8330,6 @@
           "selectedProjects_many": "{{count}} proyectos"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Reiniciar Orca",
           "29c56f30ee": "Buscar actualizaciones",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

@@ -39,7 +39,9 @@ export function Replies({ seat, row, onProject, onDelivery }: Props) {
             </Button>
           </div>
           {event.answer && (
-            <p className="max-h-40 overflow-auto whitespace-pre-wrap break-all">{event.answer}</p>
+            <p className="scrollbar-sleek max-h-40 overflow-auto whitespace-pre-wrap break-all">
+              {event.answer}
+            </p>
           )}
           {event.files.map((file) => (
             <div className="mt-1 border-t pt-1" key={file.id}>
@@ -95,7 +97,7 @@ function excerpt(line?: string): string {
 export function References({ source }: { source: KnowledgeContext }) {
   const lines = source.text.split('\n')
   return (
-    <div className="max-h-40 space-y-1 overflow-auto break-all">
+    <div className="scrollbar-sleek max-h-40 space-y-1 overflow-auto break-all">
       {source.references.map(({ sourceId, title, reference }, index) => (
         <details key={JSON.stringify([sourceId, reference])}>
           <summary className="cursor-pointer font-semibold">{title}</summary>

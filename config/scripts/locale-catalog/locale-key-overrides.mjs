@@ -202,11 +202,6 @@ const BASE_LOCALE_KEY_OVERRIDES = {
     zh: 'Discord',
     ja: 'Discord'
   },
-  'auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1': {
-    ko: 'Orca 다시 시작',
-    zh: '重启 Orca',
-    ja: 'Orca を再起動'
-  },
   'auto.components.sidebar.workspace.status.5f9ca31a84': {
     ko: '대기 중',
     zh: '等待中',

@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -5,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { BotGroupRoomTools } from '@/components/bots/BotGroupChat'
 import { readBotGroupDisplayTurn } from '../../../../shared/bots/bot-group'
 import type { DeliveryRequest, DeliverySource } from '../../../../shared/yang-deliveries'
-import { deliverySources, pendingCopies } from './chat/delivery-sources'
+import { copyGroupKey, deliverySources, pendingCopies } from './chat/delivery-sources'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { DeliveryUse } from './DeliveryUse'
 import { TextProof } from './TextProof'
@@ -56,9 +57,8 @@ export function GroupDeliveries({
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '未能核实留版。')
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   if (!saved.length && !missing.length) {
     return null
@@ -74,13 +74,14 @@ export function GroupDeliveries({
       <PopoverContent
         align="end"
         data-yo-portal="deliveries"
-        className="yo-paper scrollbar-sleek max-h-[65vh] w-96 max-w-[90vw] space-y-2 overflow-auto"
+        surface="yang-deliveries"
+        className="max-h-[65vh] w-96 max-w-[90vw]"
       >
         <p className="text-xs text-muted-foreground">
           留版跟着话题走。点「收件」只取下方所列文件的当前版本。
         </p>
-        {missing.map(([source, ...others], i) => (
-          <div key={i} className="flex items-center gap-2 text-xs">
+        {missing.map(([source, ...others]) => (
+          <div key={copyGroupKey(source)} className="flex items-center gap-2 text-xs">
             <span className="min-w-0 flex-1 break-all">
               {[...new Set([source, ...others].map((item) => item.author))].join('、')} ·{' '}
               {source.original.startsWith('data:') ? '生成图' : source.original}
@@ -108,7 +109,8 @@ export function GroupDeliveries({
         {saved.map((row) => (
           <div key={row.id} className="flex flex-wrap items-center gap-1 border-t pt-2 text-xs">
             <span className="min-w-0 basis-full break-all">
-              {row.author} · {row.filename} · {new Date(row.recorded).toLocaleString()}
+              {row.author} · {row.filename} ·{' '}
+              {new Date(row.recorded).toLocaleString(getIntlLocale())}
               {row.relays?.length ? (
                 <span className="block text-muted-foreground">
                   同版转交 · {[...new Set(row.relays.map((a) => a.author))].join('、')}

@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { FileText } from 'lucide-react'
@@ -21,15 +22,18 @@ export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
       <PopoverContent
         align="end"
         data-yo-portal="receipts"
-        className="yo-paper scrollbar-sleek max-h-[60vh] w-96 max-w-[90vw] overflow-y-auto p-3"
+        surface="yang-paper"
+        className="w-96 max-w-[90vw]"
       >
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">本次对话的交办记录</p>
-          <Button variant="ghost" size="xs" onClick={tools.refresh} disabled={tools.loading}>
-            刷新群
-          </Button>
+        <div className="scrollbar-sleek max-h-[60vh] overflow-y-auto p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium">本次对话的交办记录</p>
+            <Button variant="ghost" size="xs" onClick={tools.refresh} disabled={tools.loading}>
+              刷新群
+            </Button>
+          </div>
+          <ReceiptList tools={tools} />
         </div>
-        <ReceiptList tools={tools} />
       </PopoverContent>
     </Popover>
   )
@@ -113,7 +117,7 @@ function Receipt({
           >
             <span className="truncate">
               {row.adopted ? '已采用' : '留版'} · {row.filename} ·{' '}
-              {new Date(row.recorded).toLocaleTimeString()}
+              {new Date(row.recorded).toLocaleTimeString(getIntlLocale())}
             </span>
           </Button>
         ))}
@@ -123,9 +127,9 @@ function Receipt({
           <Button
             key={href}
             variant="ghost-inset"
-            size="sm"
+            size="xs"
             disabled={!resolved}
-            className="mt-1 h-auto w-full justify-start py-1.5 text-left text-xs whitespace-normal"
+            className="mt-1 h-auto min-h-7 w-full justify-start text-left whitespace-normal"
             onClick={() => openFile?.open(href, { destination: openFile.destinationFor(href) })}
           >
             <FileText />

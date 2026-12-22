@@ -71,6 +71,8 @@ class FakePostHog {
   }
 }
 
+// Exercise upstream policy against the in-memory SDK. The desktop policy itself stays off.
+vi.mock('./build-policy', () => ({ TELEMETRY_ENABLED: true }))
 vi.mock('posthog-node', () => ({
   PostHog: FakePostHog
 }))
@@ -413,6 +415,12 @@ describe('automatic account switch telemetry end-to-end client behavior', () => 
     })
 
     client.trackAppOpenedOnce()
+    // Windows reads the signing marker asynchronously before capturing app_opened.
+    await vi.waitFor(() => {
+      expect(fakeInstances[0]?.captured.some((message) => message.event === 'app_opened')).toBe(
+        true
+      )
+    })
 
     const fakeCut = {
       id: 'session-secret-123',

@@ -154,7 +154,7 @@ function Album({
                   variant={card?.id === p.id ? 'secondary' : 'ghost-inset'}
                   size="sm"
                   aria-pressed={card?.id === p.id}
-                  className="h-auto max-w-52 shrink-0 justify-start py-1 text-left"
+                  className="h-auto min-h-12 max-w-52 shrink-0 justify-start text-left"
                   onClick={() => select(p.id)}
                 >
                   <GrowthPortrait person={p} growth={p} className="size-10" />
@@ -198,8 +198,8 @@ function Album({
               ) : (
                 <div className="yang-grow-book">
                   <Badge specialty={specialty(card)} card={card} {...routes} />
-                  <Tabs key={card.id} defaultValue="works" className="min-w-0 gap-3">
-                    <div className="scrollbar-sleek overflow-x-auto">
+                  <Tabs key={card.id} defaultValue="works" className="min-w-0">
+                    <div className="scrollbar-sleek overflow-x-auto pb-1">
                       <TabsList aria-label="翻工牌" className="min-w-full" size="sm">
                         <TabsTrigger value="works">作品</TabsTrigger>
                         <TabsTrigger value="friends">交情</TabsTrigger>
@@ -208,44 +208,46 @@ function Album({
                         <TabsTrigger value="closet">换装</TabsTrigger>
                       </TabsList>
                     </div>
-                    <TabsContent value="works" className="space-y-3">
-                      {!source.rows && !source.problem && (
-                        <p role="status" className="text-xs text-muted-foreground">
-                          正在翻成品柜…
-                        </p>
-                      )}
-                      {bot && suggestions > 0 && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => openBotFromSidebar(bot, () => revealBotUpNext(bot.id))}
-                        >
-                          看看这位同事的 {suggestions} 条新建议
-                        </Button>
-                      )}
-                      <Works card={card} {...routes} />
-                      <div className="flex flex-wrap gap-2 border-t pt-3">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => (routes.onInvite ?? routes.onCompany)(card.id)}
-                        >
-                          邀入项目
-                        </Button>
-                        {card.rooms
-                          .filter((r) => r.seated && !r.archived)
-                          .slice(0, 2)
-                          .map((room) => (
-                            <Button
-                              className="max-w-full"
-                              key={room.id}
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => routes.onProject(room.id)}
-                            >
-                              <span className="truncate">{room.name}</span>
-                            </Button>
-                          ))}
+                    <TabsContent value="works">
+                      <div className="space-y-3">
+                        {!source.rows && !source.problem && (
+                          <p role="status" className="text-xs text-muted-foreground">
+                            正在翻成品柜…
+                          </p>
+                        )}
+                        {bot && suggestions > 0 && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => openBotFromSidebar(bot, () => revealBotUpNext(bot.id))}
+                          >
+                            看看这位同事的 {suggestions} 条新建议
+                          </Button>
+                        )}
+                        <Works card={card} {...routes} />
+                        <div className="flex flex-wrap gap-2 border-t pt-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => (routes.onInvite ?? routes.onCompany)(card.id)}
+                          >
+                            邀入项目
+                          </Button>
+                          {card.rooms
+                            .filter((r) => r.seated && !r.archived)
+                            .slice(0, 2)
+                            .map((room) => (
+                              <Button
+                                className="max-w-full"
+                                key={room.id}
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => routes.onProject(room.id)}
+                              >
+                                <span className="truncate">{room.name}</span>
+                              </Button>
+                            ))}
+                        </div>
                       </div>
                     </TabsContent>
                     <TabsContent value="friends">

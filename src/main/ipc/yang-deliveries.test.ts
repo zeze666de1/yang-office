@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
@@ -132,4 +133,76 @@ it('credits one edition when a colleague forwards it, but retains same-size revi
   expect(other).toHaveLength(3)
   expect(other[0].room).toBe('other')
   expect(other[0].relays).toBeUndefined()
+})
+
+it('keeps one immutable copy and every distinct receipt across concurrent saves and stale edits', async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'yang-versions-')))
+  const profile = join(base, 'profile')
+  await mkdir(join(base, 'home'))
+  installFakeAppEnvironment({ getPath: (name) => (name === 'home' ? join(base, 'home') : profile) })
+  initOrcaProfilePaths()
+  invalidateAuthorizedRootsCache()
+  const store = createSqliteTestStore(Store, { dataFile: join(profile, 'data.json') })
+  const original = join(base, '同稿.md')
+  await writeFile(original, '同版内容')
+  const save = (operation: string) =>
+    handleDelivery(store, {
+      action: 'save',
+      userSelected: true,
+      source: { room: 'lesson', original, operation, person: operation, author: operation }
+    })
+  await Promise.all(['first', 'second', 'third', 'second'].map(save))
+  const versions = await handleDelivery(store, { action: 'list' })
+  expect(versions).toHaveLength(1)
+  const [version] = versions
+  const { id, operation, relays } = version
+  expect([operation, ...(relays ?? []).map((item) => item.operation)].sort()).toEqual([
+    'first',
+    'second',
+    'third'
+  ])
+  const files = await readdir(join(profile, 'office-deliveries'), { withFileTypes: true })
+  expect(files.filter((file) => file.isDirectory()).map((file) => file.name)).toEqual([id])
+  const [adopted] = await handleDelivery(store, { action: 'adopt', id, value: true })
+  const edit = { action: 'useNote', id, previous: null, adopted: adopted.adopted }
+  const edits = await Promise.allSettled(
+    ['培训', '归档'].map((value) => handleDelivery(store, { ...edit, value }))
+  )
+  expect(edits.filter((entry) => entry.status === 'fulfilled')).toHaveLength(1)
+  await handleDelivery(store, { action: 'adopt', id, value: false })
+  await expect(handleDelivery(store, { ...edit, value: '迟到的修改' })).rejects.toThrow('已变化')
+  await expect(
+    handleDelivery(store, { action: 'preview', id, textInRoom: 'lesson' })
+  ).resolves.toMatchObject([{ previewText: '同版内容', adopted: null, useNote: null }])
+})
+
+it('migrates a pre-useNote delivery cabinet without resetting the adopted edition', async () => {
+  base = await realpath(await mkdtemp(join(tmpdir(), 'yang-migrate-')))
+  const profile = join(base, 'profile')
+  const root = join(profile, 'office-deliveries')
+  await mkdir(root, { recursive: true })
+  installFakeAppEnvironment({ getPath: () => profile })
+  initOrcaProfilePaths()
+  const store = createSqliteTestStore(Store, { dataFile: join(profile, 'data.json') })
+  const id = '4ddebe2a-4000-4e82-beda-99877feb9fff'
+  const db = new DatabaseSync(join(root, 'versions.sqlite'))
+  try {
+    db.exec(`CREATE TABLE delivery (id TEXT PRIMARY KEY,room TEXT,operation TEXT,person TEXT,
+      author TEXT,original TEXT,filename TEXT,bytes INTEGER,recorded INTEGER,adopted INTEGER,
+      UNIQUE(room,operation,original))`)
+    db.prepare(
+      "INSERT INTO delivery VALUES (?, 'lesson', 'first', 'bot', '质审', 'demo', '稿.md', 5, 123, 456)"
+    ).run(id)
+  } finally {
+    db.close()
+  }
+  await expect(
+    handleDelivery(store, {
+      action: 'useNote',
+      id,
+      adopted: 456,
+      previous: null,
+      value: '培训'
+    })
+  ).resolves.toMatchObject([{ id, adopted: 456, recorded: 123, useNote: '培训' }])
 })

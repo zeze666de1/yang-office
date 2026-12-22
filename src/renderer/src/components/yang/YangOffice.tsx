@@ -16,7 +16,7 @@ import { useCompany, useOfficePeople } from './company/roster'
 import { useGrowth } from './growth/use-growth'
 import { useOfficeInbox } from './chat/inbox-store'
 import { roomLayout } from './rooms/catalog'
-import { onOfficeVisit } from './building/route'
+import { onOfficeVisit, useDeskEscape } from './building/route'
 import { useBuilding, setBuilding } from './building/preferences'
 import { type Navigate, type Place, type Destination, spaces } from './building/places'
 import type { PhoneState } from './building/Phone'
@@ -170,7 +170,19 @@ export default function YangOffice(): React.JSX.Element {
       case 'brief':
         update({ ...target, desk: 'bench', subject: action === 'art' ? '画图' : extra.subject })
         return
-      default:
+      case 'bench':
+      case 'delivery':
+      case 'discovery':
+      case 'engines':
+      case 'gallery':
+      case 'gear':
+      case 'growth':
+      case 'history':
+      case 'knowledge':
+      case 'ledger':
+      case 'life':
+      case 'welcome':
+      case 'wiring':
         if ((action === 'delivery' || action === 'gallery') && fresh.length) {
           if (!extra.itemId) {
             setBuilding({ seen: Math.max(seen, ...deliveries.map((d) => d.recorded)), opened: [] })
@@ -189,27 +201,7 @@ export default function YangOffice(): React.JSX.Element {
     }
   })
   useEffect(() => onOfficeVisit(visit), [])
-  const onBack = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.key !== 'Escape' || open || !desk) {
-      return
-    }
-    if (
-      document.querySelector('[role="dialog"][data-state="open"],[role="menu"],[role="listbox"]')
-    ) {
-      return
-    }
-    if (
-      (event.target as HTMLElement | null)?.closest?.('input,textarea,[contenteditable="true"]')
-    ) {
-      return
-    }
-    close()
-  })
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => onBack(e)
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [])
+  useDeskEscape(!!desk && !open, close)
   const main = roomLayout(place.key).interactions[0]
   const loading = (
     <div className="yo-loading" role="status">
@@ -362,13 +354,14 @@ export default function YangOffice(): React.JSX.Element {
           <DialogContent
             showCloseButton={false}
             aria-describedby={undefined}
-            className="yo-paper yo-map gap-0 overflow-hidden p-0"
+            surface="yang-map"
+            className="overflow-hidden"
             onCloseAutoFocus={(event) => {
               event.preventDefault()
               nameRef.current?.focus({ preventScroll: true })
             }}
           >
-            <DialogTitle className="yo-cap">
+            <DialogTitle variant="yang-map">
               <span>观景电梯</span>
               <Button
                 className="ml-auto"

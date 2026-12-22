@@ -28,7 +28,8 @@ export function Locker({ card }: { card: Growth }) {
         {Array.from({ length: 9 }, (_, i) => (
           <Button
             key={i}
-            className="h-auto min-w-0 p-1"
+            size="xs-tight"
+            className="h-auto min-w-0"
             variant={card.avatar === i ? 'secondary' : 'outline'}
             aria-label={`造型 ${i + 1}`}
             aria-pressed={card.avatar === i}
@@ -37,7 +38,7 @@ export function Locker({ card }: { card: Growth }) {
             <GrowthPortrait
               person={card}
               large
-              className="aspect-square w-full max-w-24"
+              className="my-1 aspect-square w-full max-w-24"
               growth={{ ...card, temporary: false, avatar: i }}
             />
           </Button>

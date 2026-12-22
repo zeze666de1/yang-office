@@ -128,8 +128,10 @@ function Reader({ text, markdown }: { text: string; markdown: boolean }) {
     }
     setActiveMarkdownPreviewSearchMatch(instance.current, [range], 0, { scrollIntoView: false })
     const rect = range.getBoundingClientRect()
-    viewport.scrollTop +=
-      rect.top - viewport.getBoundingClientRect().top - viewport.clientHeight / 2
+    viewport.scrollBy({
+      top: rect.top - viewport.getBoundingClientRect().top - viewport.clientHeight / 2,
+      behavior: 'instant'
+    })
   }, [matches, index])
   const move = (by: number) => {
     if (matches.length) {

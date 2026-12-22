@@ -118,7 +118,7 @@ export function Current({ bot, onChat }: { bot: Bot; onChat: (id: string) => voi
       ) : (
         <p>还没找到现在的会话。点下方按钮可以和本人开聊。</p>
       )}
-      <Button className="ga-button p-3" variant="ghost" onClick={() => onChat(bot.id)}>
+      <Button surface="office-letter" variant="ghost" onClick={() => onChat(bot.id)}>
         <GameArt name="mail" size={21} />
         {bot.chatSessionId ? '回本人原会话' : '找本人聊聊'}
       </Button>

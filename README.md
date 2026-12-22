@@ -38,6 +38,6 @@ Yang Office 是在 [Orca v1.4.312](https://github.com/stablyai/orca/tree/v1.4.31
 
 ## 继续开发
 
-- [办公楼与工作台](src/renderer/src/components/yang) · [组织与协作](src/shared/yang-company) · [知识源](src/main/yang-knowledge) · [打包与迁移工具](config/scripts/yang-office)
+- [办公楼与工作台](src/renderer/src/components/yang/YangOffice.tsx) · [组织与协作](src/shared/yang-company/dispatch.ts) · [知识源](src/main/yang-knowledge/README.md) · [打包与迁移工具](config/scripts/yang-office/release-check.mjs)
 - [Windows 重建、验证和发布](docs/readme/yang-office-windows.md) · [Orca 上游文档](README.upstream.md)
 - 保留上游 [MIT 许可](LICENSE)。像素场景、字体、图标和其他依赖的[来源与授权](docs/readme/yang-office-windows.md#归属)随安装包提供。

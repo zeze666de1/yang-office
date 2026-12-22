@@ -228,7 +228,12 @@ export function onObject(place: Place, id: string): Action {
   if (index < 1) {
     return place.action
   }
-  return (rooms[place.key]?.slice(3)[index] as Action) || place.action
+  const room = rooms[place.key]
+  if (!room) {
+    return place.action
+  }
+  const [, , , ...actions] = room
+  return actions[index] ?? place.action
 }
 export function departmentFor(places: Place[], personId: string) {
   return places.find((r) => !r.projectId && r.seats.includes(personId))

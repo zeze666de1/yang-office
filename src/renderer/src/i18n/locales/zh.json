@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "杨氏集团",
+    "returnToBuilding": "回办公楼",
+    "updates": {
+      "title": "版本与更新",
+      "manual": "请从 GitHub 发布页下载新版安装包。应用不会自动下载或安装更新。",
+      "open": "打开发布页",
+      "restart": "重启杨氏集团"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "连接到此工作区的 SSH 主机，然后重试",
     "sshUnavailable": "此 SSH 主机无法启动终端会话。请在工作区中打开终端，并在那里启动智能体",
@@ -2442,7 +2452,6 @@
       "df1d56bf87": "工作区界面遇到错误",
       "9e0b441a91": "切换右侧边栏",
       "e81217c1b7": "隐藏应用名称",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "应用菜单",
       "caea5b51b9": "立即重启",
       "0a9e810705": "重新启动之前不会保存更改，你以前的选项卡在磁盘上是安全的",
@@ -8111,7 +8120,6 @@
           "selectedProjects_one": "{{count}} 个项目"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "重启 Orca",
           "29c56f30ee": "检查更新",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

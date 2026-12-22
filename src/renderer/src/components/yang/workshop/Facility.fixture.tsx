@@ -6,7 +6,8 @@ import { usePicture } from '../building/use-picture'
 import PlayRoom from '../play'
 import { Workpiece } from './Workpiece'
 import { Workpad } from './Workpad'
-import type { Workshop, WorkshopItem } from './use-workshop'
+import type { WorkshopItem } from './use-workshop'
+import { fixtureBot, fixtureRoom, fixtureWorkshop } from './workshop-fixtures'
 import { activePin, retainedPicture, roomTool } from './facility'
 import type { Setting } from './preferences'
 import '../office.css'
@@ -43,18 +44,10 @@ const pin: Setting = {
   picture: { id: sample.id, adopted: true },
   projectId: 'lab'
 }
-const actor = { id: 'maker', name: '演练员', department: '试制组', seated: true }
-const store = {
-  bot: actor,
-  room: {
-    id: 'lab',
-    name: '隔离试制组',
-    members: [{ botId: actor.id }],
-    replyMode: { kind: 'bot', botId: actor.id }
-  },
-  deliveries: [sample],
-  company: { people: [actor], bots: [actor], directory: { projects: [] }, state: 'ready' }
-} as unknown as Workshop
+const actor = fixtureBot('maker', '演练员')
+const store = fixtureWorkshop([actor], fixtureRoom('lab', '隔离试制组', [actor]), {
+  deliveries: [sample]
+})
 
 function RoomExample() {
   useLayoutEffect(() => {

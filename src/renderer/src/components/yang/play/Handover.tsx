@@ -1,7 +1,6 @@
 import { GameArt } from '../illustration'
 import { spriteSize, type Actor } from './cast'
 import type { RoomScreen } from './screen'
-import type { CSSProperties } from 'react'
 
 function hand(a: Actor) {
   const [x, y] = a.foot
@@ -28,7 +27,7 @@ export function Handover({ screen }: { screen: RoomScreen }) {
     '--to-y': `${cy}%`,
     '--mid-x': `${(x + cx) / 2}%`,
     '--mid-y': `${(y + cy) / 2 - 3}%`
-  } as CSSProperties
+  }
   return (
     <span className="yp-pass-object" style={style} data-passing={action.record.kind} aria-hidden>
       <GameArt name={action.record.kind === 'delivery' ? 'file' : 'mail'} size="100%" />

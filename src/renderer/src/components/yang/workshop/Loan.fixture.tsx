@@ -4,30 +4,19 @@ import { stubBots } from '../../../component-fixtures/fixture-bots'
 import { subscribeThroughCall } from '../../../component-fixtures/fixture-runtime-subscribe'
 import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
-import type { Bot } from '../../../../../shared/bot-types'
+import { fixtureBot, fixtureReport, fixtureWorkshop } from './workshop-fixtures'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import type { Delivery, DeliveryBridge } from '../../../../../shared/yang-deliveries'
 import { currentDirectory } from '../company/directory-store'
 import { WorkshopContent } from './index'
-import type { Workshop, WorkshopItem } from './use-workshop'
+import type { WorkshopItem } from './use-workshop'
 import { useWorkshopChoices } from './preferences'
 import { activePin, retainedPicture } from './facility'
 import portrait from '../../../../../../resources/yang/scene/desk.png'
 import backdrop from '../../../../../../resources/yang/scene/studio.png'
 import '../office.css'
 
-const people = ['样书员', '试印员', '总经理'].map((name, i) => ({
-  id: `loan-person-${i}`,
-  name,
-  hostId: 'local',
-  folder: `demo-${i}`,
-  folderWorkspaceId: `workspace-${i}`,
-  agent: 'codex',
-  paused: false,
-  seated: true,
-  department: i === 2 ? name : '试制组',
-  profile: { departmentId: 'production', position: 'member', employment: 'regular' }
-}))
+const people = ['样书员', '试印员', '总经理'].map((name, i) => fixtureBot(`loan-person-${i}`, name))
 const from: BotGroup = {
   id: 'source-demo',
   hostId: 'local',
@@ -64,7 +53,7 @@ const pictures: Delivery[] = ['核对台.png', '试印台.png'].map((filename, i
   bytes: 100,
   recorded: 2
 }))
-const tool = {
+const tool: WorkshopItem = {
   id: 'skill:fixture-loan',
   kind: '技能',
   station: 'gear',
@@ -75,21 +64,13 @@ const tool = {
   adopted: true,
   history: [
     {
-      room: from.id,
-      post: { groupId: from.id, sequence: 7, createdAt: 1 },
+      ...fixtureReport(from, people[0], 'source-operation', 7, 1, '样书校对', '合成私有原文'),
       trial: true,
       calls: [],
-      files: pictures,
-      turn: {
-        botId: people[0].id,
-        botName: people[0].name,
-        operationId: 'source-operation',
-        outcome: 'success'
-      },
-      answer: '合成私有原文'
+      files: pictures
     }
   ]
-} as unknown as WorkshopItem
+}
 const original = (id: string) => readNativeChatComposerDraft(BOT_GROUP_DRAFT_SCOPE_PREFIX + id).text
 function Example() {
   const [target, visit] = useState('')
@@ -111,20 +92,12 @@ function Example() {
   const deliveries = pictures.map((p, i) =>
     (i === 0 ? withdrawn : changed) ? { ...p, adopted: null } : p
   )
-  const store = {
-    bot: people[0],
-    company: { people, bots: people, groups, directory: currentDirectory(), state: 'ready' },
+  const store = fixtureWorkshop(people, from, {
+    groups,
+    directory: currentDirectory(),
     items: [current],
-    room: from,
-    main: from,
-    news: {},
-    channel: {},
-    rows: [],
-    deliveries,
-    problems: [],
-    unresolved: [],
-    refresh: () => undefined
-  } as unknown as Workshop
+    deliveries
+  })
   const setting = useWorkshopChoices(people[0].id)
   const pinned = activePin(setting, [current], people[0].id)
   const symbol = retainedPicture(pinned?.pin, deliveries)
@@ -165,7 +138,7 @@ function Example() {
 export const crossRoom = defineFixture({
   width: 930,
   setup: () => {
-    stubBots(people as unknown as Bot[], undefined, {
+    stubBots(people, undefined, {
       results: { 'bots.groups.list': { groups } },
       record: ({ method }) => {
         if (

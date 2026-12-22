@@ -97,7 +97,7 @@
         .yo-desk-title button,
         [data-office-chat] .pane-title-actions,
         [data-office-chat] > div:first-child,
-        [data-native-chat-root] > .flex.flex-wrap.border-b,
+        [data-native-chat-root] > [data-yo-tools],
         [data-composer-control='art'],
         [data-composer-control='attach'],
         .yo-desk-title + div button:not(:has(.ga-art))

@@ -111,7 +111,7 @@ export function RidingDialog({ stage, companion, quiet, onClose, onPerson }: Clo
       <DialogContent
         showCloseButton={false}
         size="flush"
-        className="yo-paper ga-device yp-riding"
+        surface="yang-riding"
         data-quiet={quiet}
         onCloseAutoFocus={(event) => {
           const bike = stage.current?.querySelector<HTMLButtonElement>('[data-collection="motor"]')

@@ -135,12 +135,11 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
         aria-describedby={undefined}
         showCloseButton={false}
         data-cube-page={screen.page}
-        className="yo-phone yo-paper !border-0 !bg-transparent !outline-0 motion-safe:transition-[width] motion-safe:duration-200"
+        surface="yang-phone"
         style={{
           width: target ? 'min(48rem, calc(100vw - 2rem))' : 'min(30rem, calc(100vw - 2rem))',
           height: 'min(52rem, calc(100dvh - 3.5rem))'
         }}
-        overlayClassName="bg-black/25"
         onEscapeKeyDown={(event) => {
           if (!canUseKeys(event)) {
             event.preventDefault()
@@ -184,7 +183,7 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
               <GameArt name={target ? 'cubeCall' : answers ? 'cubeMail' : 'cubeOpen'} size={43} />
             )}
             <div className="min-w-0 flex-1">
-              <SheetTitle className="yo-key-label truncate text-inherit">
+              <SheetTitle variant="yang-phone">
                 {pageTitle}
                 <span className="max-[430px]:sr-only"> · 命令方块</span>
               </SheetTitle>

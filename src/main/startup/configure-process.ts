@@ -12,7 +12,7 @@ import { isWindowsAppendOnlySeedDir } from '../../shared/shell/command-resolutio
 import { getMainE2EConfig } from './testing/e2e-config'
 import { DISABLED_CHROMIUM_FEATURES } from './chromium-policy/disabled-chromium-features'
 import { readHttp1CompatibilityMarker } from './network-compatibility/http1-compatibility-marker'
-import { checkServeUserDataPath } from './serve-launch/serve-user-data-path-guard'
+import { checkedStartupUserDataPath } from './serve-launch/serve-user-data-path-guard'
 import { stampRuntimeSourceEnv } from '../../shared/remote-runtime/host-catalog/runtime-source-env'
 import { isCurrentLinuxWaylandSession } from './linux-display/current-linux-wayland-session'
 import {
@@ -211,20 +211,28 @@ export function configureDevUserDataPath(isDev: boolean): void {
     // macOS Electron reads home from the native user database, so set it before building Codex paths.
     mkdirSync(e2eHomeDir, { recursive: true, mode: 0o700 })
     app.setPath('home', e2eHomeDir)
-    app.setPath('userData', e2eConfig.userDataDir)
-    guardExternalOpensInE2E()
-    return
   }
 
+  const appData = app.getPath('appData')
+  const home = resolvePackagedHome()
   const override = app.commandLine.hasSwitch('user-data-dir')
     ? app.getPath('userData')
     : isDev
       ? process.env.ORCA_DEV_USER_DATA_PATH
       : undefined
-  app.setPath(
-    'userData',
-    desktopUserDataPath(isDev, app.getPath('appData'), resolvePackagedHome(), override)
-  )
+  // Never fall back to an installed profile from a disposable E2E run.
+  const isolated = e2eConfig.userDataDir
+  const userDataPath = checkedStartupUserDataPath({
+    userDataPath: isolated || desktopUserDataPath(isDev, appData, home, override),
+    fallback: isolated || desktopUserDataPath(isDev, appData, home),
+    appData,
+    home,
+    isServeMode: process.argv.includes('--serve')
+  })
+  app.setPath('userData', userDataPath)
+  if (isolated) {
+    guardExternalOpensInE2E()
+  }
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {
@@ -237,14 +245,6 @@ function areSameE2EHomePath(left: string, right: string): boolean {
 
 export function configureOrcaUserDataPathEnv(): void {
   const userDataPath = app.getPath('userData')
-  // Validate final userData before instance locking; preflight catches refusals and exits serve.
-  const serveProfileRefusal = checkServeUserDataPath({
-    isServeMode: process.argv.includes('--serve'),
-    userDataPath
-  })
-  if (serveProfileRefusal) {
-    throw new Error(serveProfileRefusal)
-  }
   // Canonicalize stale inherited profile overrides before CLI modules derive runtime-home paths.
   process.env.ORCA_USER_DATA_PATH = userDataPath
   // An Orca launched from another Orca terminal must own its CLI children.

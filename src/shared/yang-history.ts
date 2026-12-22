@@ -128,11 +128,13 @@ export function historyPage(
   return { ...base, start, matches, rows: lines }
 }
 
-const messageSchema = z.object({
-  role: z.enum(['user', 'assistant']),
-  timestamp: z.string().nullable(),
-  text: z.string()
-})
+const messageSchema = lazyZodSchema(() =>
+  z.object({
+    role: z.enum(['user', 'assistant']),
+    timestamp: z.string().nullable(),
+    text: z.string()
+  })
+)
 
 // Keep the original order, including rows without a timestamp. Never match against hidden fields.
 export function visibleHistory(messages: unknown[]): HistoryRow[] {
@@ -153,14 +155,16 @@ export function visibleHistory(messages: unknown[]): HistoryRow[] {
   return rows
 }
 
-export const HistoryReference = z.object({
-  resolvedPath: z.string().optional(),
-  file: z.string().min(1),
-  status: z.enum(['readable', 'outside', 'missing', 'unchecked', 'blocked']),
-  bytes: z.number().int().nonnegative().optional(),
-  sha256: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/i)
-    .optional()
-})
+export const HistoryReference = lazyZodSchema(() =>
+  z.object({
+    resolvedPath: z.string().optional(),
+    file: z.string().min(1),
+    status: z.enum(['readable', 'outside', 'missing', 'unchecked', 'blocked']),
+    bytes: z.number().int().nonnegative().optional(),
+    sha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/i)
+      .optional()
+  })
+)
 export type HistoryReference = z.infer<typeof HistoryReference> & { slot: number }

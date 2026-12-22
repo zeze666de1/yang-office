@@ -29,7 +29,7 @@ function Search({
         placeholder={placeholder}
         value={query}
         onChange={(e) => write(e.target.value)}
-        className="h-8 min-w-0 flex-1 border-0 !bg-transparent px-1 shadow-none"
+        className="mx-1 h-8 min-w-0 flex-1"
       />
       {query && <Key icon="close" label="清空搜索" onClick={() => write('')} />}
     </div>

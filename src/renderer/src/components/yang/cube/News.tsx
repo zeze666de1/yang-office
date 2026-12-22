@@ -162,11 +162,7 @@ function Album({
           onClick={async () => {
             loading(true)
             setError(null)
-            try {
-              await loadEarlier()
-            } finally {
-              loading(false)
-            }
+            await Promise.resolve(loadEarlier()).finally(() => loading(false))
           }}
         >
           {older ? '正在翻…' : '读更早的群记录'}

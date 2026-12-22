@@ -21,8 +21,7 @@
 
 .yo-paper,
 .app-shell-frame[data-yang-shell],
-body:has(.app-shell-frame[data-yang-shell='office'])
-  :is([data-radix-popper-content-wrapper], [data-slot='select-content']) {
+[data-yo-palette='chat'] {
   --yo-body:
     'Geist', 'Yang Sans UI', 'Yang Sans Reading', 'PingFang SC', 'Microsoft YaHei UI',
     var(--app-font-family, sans-serif);

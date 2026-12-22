@@ -53,16 +53,16 @@ function EmployeeSettings({ bot, inProject }: { bot: Bot; inProject: boolean }) 
     }
     switching.current = true
     setPending(true)
-    try {
-      return await switchIdleHome(saved, callBotRpc)
-    } catch (error) {
-      toast.error(botErrorMessage(error))
-      return null
-    } finally {
-      void refreshBotHost(saved.hostId)
-      switching.current = false
-      setPending(false)
-    }
+    return switchIdleHome(saved, callBotRpc)
+      .catch((error: unknown) => {
+        toast.error(botErrorMessage(error))
+        return null
+      })
+      .finally(() => {
+        switching.current = false
+        setPending(false)
+        void refreshBotHost(saved.hostId)
+      })
   }
   const update = async (updates: Parameters<typeof updateBotReporting>[1]) => {
     if (switching.current) {
@@ -170,7 +170,7 @@ export default function EnginePanel({ personId, projectId }: EnginePanelProps = 
   return (
     <section
       aria-label="员工引擎"
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 text-foreground"
+      className="scrollbar-sleek min-h-0 min-w-0 flex-1 overflow-y-auto p-4 text-foreground"
     >
       <div className="mx-auto max-w-2xl space-y-4">
         {bot ? (

@@ -34,9 +34,10 @@ export function ArtDraftMenu({
   const locale = useIntlLocale()
   const zh = locale.startsWith('zh')
   const label = zh ? '画图和改图' : 'Create or edit an image'
-  const focus = useNativeChatPickerFocusReturn(focusComposer)
+  const { triggerRef, notePick, onInteractOutside, onCloseAutoFocus } =
+    useNativeChatPickerFocusReturn(focusComposer)
   const pick = (action: ArtAction): void => {
-    focus.notePick()
+    notePick()
     prefillArtDraft(scopeKey, action, { agent, locale })
     if (action === 'edit' && !hasImage) {
       onAttach()
@@ -49,7 +50,7 @@ export function ArtDraftMenu({
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button
-              ref={focus.triggerRef}
+              ref={triggerRef}
               type="button"
               variant="ghost"
               size={closeOverflow ? 'sm' : 'icon-sm'}
@@ -71,8 +72,8 @@ export function ArtDraftMenu({
       <DropdownMenuContent
         align="start"
         side="top"
-        onInteractOutside={focus.onInteractOutside}
-        onCloseAutoFocus={focus.onCloseAutoFocus}
+        onInteractOutside={onInteractOutside}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         <DropdownMenuLabel>
           {zh ? '先填草稿，出图取决于当前引擎' : 'Draft a request for the current agent'}

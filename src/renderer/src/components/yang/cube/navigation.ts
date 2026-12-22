@@ -99,7 +99,7 @@ export function labelFor(target: Contact, cube: Pick<Cube, 'rooms' | 'names'>) {
 export function recentRooms({ signals, groups }: Pick<Cube, 'signals' | 'groups'>) {
   const byId = new Map(signals.map((s) => [s.room, s]))
   const rooms = groups.flatMap((g) =>
-    [g, ...(g.threads ?? [])].map((r) => {
+    [g, ...(g.threads ?? [])].map((r): Signal => {
       const room = byId.get(r.id)
       if (room?.group === g.id) {
         return room
@@ -113,7 +113,7 @@ export function recentRooms({ signals, groups }: Pick<Cube, 'signals' | 'groups'
         by: latest ? (latest.authorName ?? '我') : '',
         text: latest?.text ?? '',
         unread: false,
-        working: [] as string[]
+        working: []
       }
     })
   )

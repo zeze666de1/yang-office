@@ -93,7 +93,7 @@ export function createGateway(
           if (trusted || item.taskId !== r.taskId) {
             return denied
           }
-          save(item)
+          await save(item)
           return { action: 'saved' }
         }
         const text = await open().read({ ...item, summary: '' })

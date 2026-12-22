@@ -47,9 +47,9 @@ if (!existsSync(distDir) || !statSync(distDir).isDirectory()) {
 }
 
 // Read source flag: false DCE removes constants, so absence in output cannot distinguish disabled telemetry from failed injection.
-const clientSrcPath = join(repoRoot, 'src/main/telemetry/client.ts')
+const clientSrcPath = join(repoRoot, 'src/main/telemetry/build-policy.ts')
 const clientSrc = readFileSync(clientSrcPath, 'utf8')
-const enabledMatch = /^const\s+TELEMETRY_ENABLED\s*=\s*(true|false)/m.exec(clientSrc)
+const enabledMatch = /^export\s+const\s+TELEMETRY_ENABLED\s*=\s*(true|false)\s*$/m.exec(clientSrc)
 if (!enabledMatch) {
   console.error(`::error::could not parse TELEMETRY_ENABLED flag from ${clientSrcPath}`)
   process.exit(1)

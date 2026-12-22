@@ -229,7 +229,7 @@ function Browser({
               </Button>
               {reading?.citation === hit.citation && (
                 <>
-                  <div className="max-h-80 overflow-auto rounded-md bg-muted p-3 whitespace-pre-wrap select-text">
+                  <div className="scrollbar-sleek max-h-80 overflow-auto rounded-md bg-muted p-3 whitespace-pre-wrap select-text">
                     {reading.text}
                   </div>
                   {reading.ok && (
@@ -344,7 +344,7 @@ export default function KnowledgePanel({
   return (
     <section
       aria-label="知识源"
-      className="h-full min-h-0 overflow-auto bg-background text-sm text-foreground"
+      className="scrollbar-sleek h-full min-h-0 overflow-auto bg-background text-sm text-foreground"
     >
       <div className="mx-auto max-w-3xl space-y-4 p-4">
         <header className="flex items-center gap-2">

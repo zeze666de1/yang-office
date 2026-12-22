@@ -45,11 +45,10 @@ function useAction() {
       if (!controller.signal.aborted) {
         report(error instanceof Error ? error.message : '未完成，请回到原会话核对。')
       }
-    } finally {
-      pending.current = null
-      if (!controller.signal.aborted) {
-        setBusy(false)
-      }
+    }
+    pending.current = null
+    if (!controller.signal.aborted) {
+      setBusy(false)
     }
   }
   return { busy, run, problem }
@@ -122,7 +121,8 @@ function TryOut({
             value={subject}
             maxLength={500}
             disabled={busy}
-            className="h-8 text-xs"
+            density="compact"
+            className="h-8"
             aria-label="新项目试什么"
             placeholder="新项目试什么？可以留到群里再补"
             onChange={(e) => {
@@ -189,7 +189,7 @@ function TryOut({
           </p>
           <Button
             size="sm"
-            className="ga-button"
+            surface="office"
             disabled={busy || !(method.trim() || source?.text)}
             onClick={() => void run(write)}
           >

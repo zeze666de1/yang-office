@@ -334,7 +334,7 @@ export default function Room(props: Props) {
       {!seats.length && place.departmentId && company.state === 'ready' && (
         <Button
           variant="outline"
-          className="yo-empty-room"
+          surface="office-vacancy"
           size="sm"
           onClick={() =>
             go('people', { entry: { tab: 'people', departmentId: place.departmentId } })
@@ -347,7 +347,7 @@ export default function Room(props: Props) {
       {place.projectId && (
         <Button
           size="sm"
-          className="yo-empty-room"
+          surface="office-vacancy"
           onClick={() => go('group', { projectId: place.projectId })}
         >
           <GameArt name="chat" size={22} />

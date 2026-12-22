@@ -25,7 +25,11 @@ import { desks } from './stations/tasks'
 
 type Props = { place: Place; target: Destination; go: Navigate }
 
-const stations = { service: Service, quality: Quality, production: Production }
+const stations: Partial<Record<string, typeof Service>> = {
+  service: Service,
+  quality: Quality,
+  production: Production
+}
 
 export default function Worktable({ place, target, go }: Props) {
   const company = useCompany()
@@ -33,7 +37,7 @@ export default function Worktable({ place, target, go }: Props) {
   const { deliveries } = useOfficeInbox()
   const kind = target.subject === '画图' ? 'drawing' : place.key
   const task = desks[kind] ?? desks.common
-  const Station = Object.hasOwn(stations, kind) ? stations[kind as keyof typeof stations] : null
+  const Station = Object.hasOwn(stations, kind) ? stations[kind] : undefined
   const eligible = groups.filter((g) => !projectOf(directory, g).archivedAt)
   const station = JSON.stringify([place.id, kind, target.itemId])
   const [room, setRoom] = useState(() => {

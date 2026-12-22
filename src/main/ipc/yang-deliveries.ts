@@ -2,14 +2,15 @@ import { isUtf8 } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { shell } from 'electron'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   DELIVERY_USE_MAX,
   DeliverySource,
   deliveryTextKind,
-  type Delivery
+  type Delivery,
+  type DeliveryRequest
 } from '../../shared/yang-deliveries'
 import {
   openAuthorizedDocPreviewTarget,
@@ -28,41 +29,38 @@ import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
 import { resolveUserNamedRegularFile } from './filesystem/access/local-file-access-resolution'
 import { resolveRuntimeAuthorizedPath } from '../runtime/files/chat-scratch-file-root'
+import { deliveryQuery } from './yang-delivery-worker'
+import { listVersions, recordVersion } from './yang-delivery-versions'
 
-import {
-  alreadyCollected,
-  listVersions,
-  prepareVersions,
-  recordVersion
-} from './yang-delivery-versions'
-
-const requestSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('list') }),
-  z.object({
-    action: z.literal('save'),
-    source: DeliverySource,
-    userSelected: z.literal(true).optional()
-  }),
-  z.object({ action: z.literal('adopt'), id: z.string().uuid(), value: z.boolean() }),
-  z.object({
-    action: z.literal('useNote'),
-    id: z.string().uuid(),
-    adopted: z.number().int().positive(),
-    previous: z.string().max(DELIVERY_USE_MAX).nullable(),
-    value: z
-      .string()
-      .max(DELIVERY_USE_MAX)
-      .regex(/^[^\r\n\u2028\u2029]*$/u)
-      .trim()
-  }),
-  z.object({
-    action: z.literal('preview'),
-    id: z.string().uuid(),
-    textInRoom: z.string().min(1).optional()
-  }),
-  z.object({ action: z.literal('reference'), id: z.string().uuid(), room: z.string().min(1) }),
-  z.object({ action: z.literal('reveal'), id: z.string().uuid() })
-])
+const requestSchema = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    z.object({ action: z.literal('list') }),
+    z.object({
+      action: z.literal('save'),
+      source: DeliverySource,
+      userSelected: z.literal(true).optional()
+    }),
+    z.object({ action: z.literal('adopt'), id: z.string().uuid(), value: z.boolean() }),
+    z.object({
+      action: z.literal('useNote'),
+      id: z.string().uuid(),
+      adopted: z.number().int().positive(),
+      previous: z.string().max(DELIVERY_USE_MAX).nullable(),
+      value: z
+        .string()
+        .max(DELIVERY_USE_MAX)
+        .regex(/^[^\r\n\u2028\u2029]*$/u)
+        .trim()
+    }),
+    z.object({
+      action: z.literal('preview'),
+      id: z.string().uuid(),
+      textInRoom: z.string().min(1).optional()
+    }),
+    z.object({ action: z.literal('reference'), id: z.string().uuid(), room: z.string().min(1) }),
+    z.object({ action: z.literal('reveal'), id: z.string().uuid() })
+  ])
+)
 
 async function copyDelivery(
   store: Store,
@@ -180,106 +178,96 @@ async function readFrozenText(root: string, path: string, file: Delivery): Promi
   }
 }
 
+async function saveVersion(
+  store: Store,
+  root: string,
+  { source, userSelected }: Extract<DeliveryRequest, { action: 'save' }>
+) {
+  const probe = await deliveryQuery(root, { action: 'probe', source })
+  if (probe.collected) {
+    return
+  }
+  const id = randomUUID()
+  const folder = join(root, id)
+  await mkdir(folder)
+  let retained = false
+  try {
+    const { filename, bytes } = await copyDelivery(store, source, folder, userSelected)
+    const row = { ...source, id, filename, bytes, recorded: Date.now(), adopted: null }
+    try {
+      retained = await recordVersion(root, row, probe.latest)
+    } catch (error) {
+      // A worker can exit after COMMIT but before replying. Never remove a possibly committed copy.
+      retained = true
+      retained = !!(await deliveryQuery(root, { action: 'find', id }))
+      throw error
+    }
+  } finally {
+    if (!retained) {
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+}
+
 export async function handleDelivery(store: Store, raw: unknown): Promise<Delivery[]> {
   const request = requestSchema.parse(raw)
   const root = join(store.getProfileStorageDirectory(), 'office-deliveries')
   await mkdir(root, { recursive: true })
-  const db = new DatabaseSync(join(root, 'versions.sqlite'))
-  try {
-    prepareVersions(db)
-    if (request.action === 'save' && !alreadyCollected(db, request.source)) {
-      const { source } = request
-      const id = randomUUID()
-      const folder = join(root, id)
-      await mkdir(folder)
-      let committed = false
-      try {
-        const { filename, bytes } = await copyDelivery(store, source, folder, request.userSelected)
-        committed = await recordVersion(db, root, {
-          ...source,
-          id,
-          filename,
-          bytes,
-          recorded: Date.now(),
-          adopted: null
-        })
-      } finally {
-        if (!committed) {
-          await rm(folder, { recursive: true, force: true })
-        }
-      }
-    }
-    if (request.action === 'adopt') {
-      const result = request.value
-        ? db
-            .prepare('UPDATE delivery SET adopted=COALESCE(adopted, ?) WHERE id=?')
-            .run(Date.now(), request.id)
-        : db.prepare('UPDATE delivery SET adopted=NULL,useNote=NULL WHERE id=?').run(request.id)
-      if (!result.changes) {
-        throw new Error('没有找到这一版。')
-      }
-    }
-    if (request.action === 'useNote') {
-      // A delayed edit cannot restore a revoked use or overwrite another surface's newer edit.
-      const result = db
-        .prepare('UPDATE delivery SET useNote=? WHERE id=? AND adopted=? AND useNote IS ?')
-        .run(request.value || null, request.id, request.adopted, request.previous)
-      if (!result.changes) {
-        throw new Error('这版的采用记录已变化，请重新核对。')
-      }
-    }
-    let preview: string | undefined
-    if (
-      request.action === 'reveal' ||
-      request.action === 'preview' ||
-      request.action === 'reference'
-    ) {
-      const file = db
-        .prepare(
-          "SELECT id,room,operation,person,author,'' AS original,filename,bytes,recorded,adopted,useNote FROM delivery WHERE id=?"
-        )
-        .get(request.id) as Delivery | undefined
-      if (!file || typeof file.filename !== 'string' || basename(file.filename) !== file.filename) {
-        throw new Error('没有找到这一版。')
-      }
-      const path = join(root, request.id, file.filename)
-      const info = await stat(path)
-      if (
-        !info.isFile() ||
-        (await realpath(path)) !== join(await realpath(root), request.id, file.filename)
-      ) {
-        throw new Error('文件已不在交付柜。')
-      }
-      if (request.action === 'preview' && request.textInRoom !== undefined) {
-        if (file.room !== request.textInRoom) {
-          throw new Error('这份留版不属于当前话题。')
-        }
-        return [{ ...file, previewText: await readFrozenText(root, path, file) }]
-      }
-      if (request.action === 'reference') {
-        if (file.room !== request.room || file.bytes !== info.size) {
-          throw new Error('这份留版已变化或不属于当前话题。')
-        }
-        return [{ ...file, fileReference: formatNativeChatFileReference(path) }]
-      }
-      if (request.action === 'reveal') {
-        shell.showItemInFolder(path)
-      } else {
-        const type = extname(path).slice(1).toLowerCase().replace(/^jpg$/, 'jpeg')
-        if (!['png', 'jpeg', 'webp', 'gif'].includes(type) || info.size > 20 * 1024 * 1024) {
-          throw new Error('此文件请用「定位这一版」查看。')
-        }
-        const bytes = await readFile(path)
-        assertRasterImagePreviewWithinLimits(bytes, `image/${type}`)
-        preview = `data:image/${type};base64,${bytes.toString('base64')}`
-      }
-    }
-    const deliveries = listVersions(db)
-    if (request.action === 'preview') {
-      return deliveries.filter((row) => row.id === request.id).map((row) => ({ ...row, preview }))
-    }
-    return deliveries
-  } finally {
-    db.close()
+  if (request.action === 'save') {
+    await saveVersion(store, root, request)
   }
+  if (request.action === 'adopt' && !(await deliveryQuery(root, request))) {
+    throw new Error('没有找到这一版。')
+  }
+  // A delayed edit cannot restore a revoked use or overwrite another surface's newer edit.
+  if (request.action === 'useNote' && !(await deliveryQuery(root, request))) {
+    throw new Error('这版的采用记录已变化，请重新核对。')
+  }
+  let preview: string | undefined
+  if (
+    request.action === 'reveal' ||
+    request.action === 'preview' ||
+    request.action === 'reference'
+  ) {
+    const file = await deliveryQuery(root, { action: 'find', id: request.id })
+    if (!file || typeof file.filename !== 'string' || basename(file.filename) !== file.filename) {
+      throw new Error('没有找到这一版。')
+    }
+    const path = join(root, request.id, file.filename)
+    const info = await stat(path)
+    if (
+      !info.isFile() ||
+      (await realpath(path)) !== join(await realpath(root), request.id, file.filename)
+    ) {
+      throw new Error('文件已不在交付柜。')
+    }
+    if (request.action === 'preview' && request.textInRoom !== undefined) {
+      if (file.room !== request.textInRoom) {
+        throw new Error('这份留版不属于当前话题。')
+      }
+      return [{ ...file, previewText: await readFrozenText(root, path, file) }]
+    }
+    if (request.action === 'reference') {
+      if (file.room !== request.room || file.bytes !== info.size) {
+        throw new Error('这份留版已变化或不属于当前话题。')
+      }
+      return [{ ...file, fileReference: formatNativeChatFileReference(path) }]
+    }
+    if (request.action === 'reveal') {
+      shell.showItemInFolder(path)
+    } else {
+      const type = extname(path).slice(1).toLowerCase().replace(/^jpg$/, 'jpeg')
+      if (!['png', 'jpeg', 'webp', 'gif'].includes(type) || info.size > 20 * 1024 * 1024) {
+        throw new Error('此文件请用「定位这一版」查看。')
+      }
+      const bytes = await readFile(path)
+      assertRasterImagePreviewWithinLimits(bytes, `image/${type}`)
+      preview = `data:image/${type};base64,${bytes.toString('base64')}`
+    }
+  }
+  const deliveries = await listVersions(root)
+  if (request.action === 'preview') {
+    return deliveries.filter((row) => row.id === request.id).map((row) => ({ ...row, preview }))
+  }
+  return deliveries
 }

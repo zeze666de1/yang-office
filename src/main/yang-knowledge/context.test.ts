@@ -165,9 +165,13 @@ it('isolates pinned versions, excludes private and unrelated bookmarks, and surv
     const pin = { action: 'bookmark', ...task, sourceId, citation, shared: true }
     expect(await run(pin)).toMatchObject({ reason: 'denied' })
     await run({ ...target, sourceId, action: 'read', citation })
+    const beforeCreate = await openBookmarks(root).snapshot(task)
     expect(await run({ ...pin, shared: false })).toEqual({ action: 'saved' })
+    await expect(beforeCreate.save()).rejects.toThrow('Conflict')
+    const beforeShare = await openBookmarks(root).snapshot(task)
     expect((await collectContext(task, open(), [])).text).toBe('')
     expect(await run(pin)).toEqual({ action: 'saved' })
+    await expect(beforeShare.save(beforeShare.items[0])).rejects.toThrow('Conflict')
     expect(await readFile(join(root, 'yang-knowledge-bookmarks.json'), 'utf8')).not.toContain(text)
     expect((await collectContext(task, open(), [])).text).toContain(text)
     for (const change of [{ taskId: 'other' }, { personId: 'two' }, { projectId: 'south' }]) {
@@ -183,6 +187,12 @@ it('isolates pinned versions, excludes private and unrelated bookmarks, and surv
     expect((await collectContext(task, open(), [])).text).toBe('')
     active = false
     expect((await collectContext(task, open(), [])).references).toEqual([])
+    active = true
+    const [mark] = (await openBookmarks(root).snapshot(task)).items
+    expect(await run({ ...task, sourceId, action: 'unpin', id: mark!.id })).toEqual({
+      action: 'saved'
+    })
+    expect((await openBookmarks(root).snapshot(task)).items).toEqual([])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

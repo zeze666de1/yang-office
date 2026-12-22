@@ -2,6 +2,7 @@ import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { runProcess } from '@orca/process-host'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
 import type { KnowledgeReply } from '../../shared/yang-knowledge'
 import { fingerprint } from './bookmarks'
@@ -9,18 +10,22 @@ import { federated } from './federation'
 import type { Binding } from './policy'
 
 type Vault = Extract<Binding, { kind: 'federated' }>
-const note = z.object({ id: z.string().min(1), privacy: z.literal('internal') })
-const deltaSchema = z.object({
-  transaction_id: z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,179}$/),
-  target_binding: z.enum(['engineering', 'hotel']),
-  status: z.literal('written'),
-  summary: z.string().min(1),
-  progress: note,
-  decisions: z.array(note),
-  stable_facts: z.array(note),
-  write_scope: z.never().optional(),
-  skill_registry_update: z.never().optional()
-})
+const note = lazyZodSchema(() =>
+  z.object({ id: z.string().min(1), privacy: z.literal('internal') })
+)
+const deltaSchema = lazyZodSchema(() =>
+  z.object({
+    transaction_id: z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,179}$/),
+    target_binding: z.enum(['engineering', 'hotel']),
+    status: z.literal('written'),
+    summary: z.string().min(1),
+    progress: note,
+    decisions: z.array(note),
+    stable_facts: z.array(note),
+    write_scope: z.never().optional(),
+    skill_registry_update: z.never().optional()
+  })
+)
 async function within(root: string, file: string) {
   const actual = await realpath(file)
   const rel = relative(root, actual)

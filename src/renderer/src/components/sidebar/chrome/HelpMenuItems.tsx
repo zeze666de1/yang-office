@@ -190,7 +190,7 @@ export function HelpMenuItems({
         label={
           NATIVE_APP_UPDATES_ENABLED
             ? t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')
-            : t('yangOffice.updates.title', '版本与更新')
+            : t('yangOffice.updates.title', 'Version and updates')
         }
         url={APP_RELEASES_URL}
         icon={<ScrollText className="size-3.5" />}
@@ -230,7 +230,7 @@ export function HelpMenuItems({
       {NATIVE_APP_UPDATES_ENABLED ? innerSeparator : null}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
-        {t('yangOffice.updates.restart', '重启杨氏集团')}
+        {t('yangOffice.updates.restart', 'Restart Yang Office')}
       </DropdownMenuItem>
     </>
   )

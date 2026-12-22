@@ -36,7 +36,11 @@ const frames = {
 } as const
 
 export type RoomKey = keyof typeof frames
-export const roomKeys = Object.keys(frames) as RoomKey[]
+function isRoomKey(key: string): key is RoomKey {
+  return Object.hasOwn(frames, key)
+}
+
+export const roomKeys = Object.keys(frames).filter(isRoomKey)
 export type RoomArt = { url: string; columns: 2; rows: 2; col: number; row: number }
 
 const layouts: Record<RoomKey, RoomLayout> = {
@@ -48,7 +52,7 @@ const layouts: Record<RoomKey, RoomLayout> = {
 }
 
 function resolveRoom(key: string): RoomKey {
-  return Object.hasOwn(frames, key) ? (key as RoomKey) : 'common'
+  return isRoomKey(key) ? key : 'common'
 }
 
 export function roomArt(key: string): RoomArt {

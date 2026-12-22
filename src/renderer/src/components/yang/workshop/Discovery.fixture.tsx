@@ -6,24 +6,12 @@ import {
   type DiscoveryResult
 } from '../../../../../shared/yang-discovery'
 import { dayOf, discoveries, type SessionRow } from './history'
-import type { Workshop } from './use-workshop'
+import { fixtureBot, fixtureReport, fixtureRoom, fixtureWorkshop } from './workshop-fixtures'
 import { WorkshopContent } from './index'
 import '../office.css'
 
-const crew = ['检索员星星', '打样员林林'].map((name, i) => ({
-  id: `example-${i}`,
-  name,
-  department: '制样组',
-  seated: true,
-  agent: 'codex',
-  profile: { departmentId: 'eng', employment: 'regular', position: 'member' }
-}))
-const room = {
-  id: 'sample-room',
-  name: '样件部总办群',
-  members: crew.map(({ id }) => ({ botId: id })),
-  replyMode: { kind: 'bot', botId: crew[0].id }
-}
+const crew = ['检索员星星', '打样员林林'].map((name, i) => fixtureBot(`example-${i}`, name))
+const room = fixtureRoom('sample-room', '样件部总办群', crew)
 
 function Demo({ group = false }: { group?: boolean }) {
   const [createdAt] = useState(() => Date.now())
@@ -32,49 +20,29 @@ function Demo({ group = false }: { group?: boolean }) {
   const [route, inspect] = useState('')
   const answer =
     '群里回帖：我用讲义副本试过目录核对。有扫描页的材料还要人工看。\n[样件](X:/example-folder/sample.pdf)'
-  const rows = group
-    ? ([
-        {
-          room: room.id,
-          post: {
-            sequence: 11,
-            createdAt,
-            groupId: room.id,
-            text: '发现岗，今天能帮我们省哪一步？'
-          },
-          turn: {
-            botId: crew[0].id,
-            botName: crew[0].name,
-            operationId: 'group-example',
-            reply: answer,
-            outcome: 'success'
-          },
+  const rows: SessionRow[] = group
+    ? [
+        fixtureReport(
+          room,
+          crew[0],
+          'group-example',
+          11,
+          createdAt,
+          '发现岗，今天能帮我们省哪一步？',
           answer
-        }
-      ] as unknown as SessionRow[])
+        )
+      ]
     : []
   const store = {
+    ...fixtureWorkshop(crew, room, {
+      department: '制样组',
+      departmentId: 'eng',
+      items: discoveries(rows, new Set([crew[0].id])),
+      rows
+    }),
     revision,
-    refresh: () => refresh((n) => n + 1),
-    bot: crew[0],
-    items: discoveries(rows, new Set([crew[0].id])),
-    loading: false,
-    company: {
-      people: crew,
-      bots: crew,
-      groups: [room],
-      directory: { projects: [] },
-      state: 'ready'
-    },
-    main: room,
-    room,
-    rows,
-    deliveries: [],
-    news: { data: { hasEarlier: false } },
-    channel: {},
-    problems: [],
-    unresolved: []
-  } as unknown as Workshop
+    refresh: () => refresh((n) => n + 1)
+  }
   const noop = () => undefined
   return (
     <div className="yo-paper flex min-w-0 flex-col bg-background text-foreground">

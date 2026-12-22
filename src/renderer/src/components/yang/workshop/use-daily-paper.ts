@@ -28,10 +28,11 @@ function lastRead() {
 type Paper = {
   result?: DiscoveryResult
   pending: boolean
+  source: number
   seen: string | null
   folded?: string
 }
-export const usePaper = create<Paper>(() => ({ pending: false, seen: lastRead() }))
+export const usePaper = create<Paper>(() => ({ pending: false, seen: lastRead(), source: 0 }))
 const bridge = () => ('yangDiscovery' in window.api ? window.api.yangDiscovery : undefined)
 const minuteOf = (now: number) => Math.floor(now / 60_000)
 let checked = -1
@@ -49,7 +50,12 @@ export function markPaperRead(version: string, fold = false) {
 export function releasePaper() {
   flight = undefined
   checked = -1
-  usePaper.setState({ result: undefined, pending: false, folded: undefined })
+  usePaper.setState((s) => ({
+    result: undefined,
+    pending: false,
+    folded: undefined,
+    source: s.source + 1
+  }))
 }
 
 async function load(request: DiscoveryRequest) {
@@ -65,14 +71,16 @@ async function load(request: DiscoveryRequest) {
   try {
     const next = await read(request)
     if (flight === ticket && next.status !== 'canceled') {
-      usePaper.setState({
+      usePaper.setState((s) => ({
         result: next,
-        ...(next.status !== 'ready' || request.action === 'pick' ? { folded: undefined } : {})
-      })
+        ...(next.status !== 'ready' || request.action === 'pick'
+          ? { folded: undefined, source: s.source + 1 }
+          : {})
+      }))
     }
   } catch {
     if (flight === ticket) {
-      usePaper.setState({ result: { status: 'unavailable' } })
+      usePaper.setState((s) => ({ result: { status: 'unavailable' }, source: s.source + 1 }))
     }
   } finally {
     if (flight === ticket) {
@@ -122,22 +130,23 @@ export function usePaperCalendar() {
 }
 
 export function useDailyPaper(today: string, revision = 0) {
-  const { result, pending, folded, seen } = usePaper()
-  const [expanded, setExpanded] = useState(false)
+  const result = usePaper((s) => s.result)
+  const pending = usePaper((s) => s.pending)
+  const folded = usePaper((s) => s.folded)
+  const seen = usePaper((s) => s.seen)
+  const source = usePaper((s) => s.source)
+  const [expanded, setExpanded] = useState<number>()
   const enabled = !!bridge()
   useSource(today, revision)
   const ready = result?.status === 'ready' && result.day === today ? result : null
-  const open = !!ready && expanded
+  const open = !!ready && expanded === source
   useEffect(() => {
-    if (result?.status !== 'ready' && !pending) {
-      setExpanded(false)
-    }
     if (open && ready && !pending && folded !== ready.version && seen !== ready.version) {
       markPaperRead(ready.version)
     }
-  }, [result?.status, ready, pending, open, folded, seen])
+  }, [ready, pending, open, folded, seen])
   function show(next: boolean) {
-    setExpanded(next)
+    setExpanded(next ? source : undefined)
     if (next && ready) {
       markPaperRead(ready.version)
     }

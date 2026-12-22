@@ -29,12 +29,13 @@ export function TextProof({ row }: { row: Delivery }) {
       </DialogTrigger>
       <DialogContent
         data-yo-portal="proof"
-        className="yo-paper flex min-h-0 flex-col gap-0 overflow-hidden sm:max-w-4xl"
+        surface="yang-proof"
+        className="flex min-h-0 flex-col overflow-hidden sm:max-w-4xl"
         aria-label="留版正文"
       >
         <DialogHeader className="min-w-0">
           <GameArt name="book" size={36} />
-          <DialogTitle className="truncate" title={row.filename}>
+          <DialogTitle variant="filename" title={row.filename}>
             {row.filename}
           </DialogTitle>
           <DialogDescription className="break-words">

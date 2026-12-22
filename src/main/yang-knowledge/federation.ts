@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url'
 import { runProcess } from '@orca/process-host'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { Binding, SourcePort } from './policy'
 import {
   publicationKey,
@@ -74,16 +75,18 @@ async function run() {
 }
 run().then(value=>process.stdout.write(JSON.stringify({value,fresh}))).catch(()=>{process.exitCode=1})
 `
-const hits = z
-  .array(
-    z.object({
-      title: z.string().min(1).max(512),
-      reference: z.string().min(1).max(2048),
-      summary: z.string().max(500),
-      version: z.string().min(1)
-    })
-  )
-  .max(10)
+const hits = lazyZodSchema(() =>
+  z
+    .array(
+      z.object({
+        title: z.string().min(1).max(512),
+        reference: z.string().min(1).max(2048),
+        summary: z.string().max(500),
+        version: z.string().min(1)
+      })
+    )
+    .max(10)
+)
 
 let pending = Promise.resolve()
 export function federated(
@@ -126,7 +129,7 @@ export function federated(
       if (result.code !== 0 || result.timedOut || result.outputTruncated) {
         throw new Error('Index unavailable')
       }
-      const { value, fresh } = JSON.parse(result.stdout) as { value: unknown; fresh?: unknown }
+      const { value, fresh }: { value: unknown; fresh?: unknown } = JSON.parse(result.stdout)
       await check()
       rememberPublication(key, fresh)
       return value

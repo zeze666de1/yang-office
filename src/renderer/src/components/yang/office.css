@@ -11,8 +11,7 @@
 .yo-paper,
 .app-shell-frame[data-yang-shell],
 .app-shell-frame[data-yang-shell] ~ [data-orca-status-bar],
-body:has(.app-shell-frame[data-yang-shell='office'])
-  :is([data-radix-popper-content-wrapper], [data-slot='select-content']) {
+[data-yo-palette='chat'] {
   --yang-ink: #162949;
   --yang-gold: #ffcd70;
   --yang-parchment: #fff4d9;

@@ -1,15 +1,18 @@
 import { federated } from './federation'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { secureEndpoint, type Binding, type SourcePort } from './policy'
 
-const title = z.string().min(1).max(512)
-const ref = z.string().min(1).max(2048)
-const body = z.string().min(1).max(256000)
-const row = z.object({
-  uri: ref.regex(/^urn:hotel-kb:[a-z0-9-]+:[A-Za-z0-9._~-]+$/),
-  title,
-  content_hash: ref
-})
+const title = lazyZodSchema(() => z.string().min(1).max(512))
+const ref = lazyZodSchema(() => z.string().min(1).max(2048))
+const body = lazyZodSchema(() => z.string().min(1).max(256000))
+const row = lazyZodSchema(() =>
+  z.object({
+    uri: ref.regex(/^urn:hotel-kb:[a-z0-9-]+:[A-Za-z0-9._~-]+$/),
+    title,
+    content_hash: ref
+  })
+)
 
 function employee(source: Extract<Binding, { kind: 'employee' }>): SourcePort {
   const post = async (method: 'search' | 'get', payload: object) => {
@@ -60,12 +63,14 @@ function employee(source: Extract<Binding, { kind: 'employee' }>): SourcePort {
   }
 }
 
-const mcpHit = z.object({
-  id: ref.optional(),
-  uri: ref.optional(),
-  title,
-  summary: z.string().optional()
-})
+const mcpHit = lazyZodSchema(() =>
+  z.object({
+    id: ref.optional(),
+    uri: ref.optional(),
+    title,
+    summary: z.string().optional()
+  })
+)
 function mcp(source: Extract<Binding, { kind: 'mcp' }>, check: () => Promise<void>): SourcePort {
   const call = async (tool: string, args: Record<string, string>): Promise<unknown> =>
     (await import('./mcp')).invoke(source, tool, args, check)

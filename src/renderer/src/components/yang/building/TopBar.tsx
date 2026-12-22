@@ -1,4 +1,4 @@
-import { useId, useState, type RefObject } from 'react'
+import { useId, useLayoutEffect, useState, type RefObject } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useNow } from '@/lib/window-activity/use-now'
 import { Button } from '@/components/ui/button'
@@ -52,6 +52,11 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
   const [expanded, setExpanded] = useState(true)
   const id = useId()
   const toggle = expanded ? '收起快捷栏' : '展开快捷栏'
+  // The HUD mounts once per office page. Sonner lives outside it on document.body.
+  useLayoutEffect(() => {
+    document.body.toggleAttribute('data-yang-office', true)
+    return () => document.body.removeAttribute('data-yang-office')
+  }, [])
   return (
     <header className="yo-top" data-expanded={expanded}>
       <div className="yo-signboard ga-bar">
@@ -83,7 +88,7 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
         <Button
           size="sm"
           variant="ghost"
-          className="yo-return ga-button"
+          surface="office-return"
           onClick={close}
           aria-label="回房间"
         >
@@ -96,7 +101,7 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
           <Button
             size="sm"
             variant="ghost"
-            className="ga-press"
+            surface="office-press"
             key={key}
             aria-label={title}
             title={title}
@@ -130,7 +135,7 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
             <Button
               variant="ghost"
               size="icon-sm"
-              className="yo-inbox"
+              surface="office-inbox"
               onClick={() => go('phone')}
               aria-label="随身手机"
             >
@@ -143,7 +148,7 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
           </TooltipContent>
         </Tooltip>
         <Button
-          className="yo-terminal"
+          surface="office-terminal"
           variant="ghost"
           size="sm"
           onClick={() => go('work')}

@@ -1,28 +1,30 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { KnowledgeBookmark, KnowledgeTarget } from '../../shared/yang-knowledge'
-import { writeFileAtomicallyIfUnchanged } from '../filesystem/atomic-file-publication'
+import { readProfileFile, saveProfileFile } from './profile-file'
 import type { Reference, Binding } from './policy'
 
-const marks = z
-  .array(
-    z.strictObject({
-      id: z.uuid(),
-      personId: z.string(),
-      projectId: z.string(),
-      taskId: z.string().optional(),
-      sourceId: z.string(),
-      binding: z.string(),
-      digest: z.string(),
-      title: z.string(),
-      reference: z.string(),
-      version: z.string().optional(),
-      shared: z.boolean()
-    })
-  )
-  .max(1024)
+const marks = lazyZodSchema(() =>
+  z
+    .array(
+      z.strictObject({
+        id: z.uuid(),
+        personId: z.string(),
+        projectId: z.string(),
+        taskId: z.string().optional(),
+        sourceId: z.string(),
+        binding: z.string(),
+        digest: z.string(),
+        title: z.string(),
+        reference: z.string(),
+        version: z.string().optional(),
+        shared: z.boolean()
+      })
+    )
+    .max(1024)
+)
 export type Mark = z.output<typeof marks>[number]
 export function fingerprint(text: string) {
   return createHash('sha256').update(text).digest('hex')
@@ -43,14 +45,7 @@ export function describe({
 export function openBookmarks(root: string) {
   const path = join(root, 'yang-knowledge-bookmarks.json')
   async function snapshot(scope: KnowledgeTarget) {
-    let raw: string | null = null
-    try {
-      raw = await readFile(path, 'utf8')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error
-      }
-    }
+    const raw = await readProfileFile(path)
     const all = marks.parse(JSON.parse(raw ?? '[]'))
     const items = all.filter(
       (i) =>
@@ -60,16 +55,12 @@ export function openBookmarks(root: string) {
     )
     return {
       items,
-      save: (remove?: Mark, add?: Mark) => {
+      save: async (remove?: Mark, add?: Mark) => {
         const next = all.filter((i) => i !== remove)
         if (add) {
           next.push(add)
         }
-        if (
-          !writeFileAtomicallyIfUnchanged(path, raw, JSON.stringify(marks.parse(next)), {
-            mode: 0o600
-          })
-        ) {
+        if (!(await saveProfileFile(path, raw, JSON.stringify(marks.parse(next))))) {
           throw new Error('Conflict')
         }
       }
@@ -89,7 +80,7 @@ export function openBookmarks(root: string) {
         (i) =>
           i.taskId === scope.taskId && i.sourceId === source.id && i.reference === hit.reference
       )
-      save(previous, {
+      await save(previous, {
         id: randomUUID(),
         personId: scope.personId,
         projectId: scope.projectId,

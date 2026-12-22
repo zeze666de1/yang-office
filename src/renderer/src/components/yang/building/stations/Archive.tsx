@@ -113,7 +113,11 @@ function ReadBook({
     }
   }, [entry.id, entry.sourceId, entry.taskId, target, attempt, refresh])
   return (
-    <DialogContent className="yo-paper max-h-[85vh] max-w-[92vw] overflow-y-auto sm:max-w-xl">
+    <DialogContent
+      surface="yang-paper"
+      scrollable
+      className="max-h-[85vh] max-w-[92vw] sm:max-w-xl"
+    >
       <DialogHeader>
         <DialogTitle className="break-all">{entry.title}</DialogTitle>
         <DialogDescription className="break-all">

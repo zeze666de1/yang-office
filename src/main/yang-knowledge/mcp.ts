@@ -16,9 +16,21 @@ export function inspectTools(
   source: McpBinding,
   check: () => Promise<void>
 ): Promise<ToolChoice[]> {
-  return invoke(source, null, {}, check) as Promise<ToolChoice[]>
+  return invoke(source, null, {}, check)
 }
 
+export function invoke(
+  source: McpBinding,
+  tool: null,
+  args: Record<string, string>,
+  checkPolicy: () => Promise<void>
+): Promise<ToolChoice[]>
+export function invoke(
+  source: McpBinding,
+  tool: string,
+  args: Record<string, string>,
+  checkPolicy: () => Promise<void>
+): Promise<unknown>
 export async function invoke(
   source: McpBinding,
   tool: string | null,
@@ -125,7 +137,8 @@ async function callEndpoint(
     if (first?.type !== 'text' || result.content.length !== 1) {
       throw new Error('Expected JSON')
     }
-    return JSON.parse(first.text) as unknown
+    const value: unknown = JSON.parse(first.text)
+    return value
   } finally {
     await terminateSessionWithTimeout(transport, 1000)
     await peer.close()

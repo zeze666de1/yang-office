@@ -2,21 +2,26 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { Choice, KnowledgeScope, KnowledgeReply } from '../../shared/yang-knowledge'
-import { writeFileAtomicallyIfUnchanged } from '../filesystem/atomic-file-publication'
+import { readProfileFile, saveProfileFile } from './profile-file'
 import type { Store } from '../persistence/loading-store/store'
 import { getBotMcpWorkspaceKey } from '../bots/bot-project-session-context'
 import { withLocalMethods } from './local-methods'
-import type { manageSchema } from './policy'
-import { policySchema, secureEndpoint, type Binding } from './policy'
+import { policySchema, secureEndpoint, type Binding, type manageSchema } from './policy'
 
 type Target = KnowledgeScope & { id: string }
-const overlay = z.strictObject({
-  added: policySchema.refine((rows) =>
-    rows.every((s) => s.kind !== 'federated' || !s.localMethods)
-  ),
-  disabled: z.array(z.strictObject({ personId: z.string(), projectId: z.string(), id: z.string() }))
-})
+const overlay = lazyZodSchema(() =>
+  z.strictObject({
+    added: policySchema.refine((rows) =>
+      rows.every((s) => s.kind !== 'federated' || !s.localMethods)
+    ),
+    disabled: z.array(
+      z.strictObject({ personId: z.string(), projectId: z.string(), id: z.string() })
+    )
+  })
+)
 const same = (a: KnowledgeScope, b: KnowledgeScope) =>
   a.personId === b.personId && a.projectId === b.projectId
 const equal = (a: Target, b: Target) => same(a, b) && a.id === b.id
@@ -25,7 +30,7 @@ async function file(path: string) {
   try {
     return await readFile(path, 'utf8')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (errnoCodeOrUnknown(error) === 'ENOENT') {
       return null
     }
     throw error
@@ -75,10 +80,13 @@ export function createRegistry(root: string, store?: Store) {
     { scope: KnowledgeScope; workspaceRoot: string; vaults: Choice[]; expires: number }
   >()
   async function snapshot(scope?: KnowledgeScope) {
-    const [original, raw] = await Promise.all([file(join(root, 'yang-knowledge.json')), file(path)])
+    const [original, raw] = await Promise.all([
+      file(join(root, 'yang-knowledge.json')),
+      readProfileFile(path)
+    ])
     const configured = policySchema.parse(JSON.parse(original?.replace(/^\uFEFF/, '') ?? '[]'))
     const changes = overlay.parse(raw === null ? { added: [], disabled: [] } : JSON.parse(raw))
-    const legacy = withLocalMethods(configured, changes.added, root, store, scope)
+    const legacy = await withLocalMethods(configured, changes.added, root, store, scope)
     const bindings = policySchema.parse([
       ...legacy.filter((s) => !changes.disabled.some((d) => equal(d, s))),
       ...changes.added
@@ -275,7 +283,7 @@ export function createRegistry(root: string, store?: Store) {
       ...changes.added
     ])
     const text = JSON.stringify(overlay.parse(changes), null, 2)
-    if (!writeFileAtomicallyIfUnchanged(path, raw, text, { mode: 0o600 })) {
+    if (!(await saveProfileFile(path, raw, text))) {
       throw new Error('Concurrent change')
     }
     return { action: 'saved' }

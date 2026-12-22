@@ -51,9 +51,8 @@ function Attachment({
       }
     } catch {
       setNotice('暂时无法定位，稍后再试。')
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   return (
     <li className="flex flex-wrap items-center gap-1.5">

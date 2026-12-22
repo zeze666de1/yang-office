@@ -15,7 +15,10 @@ import { createGateway } from './gateway'
 import { connect } from './sources'
 import { federated } from './federation'
 import { createRegistry } from './registry'
-import type { Store } from '../persistence/loading-store/store'
+import { makeTestBot } from '../../shared/bots/bot.test-fixture'
+import { getOrcaProfileDataFile } from '../../shared/orca-profiles/profile-state-storage-paths'
+import { Store } from '../persistence/loading-store/store'
+import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
 import type { Binding } from './policy'
 
 let folder: string
@@ -97,13 +100,17 @@ it('binds search, read and write across three sources and revocation', async () 
         })
       )
     await configure(['key', 'folder:sample'])
-    const bot = {
+    const store = createSqliteTestStore(Store, {
+      dataFile: getOrcaProfileDataFile('local-default', folder)
+    })
+    const bot = makeTestBot({
       id: scope.personId,
       agent: 'codex',
       folderWorkspaceId: 'sample',
       hostMcpServers: true
-    }
-    const registry = createRegistry(folder, { getBots: () => [bot] } as unknown as Store)
+    })
+    store.saveBot(bot)
+    const registry = createRegistry(folder, store)
     const { personId, projectId, id, name, agent, workspaceKey, ...source } = third
     expect(
       await registry.manage({ ...scope, action: 'tools', serverId: source.serverId })
@@ -113,9 +120,9 @@ it('binds search, read and write across three sources and revocation', async () 
     })
     const added = await registry.load()
     expect(added).toMatchObject([{ agent, workspaceKey: 'folder:sample' }])
-    bot.hostMcpServers = false
+    store.saveBot({ ...bot, hostMcpServers: false })
     expect(await registry.load()).toEqual([])
-    bot.hostMcpServers = true
+    store.saveBot(bot)
     const remove = { ...scope, action: 'remove' as const, sourceId: added[0]!.id }
     expect(await registry.manage({ ...remove, projectId: 'other' })).toMatchObject({
       reason: 'denied'
@@ -188,6 +195,7 @@ it('binds search, read and write across three sources and revocation', async () 
   } finally {
     server.closeAllConnections()
     server.close()
+    await closeTestStores()
     await rm(folder, { recursive: true, force: true })
   }
 })

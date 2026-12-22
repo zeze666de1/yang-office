@@ -31,16 +31,20 @@ function SheetPortal({ container, ...props }: React.ComponentProps<typeof SheetP
 
 function SheetOverlay({
   className,
+  scrim = 'default',
   style,
   ...props
-}: React.ComponentProps<typeof SheetPrimitive.Overlay>) {
+}: React.ComponentProps<typeof SheetPrimitive.Overlay> & {
+  scrim?: 'default' | 'light'
+}) {
   const insidePopover = useInsidePopover()
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        'fixed inset-0 z-50 bg-black/55 motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:animate-in data-[state=open]:fade-in-0',
+        'fixed inset-0 z-50 motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:animate-in data-[state=open]:fade-in-0',
         insidePopover && 'z-[65]',
+        scrim === 'light' ? 'bg-black/25' : 'bg-black/55',
         className
       )}
       // Disable native dragging: the titlebar hit-test ignores z-index and would drag the window instead of activating sheet controls.
@@ -62,6 +66,11 @@ const sheetContentVariants = cva(
         top: 'inset-x-0 top-0 h-auto border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
         bottom:
           'inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom'
+      },
+      surface: {
+        'yang-paper': 'yo-paper',
+        'yang-phone':
+          'yo-phone yo-paper !border-0 !bg-transparent !outline-0 motion-safe:transition-[width] motion-safe:duration-200'
       }
     },
     defaultVariants: {
@@ -74,6 +83,7 @@ function SheetContent({
   className,
   children,
   side = 'right',
+  surface,
   showCloseButton = true,
   overlayClassName,
   overlayStyle,
@@ -95,11 +105,19 @@ function SheetContent({
   const contentRef = useComposedRefs(focusScopeRef, initialFocusRingRef)
   return (
     <SheetPortal>
-      <SheetOverlay className={overlayClassName} style={overlayStyle} />
+      <SheetOverlay
+        className={overlayClassName}
+        scrim={surface === 'yang-phone' ? 'light' : 'default'}
+        style={overlayStyle}
+      />
       <OverlayFocusScope value={scope}>
         <SheetPrimitive.Content
           data-slot="sheet-content"
-          className={cn(sheetContentVariants({ side }), insidePopover && 'z-[65]', className)}
+          className={cn(
+            sheetContentVariants({ side, surface }),
+            insidePopover && 'z-[65]',
+            className
+          )}
           // Disable native dragging where portaled sheet headers overlap the titlebar.
           style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
           {...props}
@@ -134,11 +152,19 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
+function SheetTitle({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Title> & { variant?: 'yang-phone' }) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn('text-base font-semibold text-foreground', className)}
+      className={cn(
+        'text-base font-semibold text-foreground',
+        variant === 'yang-phone' && 'yo-key-label truncate text-inherit',
+        className
+      )}
       {...props}
     />
   )

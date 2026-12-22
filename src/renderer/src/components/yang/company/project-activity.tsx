@@ -150,7 +150,7 @@ function RoomHistory({ room, threadId }: { room: BotGroup; threadId?: string }) 
               </span>
             )}
           </summary>
-          <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed">
+          <p className="scrollbar-sleek mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed">
             {entry.answer || '请在原群查看执行记录。'}
           </p>
           {request === '-' && (

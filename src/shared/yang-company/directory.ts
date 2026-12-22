@@ -2,93 +2,100 @@ import * as z from 'zod'
 import type { Bot } from '../bot-types'
 import type { BotGroup } from '../bots/bot-group'
 import { isRuntimePathAbsolute } from '../file-access/cross-platform-path'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { examples } from './roles'
 
 export { examples }
 
-const id = z.string().min(1).max(512)
-const label = z
-  .string()
-  .trim()
-  .min(1)
-  .max(48)
-  .regex(/^[^\p{Cc}]+$/u)
-const department = z.strictObject({ id, name: label })
-const card = z.strictObject({
-  botId: id,
-  alias: z.union([z.literal(''), label]),
-  departmentId: id.nullable(),
-  position: z.enum(['director', 'member']),
-  employment: z.enum(['regular', 'temporary'])
-})
-const task = {
-  brief: z.string().trim().max(1200),
-  due: z.string().trim().max(80),
-  acceptance: z.string().trim().max(800)
-}
-export const registeredPath = z
-  .string()
-  .min(1)
-  .max(32768)
-  .refine((path) => isRuntimePathAbsolute(path) && !/[\p{Cc}\p{Zl}\p{Zp}`]/u.test(path))
-const project = z.strictObject({
-  groupId: id,
-  projectId: id.optional(),
-  projectSource: z.strictObject({ repoId: id, path: registeredPath }).optional(),
-  title: label.optional(),
-  kind: z.enum(['project', 'general', 'maintenance']).optional(),
-  released: z
-    .array(
-      z.strictObject({
-        botId: id,
-        sessionId: id,
-        handover: z.string().trim().min(1).max(800),
-        at: z.number().int().positive(),
-        restoredAt: z.number().int().positive().optional()
-      })
-    )
-    .optional(),
-  leadId: id.nullable(),
-  ...task,
-  topics: z.array(z.strictObject({ threadId: id, ...task })).optional(),
-  handover: z.string().trim().max(2000),
-  archivedAt: z.number().int().positive().nullable()
-})
-
-export type Department = z.infer<typeof department>
-export type Card = z.infer<typeof card>
-export type Project = z.infer<typeof project>
-export type ProjectLink = Pick<Project, 'projectId' | 'projectSource'>
-export type Member = Pick<Bot, 'id' | 'name'>
-export type Room = Pick<BotGroup, 'id' | 'members' | 'replyMode'>
 const distinct = (keys: string[]): boolean => new Set(keys).size === keys.length
 export const normalized = (s: string): string => s.trim().normalize('NFKC').toLowerCase()
 
-export const DirectorySchema = z
-  .strictObject({
-    version: z.literal(1),
-    departments: z.array(department),
-    cards: z.array(card),
-    projects: z.array(project)
+const label = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(48)
+    .regex(/^[^\p{Cc}]+$/u)
+)
+export const registeredPath = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1)
+    .max(32768)
+    .refine((path) => isRuntimePathAbsolute(path) && !/[\p{Cc}\p{Zl}\p{Zp}`]/u.test(path))
+)
+
+export const DirectorySchema = lazyZodSchema(() => {
+  const id = z.string().min(1).max(512)
+  const department = z.strictObject({ id, name: label })
+  const card = z.strictObject({
+    botId: id,
+    alias: z.union([z.literal(''), label]),
+    departmentId: id.nullable(),
+    position: z.enum(['director', 'member']),
+    employment: z.enum(['regular', 'temporary'])
   })
-  .refine(
-    (d) =>
-      distinct(d.departments.map((row) => row.id)) &&
-      distinct(d.departments.map((row) => normalized(row.name))) &&
-      distinct(d.cards.map((row) => row.botId)) &&
-      distinct(d.projects.map((row) => row.groupId)) &&
-      d.cards.every(
-        (c) => !c.departmentId || d.departments.some((dep) => dep.id === c.departmentId)
-      ) &&
-      d.projects.every(
-        (p) =>
-          (!p.projectSource || !!p.projectId) &&
-          (!p.archivedAt || Boolean(p.handover)) &&
-          distinct([p.groupId, ...(p.topics ?? []).map((t) => t.threadId)]) &&
-          distinct((p.released ?? []).filter((s) => !s.restoredAt).map((seat) => seat.sessionId))
+  const task = {
+    brief: z.string().trim().max(1200),
+    due: z.string().trim().max(80),
+    acceptance: z.string().trim().max(800)
+  }
+  const project = z.strictObject({
+    groupId: id,
+    projectId: id.optional(),
+    projectSource: z.strictObject({ repoId: id, path: registeredPath }).optional(),
+    title: label.optional(),
+    kind: z.enum(['project', 'general', 'maintenance']).optional(),
+    released: z
+      .array(
+        z.strictObject({
+          botId: id,
+          sessionId: id,
+          handover: z.string().trim().min(1).max(800),
+          at: z.number().int().positive(),
+          restoredAt: z.number().int().positive().optional()
+        })
       )
-  )
+      .optional(),
+    leadId: id.nullable(),
+    ...task,
+    topics: z.array(z.strictObject({ threadId: id, ...task })).optional(),
+    handover: z.string().trim().max(2000),
+    archivedAt: z.number().int().positive().nullable()
+  })
+  return z
+    .strictObject({
+      version: z.literal(1),
+      departments: z.array(department),
+      cards: z.array(card),
+      projects: z.array(project)
+    })
+    .refine(
+      (d) =>
+        distinct(d.departments.map((row) => row.id)) &&
+        distinct(d.departments.map((row) => normalized(row.name))) &&
+        distinct(d.cards.map((row) => row.botId)) &&
+        distinct(d.projects.map((row) => row.groupId)) &&
+        d.cards.every(
+          (c) => !c.departmentId || d.departments.some((dep) => dep.id === c.departmentId)
+        ) &&
+        d.projects.every(
+          (p) =>
+            (!p.projectSource || !!p.projectId) &&
+            (!p.archivedAt || Boolean(p.handover)) &&
+            distinct([p.groupId, ...(p.topics ?? []).map((t) => t.threadId)]) &&
+            distinct((p.released ?? []).filter((s) => !s.restoredAt).map((seat) => seat.sessionId))
+        )
+    )
+})
 export type Directory = z.infer<typeof DirectorySchema>
+export type Department = Directory['departments'][number]
+export type Card = Directory['cards'][number]
+export type Project = Directory['projects'][number]
+export type ProjectLink = Pick<Project, 'projectId' | 'projectSource'>
+export type Member = Pick<Bot, 'id' | 'name'>
+export type Room = Pick<BotGroup, 'id' | 'members' | 'replyMode'>
 
 export function emptyDirectory(): Directory {
   return {

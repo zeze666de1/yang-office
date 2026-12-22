@@ -4,7 +4,7 @@ import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { GameArt } from '../illustration'
 import { dateLabel } from '../history/reader'
 import { dayOf, discoveries, roomRows, type RoomSource } from './history'
-import { PaperContents } from './DailyPaper'
+import { PaperContents, PaperLead } from './DailyPaper'
 import { markPaperRead, useDailyPaper, usePaper } from './use-daily-paper'
 
 const noEngineers = new Set<string>()
@@ -81,9 +81,9 @@ function Issue({
             </span>
             <Button
               type="button"
-              variant="ghost"
-              size="xs"
-              className="ga-press px-1.5 font-semibold underline"
+              variant="link-underlined"
+              size="xs-compact"
+              surface="office-press"
               aria-expanded={open && !folded}
               onClick={toggle}
             >
@@ -117,13 +117,14 @@ function Issue({
               size="xs"
               title="到捡宝台选一招，拿个样件试试"
               onClick={onDiscovery}
-              className="ga-button px-3"
+              surface="office"
             >
               去捡宝台
             </Button>
           </div>
         )}
       </div>
+      {ready && !open && !folded && <PaperLead text={ready.text} />}
       {!folded && (
         <div className="flex flex-wrap items-center gap-x-2">
           <span>{today} · 北京时间</span>

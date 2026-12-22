@@ -41,11 +41,10 @@ export function GroupQuestion({ item, cube }: { item: FollowUp; cube: Cube }) {
       if (!abort.signal.aborted) {
         report(e instanceof Error ? e.message : '还没能核对提问，请回原话题看一眼。')
       }
-    } finally {
-      active.current = null
-      if (!abort.signal.aborted) {
-        wait(false)
-      }
+    }
+    active.current = null
+    if (!abort.signal.aborted) {
+      wait(false)
     }
   }
   return (
@@ -73,9 +72,9 @@ export function GroupQuestion({ item, cube }: { item: FollowUp; cube: Cube }) {
         <>
           <p className="text-xs text-muted-foreground">选一句填进原话题，能改，等你发送。</p>
           <div className="flex flex-wrap gap-1">
-            {item.options.map((option, i) => (
+            {[...new Set(item.options)].map((option) => (
               <button
-                key={i}
+                key={option}
                 type="button"
                 className="ga-button ga-press max-w-full px-3 py-2 text-left text-xs font-semibold whitespace-pre-wrap break-all disabled:opacity-50"
                 disabled={busy || !group}
@@ -161,7 +160,7 @@ export function QuestionOrigin({ item, replyId }: { item: FollowUp; replyId?: st
   return (
     <details
       ref={anchor}
-      className="max-h-36 shrink-0 overflow-auto bg-muted px-3 py-1.5 text-xs"
+      className="scrollbar-sleek max-h-36 shrink-0 overflow-auto bg-muted px-3 py-1.5 text-xs"
       aria-label="原帖追问"
     >
       <summary className="cursor-pointer truncate font-semibold">

@@ -87,10 +87,9 @@ function GoalTool(props: RoomProps) {
       }
     } catch {
       setMessage('未收到主机回执，请先核对目标状态。')
-    } finally {
-      changing.current = false
-      setSaving(false)
     }
+    changing.current = false
+    setSaving(false)
   }
   return (
     <Popover>
@@ -104,68 +103,67 @@ function GoalTool(props: RoomProps) {
               : title.replace('目标模式', '目标')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="scrollbar-sleek flex max-h-[65vh] w-80 flex-col gap-2 overflow-y-auto p-3 text-xs"
-      >
-        <strong className="break-words">{label} · 目标模式</strong>
-        {goal && (
-          <p className="whitespace-pre-wrap break-words">
-            {status[goal.status]} · {goal.objective}
-          </p>
-        )}
-        {blocked ? (
-          <p>{blocked}</p>
-        ) : (
-          <>
-            {goal && (
-              <div className="flex gap-1">
-                {next && (
+      <PopoverContent data-yo-palette="chat" align="start" className="w-80">
+        <div className="scrollbar-sleek flex max-h-[65vh] flex-col gap-2 overflow-y-auto p-3 text-xs">
+          <strong className="break-words">{label} · 目标模式</strong>
+          {goal && (
+            <p className="whitespace-pre-wrap break-words">
+              {status[goal.status]} · {goal.objective}
+            </p>
+          )}
+          {blocked ? (
+            <p>{blocked}</p>
+          ) : (
+            <>
+              {goal && (
+                <div className="flex gap-1">
+                  {next && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => void submit({ kind: 'status', status: next })}
+                    >
+                      {next === 'active' ? '继续目标' : '暂停目标'}
+                    </Button>
+                  )}
                   <Button
                     size="xs"
                     variant="outline"
                     disabled={pending}
-                    onClick={() => void submit({ kind: 'status', status: next })}
+                    onClick={() => void submit({ kind: 'clear' })}
                   >
-                    {next === 'active' ? '继续目标' : '暂停目标'}
+                    清除目标
                   </Button>
-                )}
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => void submit({ kind: 'clear' })}
-                >
-                  清除目标
-                </Button>
-              </div>
-            )}
-            <p>
-              设置后可能立即开始工作。
-              {!direct && '仅修改这位同事在当前群话题里的目标，不会代发群消息。'}
-            </p>
-            <Textarea
-              aria-label="目标内容"
-              placeholder="希望达成什么结果？"
-              value={objective}
-              maxLength={AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH}
-              disabled={pending}
-              onChange={(e) => {
-                setMessage('')
-                setObjective(e.target.value)
-              }}
-            />
-            <Button
-              size="sm"
-              disabled={pending || !objective.trim()}
-              onClick={() => void submit({ kind: 'set', objective })}
-            >
-              {pending ? '等待主机回执…' : goal ? '替换当前目标' : '设置目标'}
-            </Button>
-          </>
-        )}
-        {message && <p role="status">{message}</p>}
-        <Alternative {...props} />
+                </div>
+              )}
+              <p>
+                设置后可能立即开始工作。
+                {!direct && '仅修改这位同事在当前群话题里的目标，不会代发群消息。'}
+              </p>
+              <Textarea
+                aria-label="目标内容"
+                placeholder="希望达成什么结果？"
+                value={objective}
+                maxLength={AGENT_SESSION_THREAD_GOAL_OBJECTIVE_MAX_LENGTH}
+                disabled={pending}
+                onChange={(e) => {
+                  setMessage('')
+                  setObjective(e.target.value)
+                }}
+              />
+              <Button
+                size="sm"
+                disabled={pending || !objective.trim()}
+                onClick={() => void submit({ kind: 'set', objective })}
+              >
+                {pending ? '等待主机回执…' : goal ? '替换当前目标' : '设置目标'}
+              </Button>
+            </>
+          )}
+          {message && <p role="status">{message}</p>}
+          <Alternative {...props} />
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -193,10 +191,9 @@ function PlanTool(props: RoomProps) {
       }
     } catch {
       toast.error(`${label} · 模式切换未收到回执。`)
-    } finally {
-      busy.current = false
-      setPending(false)
     }
+    busy.current = false
+    setPending(false)
   }
   const next = pending ? '保存中' : mode?.plan ? (mode.selected ? '下一轮' : '已选择') : ''
   const text = next ? `计划模式 · ${next}` : '计划模式'
@@ -216,33 +213,35 @@ function PlanTool(props: RoomProps) {
           {props.compact ? compact : props.direct ? text : text.replace('计划模式', '计划')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="grid gap-2 p-3 text-xs">
-        <strong>{label} · 计划模式</strong>
-        {mode && (
-          <div role="status" className="grid gap-1">
-            <span>
-              {pending
-                ? '正在保存选择…'
-                : mode.plan
-                  ? mode.selected
-                    ? '下个新回合将使用计划模式。'
-                    : '已选计划模式，尚未读到下轮设置。'
-                  : '当前选择为默认模式。'}
-            </span>
-            <span>
-              {run
-                ? `${run.running ? '本轮正在使用' : '最近一轮使用了'}${run.mode === 'plan' ? '计划' : '默认'}模式。`
-                : '尚无可核对的回合模式记录。'}
-            </span>
-          </div>
-        )}
-        <p>{blocked || '只切换这个会话的下一轮模式。运行中的同轮引导会保留原模式。'}</p>
-        {!blocked && (
-          <Button size="sm" disabled={pending} onClick={() => void change()}>
-            {pending ? '正在确认…' : mode?.plan ? '恢复默认模式' : '下一轮使用计划模式'}
-          </Button>
-        )}
-        <Alternative {...props} />
+      <PopoverContent data-yo-palette="chat" align="start">
+        <div className="grid gap-2 p-3 text-xs">
+          <strong>{label} · 计划模式</strong>
+          {mode && (
+            <div role="status" className="grid gap-1">
+              <span>
+                {pending
+                  ? '正在保存选择…'
+                  : mode.plan
+                    ? mode.selected
+                      ? '下个新回合将使用计划模式。'
+                      : '已选计划模式，尚未读到下轮设置。'
+                    : '当前选择为默认模式。'}
+              </span>
+              <span>
+                {run
+                  ? `${run.running ? '本轮正在使用' : '最近一轮使用了'}${run.mode === 'plan' ? '计划' : '默认'}模式。`
+                  : '尚无可核对的回合模式记录。'}
+              </span>
+            </div>
+          )}
+          <p>{blocked || '只切换这个会话的下一轮模式。运行中的同轮引导会保留原模式。'}</p>
+          {!blocked && (
+            <Button size="sm" disabled={pending} onClick={() => void change()}>
+              {pending ? '正在确认…' : mode?.plan ? '恢复默认模式' : '下一轮使用计划模式'}
+            </Button>
+          )}
+          <Alternative {...props} />
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -257,7 +256,8 @@ function Skills(props: RoomProps) {
       toast.error('输入框暂不可用，请先完成当前对话卡片。')
     }
   }
-  const focus = useNativeChatPickerFocusReturn(insert)
+  const { triggerRef, notePick, onInteractOutside, onCloseAutoFocus } =
+    useNativeChatPickerFocusReturn(insert)
   if (direct && prefix && !unavailable) {
     return (
       <Button variant="outline" size="xs" onClick={insert}>
@@ -269,36 +269,38 @@ function Skills(props: RoomProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button ref={focus.triggerRef} variant="outline" size="xs" aria-label="插入技能">
+        <Button ref={triggerRef} variant="outline" size="xs" aria-label="插入技能">
           {!props.compact && <WandSparkles />}
           {direct ? '插入技能' : '技能'}
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        data-yo-palette="chat"
         align="start"
-        className="grid gap-2 p-3 text-xs"
-        onInteractOutside={focus.onInteractOutside}
-        onCloseAutoFocus={focus.onCloseAutoFocus}
+        onInteractOutside={onInteractOutside}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
-        <strong>{props.label} · 插入技能</strong>
-        <p>
-          {unavailable ||
-            (direct
-              ? '当前引擎没有提供技能菜单。'
-              : '群消息仅传技能名称，无法绑定技能文件。需要指定技能文件时，请在原生单聊里选择。')}
-        </p>
-        {!unavailable && !direct && prefix === '$' && (
-          <Button
-            size="xs"
-            onClick={() => {
-              focus.notePick()
-              setOpen(false)
-            }}
-          >
-            在群草稿插入技能名
-          </Button>
-        )}
-        <Alternative {...props} />
+        <div className="grid gap-2 p-3 text-xs">
+          <strong>{props.label} · 插入技能</strong>
+          <p>
+            {unavailable ||
+              (direct
+                ? '当前引擎没有提供技能菜单。'
+                : '群消息仅传技能名称，无法绑定技能文件。需要指定技能文件时，请在原生单聊里选择。')}
+          </p>
+          {!unavailable && !direct && prefix === '$' && (
+            <Button
+              size="xs"
+              onClick={() => {
+                notePick()
+                setOpen(false)
+              }}
+            >
+              在群草稿插入技能名
+            </Button>
+          )}
+          <Alternative {...props} />
+        </div>
       </PopoverContent>
     </Popover>
   )
@@ -333,7 +335,10 @@ export function RoomTools(props: RoomProps) {
     </>
   )
   return props.direct ? (
-    <div className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs">
+    <div
+      data-yo-tools="direct"
+      className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs"
+    >
       <span className="min-w-16 flex-1 truncate text-muted-foreground" title={label}>
         单聊
       </span>

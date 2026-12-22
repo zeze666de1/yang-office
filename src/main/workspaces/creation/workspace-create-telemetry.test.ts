@@ -50,6 +50,8 @@ class FakePostHog {
   }
 }
 
+// Exercise upstream policy against the in-memory SDK. The desktop policy itself stays off.
+vi.mock('../../telemetry/build-policy', () => ({ TELEMETRY_ENABLED: true }))
 vi.mock('posthog-node', () => ({
   PostHog: FakePostHog
 }))

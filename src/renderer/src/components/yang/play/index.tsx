@@ -65,7 +65,11 @@ function keyControl(e: KeyboardEvent, room: Room) {
     const [x, y] = room.boss.foot
     const [dx, dy] = directions[key]
     room.walk([x + dx * 5, y + dy * 7.5])
-  } else if (key === ' ' && (e.target as HTMLElement).classList.contains('yp-ground')) {
+  } else if (
+    key === ' ' &&
+    e.target instanceof HTMLElement &&
+    e.target.classList.contains('yp-ground')
+  ) {
     e.preventDefault()
     if (!e.repeat) {
       room.skip()
@@ -164,7 +168,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
             <div className="yp-backup" aria-hidden>
               {actors.map((actor) => (
                 <span
-                  key={actor.person ? `person:${actor.person.id}` : 'boss'}
+                  key={actor.person ? `actor:${actor.person.id}` : 'boss'}
                   data-play-figure=""
                   className="yp-figure"
                   data-fairy={!!actor.person?.fairy}
@@ -225,7 +229,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
             >
               {actors.map((actor) => (
                 <Pawn
-                  key={actor.person ? `person:${actor.person.id}` : 'boss'}
+                  key={actor.person ? `actor:${actor.person.id}` : 'boss'}
                   actor={actor}
                   room={room}
                   screen={screen}
@@ -253,7 +257,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
                 <Button
                   variant="outline"
                   size="icon-sm"
-                  className="ga-slot"
+                  surface="office-slot"
                   aria-label={hints}
                   aria-pressed={marks}
                   onClick={() => setMarks((v) => !v)}
@@ -264,7 +268,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
               <TooltipContent>{hints}</TooltipContent>
             </Tooltip>
             {!calm && (action || screen.visitor) && (
-              <Button variant="outline" className="ga-slot" size="sm" onClick={() => room.skip()}>
+              <Button variant="outline" surface="office-slot" size="sm" onClick={() => room.skip()}>
                 <FastForward />
                 跳过
               </Button>

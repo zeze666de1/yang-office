@@ -99,18 +99,16 @@ export function TemporaryInvite({
     (bot) => bot.id === candidate && candidates.some((c) => c.id === bot.id)
   )
   const blocked = disabled || pending || !!company.problem || room.members.length >= 32
-  async function join(bot: Bot, newHire: boolean) {
-    if (lock.current) {
+  const original = useRef({ directory: company.directory, revision: room.revision })
+  function join(bot: Bot, newHire: boolean) {
+    if (lock.current || (!newHire && blocked)) {
       return
     }
     lock.current = true
     setPending(true)
     setMessage('')
     setError(null)
-    try {
-      if (!newHire && blocked) {
-        return
-      }
+    async function attach() {
       const directory = newHire ? registerTemporary(bot) : company.directory
       if (newHire) {
         if (
@@ -125,14 +123,16 @@ export function TemporaryInvite({
       await invite(room, bot, directory)
       setCandidate('-')
       setMessage(`${bot.name} 已加入，原群和各话题分别保留会话。`)
-    } catch (err) {
-      setError(`${newHire ? '员工已创建，请核实工牌与群成员，勿重复入职。' : ''}${explain(err)}`)
-    } finally {
-      lock.current = false
-      setPending(false)
     }
+    return attach()
+      .catch((err: unknown) => {
+        setError(`${newHire ? '员工已创建，请核实工牌与群成员，勿重复入职。' : ''}${explain(err)}`)
+      })
+      .finally(() => {
+        lock.current = false
+        setPending(false)
+      })
   }
-  const original = useRef({ directory: company.directory, revision: room.revision })
   return (
     <details className="space-y-2">
       <summary className="cursor-pointer text-xs font-medium">请临时小精灵进组</summary>

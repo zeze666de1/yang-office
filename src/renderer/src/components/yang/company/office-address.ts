@@ -3,9 +3,13 @@ import {
   botGroupMentions
 } from '../../../../../shared/bots/bot-group-mentions'
 import { assignRequest } from '../../../../../shared/yang-company/dispatch'
-import type { Project } from '../../../../../shared/yang-company/directory'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
-import { cardOf, type Directory, type Member } from '../../../../../shared/yang-company/directory'
+import {
+  cardOf,
+  type Directory,
+  type Member,
+  type Project
+} from '../../../../../shared/yang-company/directory'
 
 export const officeMentionBoundary =
   /^(?:$|[\s,:;!?)，。：；！？、]|\.(?:\s|$)|(?:麻烦|请|帮我|帮忙|负责|牵头|检查|核对|处理|看一下|看看|来做|来处理|查一下))/

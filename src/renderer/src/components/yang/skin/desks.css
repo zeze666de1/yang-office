@@ -115,7 +115,7 @@
 }
 .yo-desk
   :where(.yo-desk-title, .yo-list, [data-office-chat] > div:first-child, .yo-desk-title + div),
-.yo-paper[data-slot='dialog-content']:has(> [data-slot='dialog-header']),
+.yo-paper[data-slot='dialog-content']:not(.yo-map, .yp-riding),
 [data-yo-portal]:is([data-slot='popover-content'], [data-slot='sheet-content']) {
   &
     [data-slot='button']:where(
@@ -239,7 +239,7 @@
   padding-inline-start: 0.6rem;
   overflow-wrap: anywhere;
 }
-.yo-paper[data-slot='dialog-content']:has(> [data-slot='dialog-header']) {
+.yo-paper[data-slot='dialog-content']:not(.yo-map, .yp-riding) {
   max-height: 85dvh;
   overflow-y: auto;
   border: 2px solid var(--yo-brass);

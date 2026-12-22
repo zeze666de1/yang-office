@@ -26,9 +26,10 @@ export type SessionRow = {
   answer: string | null
 }
 export type StaffProposal = { record: SessionRow; excerpt: string; appearance: boolean }
+const kinds = ['技能', '插件', '主机服务', '个人服务', '连接器', '发现'] as const
 export type WorkshopItem = Shortcut & {
   proposal?: StaffProposal
-  kind: '技能' | '插件' | '连接器' | '主机服务' | '个人服务' | '发现'
+  kind: (typeof kinds)[number]
   detail: string
   personId?: string
   source: string
@@ -142,8 +143,10 @@ export function trialTag(item: Shortcut) {
   return `【试用单 ${englishTextHash(item.id)}】`
 }
 
-const trialPattern =
-  /【试用单 ([0-9a-f]{8})】 (?:试用|借用)(技能|插件|主机服务|个人服务|连接器|发现)「([^」\r\n]{1,160})」/u
+const trialPattern = new RegExp(
+  `【试用单 ([0-9a-f]{8})】 (?:试用|借用)(${kinds.join('|')})「([^」\\r\\n]{1,160})」`,
+  'u'
+)
 
 // A former trial stays readable when the original catalog entry disappears.
 function retiredItems(current: WorkshopItem[], rows: SessionRow[]) {
@@ -154,16 +157,17 @@ function retiredItems(current: WorkshopItem[], rows: SessionRow[]) {
     if (!match) {
       continue
     }
-    const [, id, kind, title] = match
+    const [, id, label, title] = match
+    const kind = kinds.find((name) => name === label)
     const tag = `【试用单 ${id}】`
-    if (tags.has(tag)) {
+    if (!kind || tags.has(tag)) {
       continue
     }
     tags.add(tag)
     retired.push({
       id: `retired:${id}`,
       title,
-      kind: kind as WorkshopItem['kind'],
+      kind,
       station:
         kind === '技能' || kind === '插件' ? 'gear' : kind === '发现' ? 'discovery' : 'wiring',
       source: '原群试用记录',
@@ -184,7 +188,7 @@ export function trialRows(rows: SessionRow[]) {
 }
 
 export function toolsIn(items: readonly AgentJournalRenderItem[]) {
-  return items.flatMap(({ body }) => {
+  return items.flatMap(({ itemId, body }) => {
     if (body.kind !== 'tool-call') {
       return []
     }
@@ -202,7 +206,7 @@ export function toolsIn(items: readonly AgentJournalRenderItem[]) {
             : body.endedAs === 'unverifiable'
               ? '结果待核'
               : '失败'
-    return [{ name: mcp ? `${mcp.server} · ${mcp.tool}` : body.name, server, status }]
+    return [{ itemId, name: mcp ? `${mcp.server} · ${mcp.tool}` : body.name, server, status }]
   })
 }
 

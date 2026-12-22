@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useState } from 'react'
 import { FileCheck2, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
@@ -29,21 +30,22 @@ export function Records({ item, onPerson, onProject }: Destinations & { item: Wo
           key={entry.turn.operationId}
         >
           <summary className="cursor-pointer leading-relaxed">
-            {entry.turn.botName} · {new Date(entry.post.createdAt).toLocaleDateString()} ·{' '}
+            {entry.turn.botName} ·{' '}
+            {new Date(entry.post.createdAt).toLocaleDateString(getIntlLocale())} ·{' '}
             {receiptLabel(entry.turn)}
             {entry.files.some((f) => f.adopted !== null) && ' · 同轮有成品被采用'}
           </summary>
           <div className="mt-2 space-y-2">
             {entry.answer && (
-              <p className="max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere leading-relaxed">
+              <p className="scrollbar-sleek max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere leading-relaxed">
                 {entry.answer}
               </p>
             )}
             <p className={hint}>{entry.calls.length ? '本轮调用记录' : '未读到本轮调用明细。'}</p>
             {!!entry.calls.length && (
-              <ul className="max-h-32 space-y-1 overflow-auto">
-                {entry.calls.map((call, index) => (
-                  <li className="wrap-anywhere" key={index}>
+              <ul className="scrollbar-sleek max-h-32 space-y-1 overflow-auto">
+                {entry.calls.map((call) => (
+                  <li className="wrap-anywhere" key={call.itemId}>
                     {call.name} · {call.status}
                   </li>
                 ))}

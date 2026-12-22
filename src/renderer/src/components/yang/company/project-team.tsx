@@ -44,6 +44,9 @@ export function ProjectBinding({
     catalog.some((p) => p.id === form.projectId) &&
     (!form.projectSource || !!localProjectLink(form, setups))
   const missing = !!form.projectId && !found
+  const disconnected: [string, string][] = missing
+    ? [['disconnected', '原项目已断开，保留关联']]
+    : []
   const managed = form.kind === 'general' || form.kind === 'maintenance'
   const invalid = managed && (!manager || manager.id !== form.leadId)
   return (
@@ -75,7 +78,7 @@ export function ProjectBinding({
           }}
           options={[
             ['-', '不关联代码或文件夹项目'],
-            ...(missing ? [['disconnected', '原项目已断开，保留关联'] as [string, string]] : []),
+            ...disconnected,
             ...catalog.map((p): [string, string] => [p.id, p.displayName])
           ]}
         />

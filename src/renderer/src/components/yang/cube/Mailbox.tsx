@@ -87,19 +87,19 @@ export function Edition({
       if (adopt) {
         const saved = records.find((r) => r.id === row.id)
         if (!saved || (saved.adopted != null) === adopted) {
-          throw new Error('采用状态没变，请在成品柜核对。')
+          setError('采用状态没变，请在成品柜核对。')
+        } else {
+          const message = adopted ? '已撤销这一版的采用' : '这一版挂上纪念墙了'
+          setResult(message)
+          toast.success(message)
         }
-        const message = adopted ? '已撤销这一版的采用' : '这一版挂上纪念墙了'
-        setResult(message)
-        toast.success(message)
       } else {
         setResult('已请求定位这一版')
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '取件没成功，请到成品柜核对。')
-    } finally {
-      setBusy(false)
     }
+    setBusy(false)
   }
   const origin = labelFor({ kind: 'room', id: row.room }, cube)
   return (

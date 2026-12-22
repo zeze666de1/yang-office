@@ -329,7 +329,7 @@
         background: linear-gradient(100deg, var(--card), var(--yo-wash));
       }
     }
-    & body:has(.app-shell-frame[data-yang-shell='office']) [data-sonner-toast][data-styled='true'] {
+    & body[data-yang-office] [data-sonner-toast][data-styled='true'] {
       &[data-type='success'] {
         border-inline-start: 4px solid var(--status-success);
       }

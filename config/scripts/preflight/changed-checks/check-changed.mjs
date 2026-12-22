@@ -330,14 +330,15 @@ export function buildTasks(root, plan, { files, mergeBase, maxWorkers, bun, tran
     if (existing.length > 0) {
       tasks.push({
         name: 'format',
-        steps: [
+        // Split oversized Windows argument lists without reformatting unrelated upstream fixtures.
+        steps: chunkForCommandLine(existing).map((chunk) =>
           step(oxfmt.command, [
             ...oxfmt.prefixArgs,
             '--check',
             '--no-error-on-unmatched-pattern',
-            ...(fitsCommandLine(existing) ? existing : ['.'])
+            ...chunk
           ])
-        ]
+        )
       })
     }
     const lintable = existing.filter((file) => LINTABLE.test(file))

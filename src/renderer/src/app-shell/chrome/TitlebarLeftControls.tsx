@@ -189,8 +189,13 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && !isSecondaryWindow && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
-              <div className="titlebar-app-name" aria-label="Yang Office">
-                <span className="titlebar-app-name-main">Yang Office</span>
+              <div
+                className="titlebar-app-name"
+                aria-label={t('yangOffice.appName', 'Yang Office')}
+              >
+                <span className="titlebar-app-name-main">
+                  {t('yangOffice.appName', 'Yang Office')}
+                </span>
               </div>
             </ContextMenuTrigger>
             {hasOpenedAppNameMenu ? (
@@ -234,8 +239,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <button
             className="titlebar-icon-button"
             type="button"
-            aria-label="回办公楼"
-            title="回办公楼"
+            aria-label={t('yangOffice.returnToBuilding', 'Back to the office')}
+            title={t('yangOffice.returnToBuilding', 'Back to the office')}
             onClick={() => appStoreActions.setActiveView('office')}
           >
             <Building2 size={16} aria-hidden />

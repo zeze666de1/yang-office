@@ -221,7 +221,8 @@ export function Letters({ botId, name, read }: Props) {
       >
         <Input
           aria-label="查旧私聊"
-          className="ga-input h-9 min-w-32 flex-1 px-3"
+          surface="office"
+          className="min-w-32 flex-1"
           type="search"
           maxLength={128}
           placeholder="找一句话或关键词"
@@ -233,11 +234,12 @@ export function Letters({ botId, name, read }: Props) {
         <Input
           type="date"
           aria-label="按北京时间查日期"
-          className="ga-input h-9 w-36 px-2"
+          surface="office"
+          className="w-36"
           value={day}
           onChange={(event) => setDay(event.target.value)}
         />
-        <Button type="submit" variant="ghost" className="ga-button px-3" disabled={!result}>
+        <Button type="submit" variant="ghost" surface="office-search" disabled={!result}>
           <GameArt name="search" size={20} />
           查找
         </Button>

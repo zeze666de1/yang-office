@@ -56,9 +56,8 @@ export default function CompanyPanel({ onPerson, onProject, entry }: CompanyPane
       ])
     } catch {
       setError('本机目录未能刷新，请检查 Orca 连接。')
-    } finally {
-      setRefreshing(false)
     }
+    setRefreshing(false)
   }
   return (
     <section

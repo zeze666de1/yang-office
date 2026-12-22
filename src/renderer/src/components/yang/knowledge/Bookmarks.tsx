@@ -74,7 +74,9 @@ export function Bookmarks({
             移除书签
           </Button>
           {open?.id === i.id && (
-            <p className="max-h-64 overflow-auto whitespace-pre-wrap select-text">{open.text}</p>
+            <p className="scrollbar-sleek max-h-64 overflow-auto whitespace-pre-wrap select-text">
+              {open.text}
+            </p>
           )}
         </article>
       ))}

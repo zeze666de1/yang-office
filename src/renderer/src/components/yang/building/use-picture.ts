@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import { useEffect, useState } from 'react'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 export const imageFile = /\.(?:png|webp|gif|jpe?g)$/i
 export function usePicture(row?: Delivery) {

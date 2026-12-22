@@ -112,9 +112,10 @@ function useCatalog(bot: Bot | null, enabled: boolean) {
     if (!enabled) {
       return
     }
-    let request = 0
+    const request = { latest: 0 }
     const read = () => {
-      const id = ++request
+      request.latest += 1
+      const id = request.latest
       if (!window.api?.plugins?.list) {
         setPlugins(null)
         return
@@ -122,12 +123,12 @@ function useCatalog(bot: Bot | null, enabled: boolean) {
       void window.api.plugins
         .list()
         .then((rows) => {
-          if (id === request) {
+          if (id === request.latest) {
             setPlugins(rows)
           }
         })
         .catch(() => {
-          if (id === request) {
+          if (id === request.latest) {
             setPlugins(null)
           }
         })
@@ -138,7 +139,7 @@ function useCatalog(bot: Bot | null, enabled: boolean) {
     window.addEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
     window.addEventListener(INSTALLED_AGENT_SKILLS_REFRESHED_EVENT, refresh)
     return () => {
-      request++
+      request.latest += 1
       off?.()
       stop()
       window.removeEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)

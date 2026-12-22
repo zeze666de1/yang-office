@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { Button } from '@/components/ui/button'
 import { GameArt } from '../illustration'
 import { scenes } from '../scene/art'
@@ -12,18 +13,7 @@ export function statusLine(card: Growth): string {
     return card.bubble
   }
   if (card.status) {
-    return (
-      statusNames[card.status] ??
-      (
-        {
-          done: '回合结束',
-          waiting: '等候中',
-          interrupted: '已中断',
-          unverifiable: '状态待核'
-        } as Record<string, string>
-      )[card.status] ??
-      '状态待核'
-    )
+    return statusNames[card.status] ?? '状态待核'
   }
   return card.seated ? '暂无活动' : '暂无工位'
 }
@@ -99,8 +89,8 @@ export function Badge({
               {card.evidence.map(({ room, file, label }) => (
                 <Button
                   key={file ?? room}
-                  className="flex max-w-full justify-start gap-1 px-0 text-xs"
-                  size="xs"
+                  className="flex min-h-6 max-w-full justify-start"
+                  size="inlineText"
                   variant="link"
                   title={label}
                   onClick={() => (file && onDelivery ? onDelivery(room, file) : onProject(room))}
@@ -136,14 +126,15 @@ export function Badge({
           )}
           {card.createdAt != null && (
             <p className="text-muted-foreground">
-              {new Date(card.createdAt).toLocaleDateString()} 建档
+              {new Date(card.createdAt).toLocaleDateString(getIntlLocale())} 建档
             </p>
           )}
         </div>
         <div className="yang-badge-actions flex flex-wrap items-center gap-2">
           <Button
             size="sm"
-            className="ga-button flex-1"
+            surface="office"
+            className="flex-1"
             variant="ghost"
             onClick={() => onPerson(card.id)}
           >
@@ -152,7 +143,8 @@ export function Badge({
           </Button>
           <Button
             size="sm"
-            className="ga-slot flex-1"
+            surface="office-slot"
+            className="flex-1"
             variant="ghost"
             onClick={() => onCompany(card.id)}
           >
@@ -160,7 +152,12 @@ export function Badge({
             {card.temporary ? '转正或调岗' : '改工牌'}
           </Button>
           {compact && onTools && (
-            <Button size="sm" variant="ghost" className="ga-slot" onClick={() => onTools(card.id)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              surface="office-slot"
+              onClick={() => onTools(card.id)}
+            >
               <GameArt name="bag" size={18} />
               装备
             </Button>

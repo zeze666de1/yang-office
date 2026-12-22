@@ -10,6 +10,7 @@ import {
   isPathAbsentError
 } from '../filesystem/local-file-io/filesystem-path-containment'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   historyPage,
   HistoryReference,
@@ -27,7 +28,9 @@ import {
 } from '../orca-profiles/profile-storage-paths'
 import type { Store } from '../persistence/loading-store/store'
 
-const chatSchema = z.object({ botId: z.string(), messages: z.array(z.unknown()) })
+const chatSchema = lazyZodSchema(() =>
+  z.object({ botId: z.string(), messages: z.array(z.unknown()) })
+)
 
 function localPath(raw: string, root: string) {
   const path = toWindowsHostDrivePath(raw, root, root)
@@ -260,7 +263,7 @@ async function readHistory(store: Store, request: HistoryRequest): Promise<Histo
     }
     const summary = z.object({ journalAvailable: z.boolean() }).parse(parsed.record.summary)
     return summary.journalAvailable
-      ? answer(store, parsed.state.rows ?? [], parsed.record.files, request, revision)
+      ? await answer(store, parsed.state.rows ?? [], parsed.record.files, request, revision)
       : { status: 'no-journal' }
   } finally {
     await handle.close()

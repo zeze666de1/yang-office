@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useState } from 'react'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
@@ -72,9 +73,11 @@ export function UsedVersions({ person, project, groups, since }: Scope) {
             </div>
             <p>
               {row.author} · {room?.group.name || '原项目'} ·{' '}
-              {new Date(row.recorded).toLocaleString()} 收件
+              {new Date(row.recorded).toLocaleString(getIntlLocale())} 收件
             </p>
-            {row.adopted != null && <p>{new Date(row.adopted).toLocaleString()} 采用</p>}
+            {row.adopted != null && (
+              <p>{new Date(row.adopted).toLocaleString(getIntlLocale())} 采用</p>
+            )}
             <DeliveryUse row={row} />
           </article>
         )
@@ -183,7 +186,9 @@ export function ActivityCosts({
                 </p>
                 {matched ? (
                   <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span>会话总量 {matched.line.tokens.toLocaleString()} 个词元</span>
+                    <span>
+                      会话总量 {matched.line.tokens.toLocaleString(getIntlLocale())} 个词元
+                    </span>
                     <Button
                       size="xs"
                       type="button"

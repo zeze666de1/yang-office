@@ -1,16 +1,19 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { federated } from './federation'
 import type { Binding } from './policy'
 import type { KnowledgeReply } from '../../shared/yang-knowledge'
 
 type Vault = Extract<Binding, { kind: 'federated' }>
-const excerpts = z.array(
-  z.object({
-    sourceId: z.string(),
-    title: z.string().min(1).max(512),
-    reference: z.string().min(1).max(2048),
-    text: z.string().min(1).max(300)
-  })
+const excerpts = lazyZodSchema(() =>
+  z.array(
+    z.object({
+      sourceId: z.string(),
+      title: z.string().min(1).max(512),
+      reference: z.string().min(1).max(2048),
+      text: z.string().min(1).max(300)
+    })
+  )
 )
 
 // A single federated publication can exceed 500 MB. Rank the two scoped vaults in one read.

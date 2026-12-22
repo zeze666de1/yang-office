@@ -199,6 +199,23 @@ const buttonVariants = cva(
         // A fill-free sidebar card details-row chip (agent mark stack): `chip-padded`'s height and gap, flush with the row's left edge.
         'chip-flush':
           "h-4 gap-1 rounded px-0 text-[10px] leading-none has-[>svg]:px-0 [&_svg:not([class*='size-'])]:size-2.5"
+      },
+      // Office artwork overlays the original action variant and size.
+      surface: {
+        office: 'ga-button',
+        'office-slot': 'ga-slot',
+        'office-press': 'ga-press',
+        'office-return': 'yo-return ga-button',
+        'office-inbox': 'yo-inbox',
+        'office-terminal': 'yo-terminal',
+        'office-vacancy': 'yo-empty-room',
+        'office-door': 'yt-door',
+        'office-lift': 'yt-lift',
+        'office-parking': 'yt-parking',
+        'office-letter': 'ga-button p-3',
+        'office-search': 'ga-button px-3',
+        'office-attachment': 'h-auto justify-start whitespace-normal py-2 text-left',
+        'office-art': 'p-0'
       }
     },
     defaultVariants: {
@@ -215,7 +232,7 @@ const Button = React.forwardRef<
       asChild?: boolean
     }
 >(function Button(
-  { className, variant = 'default', size = 'default', asChild = false, ...props },
+  { className, variant = 'default', size = 'default', surface, asChild = false, ...props },
   ref
 ) {
   const Comp = asChild ? Slot.Root : 'button'
@@ -226,7 +243,7 @@ const Button = React.forwardRef<
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      className={cn(buttonVariants({ variant, size, surface, className }))}
       {...props}
     />
   )

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
-import { emptyDirectory } from '../../../../../shared/yang-company/directory'
+import { fixtureBot, fixtureReport, fixtureRoom, fixtureWorkshop } from './workshop-fixtures'
+import type { SessionRow, WorkRecord } from './history'
 import { Maintenance } from '../company/maintenance'
 import type { CompanyEntry } from '../company'
 import type { Navigate } from '../building/places'
@@ -61,34 +62,9 @@ const items: WorkshopItem[] = [
     adopted: false
   }
 ]
-const people = ['打样员', '编审员'].map((name, i) => ({
-  id: `demo-${i + 1}`,
-  name,
-  seated: true,
-  department: '试制组',
-  profile: { departmentId: 'production', position: 'member', employment: 'regular' },
-  agent: 'codex'
-}))
-const room = {
-  name: '隔离演练群',
-  id: 'room',
-  members: people.map((person) => ({ botId: person.id })),
-  replyMode: { kind: 'bot', botId: people[0].id }
-}
-const store = {
-  bot: people[0],
-  items,
-  loading: false,
-  company: { people, bots: people, groups: [room], directory: { projects: [] }, state: 'ready' },
-  main: room,
-  room,
-  rows: [],
-  deliveries: [],
-  news: { data: { hasEarlier: false } },
-  channel: {},
-  problems: [],
-  unresolved: []
-} as unknown as Workshop
+const people = ['打样员', '编审员'].map((name, i) => fixtureBot(`demo-${i + 1}`, name))
+const room = fixtureRoom('room', '隔离演练群', people)
+const store = fixtureWorkshop(people, room, { items })
 
 function render(station: WorkshopStation, itemId?: string, source = store, go?: Navigate) {
   const noop = () => undefined
@@ -134,36 +110,35 @@ const sample = {
   recorded: 1782888888000,
   adopted: 1782888899000
 }
-const trial = {
-  room: room.id,
-  post: { sequence: 7, createdAt: sample.recorded, groupId: room.id },
-  turn: {
-    botId: people[0].id,
-    botName: people[0].name,
-    operationId: sample.operation,
-    outcome: 'success',
-    reply: '校对结果见附件。'
-  },
-  answer: '校对结果见附件。',
+const trial: WorkRecord = {
+  ...fixtureReport(
+    room,
+    people[0],
+    sample.operation,
+    7,
+    sample.recorded,
+    '核对这份演练材料',
+    '校对结果见附件。'
+  ),
   files: [sample],
   calls: [],
   trial: true
 }
-const used = {
+const used: Workshop = {
   ...store,
   deliveries: [sample],
   items: [{ ...items[0], adopted: true, history: [trial] }, ...items.slice(1)]
-} as unknown as Workshop
+}
 export const suggestion = defineFixture({
   width: 780,
   render: () => {
-    const note = {
+    const note: SessionRow = {
       room: trial.room,
       turn: trial.turn,
       answer: '我建议给「班前演练双稿核对」加个对照按钮，投屏稿改过的轮次可以直接翻回讲师稿。',
       post: { ...trial.post, author: { kind: 'owner' }, text: '核对这份演练材料' }
     }
-    const source = staffSuggestions(items, [note] as unknown as Workshop['rows'], people[0].id)
+    const source = staffSuggestions(items, [note], people[0].id)
     return render('gear', 'skill:a', { ...store, items: source })
   },
   interact: (frame) => {
@@ -201,30 +176,12 @@ function HandoffExample() {
   const [entry, setEntry] = useState<CompanyEntry>()
   const staff = [
     ...people,
-    { id: 'demo-gm', name: '总经理' },
-    { id: 'demo-art', name: '品牌与空间总监' },
-    { id: 'demo-works', name: '工务总监' }
+    fixtureBot('demo-gm', '总经理'),
+    fixtureBot('demo-art', '品牌与空间总监'),
+    fixtureBot('demo-works', '工务总监')
   ]
-  const directory = emptyDirectory()
-  const origin = { ...room, members: staff.map((b) => ({ botId: b.id })) }
-  const company = {
-    ...used.company,
-    groupsLoaded: true,
-    groups: [origin],
-    directory,
-    bots: staff,
-    people: staff.map((p, i) => ({
-      ...p,
-      nativeName: p.name,
-      seated: true,
-      department: i < 2 ? '试制组' : p.name,
-      profile: {
-        departmentId: ['production', 'production', 'gm', 'design', 'works'][i],
-        employment: 'regular',
-        position: i < 2 ? 'member' : 'director'
-      }
-    }))
-  } as unknown as Workshop['company']
+  const origin = fixtureRoom(room.id, room.name, staff)
+  const { company } = fixtureWorkshop(staff, origin)
   if (!entry) {
     return render('gear', 'skill:a', { ...used, company }, (action, target) => {
       if (action === 'maintenance') {

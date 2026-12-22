@@ -120,9 +120,8 @@ function ChatWorkspace({
       ])
     } catch (cause) {
       setError(botErrorText(cause))
-    } finally {
-      setRefreshing(false)
     }
+    setRefreshing(false)
   }
 
   return (
@@ -143,7 +142,7 @@ function ChatWorkspace({
           >
             <SelectValue placeholder="选择项目群或同事" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent data-yo-palette="chat">
             {rooms.length > 0 && (
               <SelectGroup>
                 <SelectLabel>项目群</SelectLabel>
@@ -257,7 +256,8 @@ function ChatWorkspace({
           <SheetContent
             side="right"
             data-yo-portal="items"
-            className="yo-paper w-full sm:max-w-md"
+            surface="yang-paper"
+            className="w-full sm:max-w-md"
             aria-describedby={undefined}
           >
             <SheetHeader>

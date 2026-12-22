@@ -108,11 +108,10 @@ export function Maintenance({
       if (!controller.signal.aborted) {
         setError(explain(err))
       }
-    } finally {
-      current.current = null
-      if (!controller.signal.aborted) {
-        setPending(false)
-      }
+    }
+    current.current = null
+    if (!controller.signal.aborted) {
+      setPending(false)
     }
   }
   return (

@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "Yang Office",
+    "returnToBuilding": "사무실로 돌아가기",
+    "updates": {
+      "title": "버전 및 업데이트",
+      "manual": "GitHub 릴리스 페이지에서 새 설치 프로그램을 다운로드하세요. 앱이 업데이트를 자동으로 다운로드하거나 설치하지 않습니다.",
+      "open": "릴리스 페이지 열기",
+      "restart": "Yang Office 다시 시작"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "이 워크스페이스의 SSH 호스트에 연결한 후 다시 시도하세요.",
     "sshUnavailable": "이 SSH 호스트에서는 터미널 실행을 사용할 수 없습니다. 워크스페이스에서 터미널을 열고 에이전트를 시작하세요.",
@@ -2442,7 +2452,6 @@
       "df1d56bf87": "워크스페이스 셸에 오류가 발생했습니다.",
       "9e0b441a91": "오른쪽 사이드바 표시/숨기기",
       "e81217c1b7": "앱 이름 숨기기",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "애플리케이션 메뉴",
       "caea5b51b9": "지금 다시 시작",
       "0a9e810705": "다시 시작할 때까지 변경사항이 저장되지 않습니다. 이전 탭은 디스크에 안전합니다.",
@@ -8116,7 +8125,6 @@
           "selectedProjects_other": "프로젝트 {{count}}개"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "Orca 다시 시작",
           "29c56f30ee": "업데이트 확인",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

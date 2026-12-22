@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { makeTestBot } from '../../../../../shared/bots/bot.test-fixture'
+import { emptyDirectory, officeRoster } from '../../../../../shared/yang-company/directory'
+import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import type { HistoryBridge, HistoryLine } from '../../../../../shared/yang-history'
 import type { Company } from '../company/roster'
@@ -7,17 +10,33 @@ import { Letters } from './Letters'
 import HistoryPanel from './index'
 import '../office.css'
 
-const staff = [
-  { id: 'alice', name: '校对员小禾', department: '文稿组', chatSessionId: 'fixture-never-opened' },
-  { id: 'bo', name: '顾问阿蓝', department: '体验组', chatSessionId: null }
+const bots = [
+  makeTestBot({ id: 'alice', name: '校对员小禾', chatSessionId: 'fixture-never-opened' }),
+  makeTestBot({ id: 'bo', name: '顾问阿蓝' })
 ]
-const office = {
-  people: staff,
-  bots: staff,
+const directory = emptyDirectory()
+const groups: Company['groups'] = [
+  {
+    id: 'test-group',
+    name: '样书试读组',
+    hostId: 'local',
+    revision: 1,
+    folder: 'crew',
+    folderWorkspaceId: 'fw-crew',
+    createdAt: 1,
+    members: [{ botId: 'alice', sessionId: 'review' }],
+    replyMode: { kind: 'all' }
+  }
+]
+const office: Company = {
+  people: officeRoster(directory, bots, groups),
+  directory,
+  problem: undefined,
+  bots,
   state: 'ready',
   groupsLoaded: true,
-  groups: [{ id: 'test-group', name: '样书试读组', members: [{ botId: 'alice' }] }]
-} as unknown as Company
+  groups
+}
 
 const samples: HistoryLine[] = [
   '昨天试读的是哪个版本？',
@@ -87,8 +106,9 @@ export const desktop = defineFixture({
   render: () => <Demo />,
   interact: async (frame) => {
     await paint()
-    const message = {
+    const message: NativeChatMessage = {
       id: 'one',
+      source: 'transcript',
       role: 'assistant',
       timestamp: 0,
       blocks: [{ type: 'text', text: '可读' }]
@@ -97,9 +117,32 @@ export const desktop = defineFixture({
       message,
       { ...message, agentId: 'worker' },
       { ...message, role: 'reasoning' },
-      { ...message, blocks: [{ type: 'text', text: '内部', botContext: {} }] },
-      { ...message, role: 'user', automationRun: {} }
-    ] as unknown as Parameters<typeof recentLetters>[0])
+      {
+        ...message,
+        blocks: [
+          { type: 'text', text: '内部', botContext: { botId: 'alice', changed: ['memory'] } }
+        ]
+      },
+      {
+        ...message,
+        role: 'user',
+        automationRun: {
+          runId: 'past-run',
+          trigger: 'scheduled',
+          instructionsLength: 2,
+          automation: {
+            id: 'sample',
+            name: '样刊',
+            enabled: false,
+            nextRunAt: 86_400_001,
+            updatedAt: 1,
+            dtstart: 1,
+            rrule: 'FREQ=DAILY',
+            workspaceId: 'fw-crew'
+          }
+        }
+      }
+    ])
     if (
       visible.length !== 1 ||
       visible[0].text !== '可读' ||

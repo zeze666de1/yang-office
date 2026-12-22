@@ -40,16 +40,22 @@ export const collection = defineFixture({
         </div>
       </div>
       <div className="ga-bar flex items-center justify-evenly p-3">
-        <Button variant="ghost" className="h-auto p-0" aria-label="车盔陈列">
+        <Button variant="ghost" surface="office-art" className="h-auto" aria-label="车盔陈列">
           <MotorArt part="display" width={122} />
         </Button>
-        <Button variant="ghost" aria-label="街边" className="size-[86px] p-0">
+        <Button variant="ghost" aria-label="街边" surface="office-art" className="size-[86px]">
           <MotorArt part="street" width="100%" />
         </Button>
         <MotorArt part="bike" width={66} />
         <MotorArt part="street" width={42} />
         {[48, 32, 24, 20, 16].map((width) => (
-          <Button variant="ghost" aria-label="头盔" key={width} className="h-auto p-0">
+          <Button
+            variant="ghost"
+            aria-label="头盔"
+            key={width}
+            surface="office-art"
+            className="h-auto"
+          >
             <MotorArt part="helmet" width={width} />
           </Button>
         ))}

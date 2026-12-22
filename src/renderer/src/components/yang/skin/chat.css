@@ -66,9 +66,7 @@
         }
       }
       /* These rows may wrap when the recipient, goal, or action changes. */
-      &
-        [data-native-chat-root]
-        > .flex.flex-wrap.border-b:has(> span:is([title], [role='status'])) {
+      & [data-native-chat-root] > [data-yo-tools] {
         gap: 0.2rem;
         padding-block: 0.21rem;
         border: none;
@@ -106,16 +104,14 @@
             opacity: 0.68;
           }
         }
-        &:has(> span[role='status']) {
+        &[data-yo-tools='group'] {
           background: var(--yo-wash);
           box-shadow: inset 0 -2px var(--yo-edge);
           padding-block: 0.23rem;
         }
       }
       @container office (width < 62rem) {
-        &
-          [data-native-chat-root]
-          > .flex.flex-wrap.border-b:has(> span:is([title], [role='status'])) {
+        & [data-native-chat-root] > [data-yo-tools] {
           --yo-tool-size: 1.04rem;
           gap: 0.09rem;
           font-size: max(0.8125rem, var(--text-xs));
@@ -128,7 +124,7 @@
       }
       &
         [data-native-chat-root]:has(.pane-title-bar[data-chromeless] .pane-title-actions)
-        > .flex.flex-wrap.border-b:has(> span[title]) {
+        > [data-yo-tools='direct'] {
         padding-inline-end: 5.75rem;
       }
       & .pane-title-bar[data-chromeless] .pane-title-actions {
@@ -162,7 +158,7 @@
       }
       & .native-chat-empty-state-content,
       & [data-bot-group] .py-12.text-center:has(> h2),
-      & > div:nth-child(2) > .text-center:has(> p[role='status']) > p {
+      & > div:nth-child(2) > .text-center > p:is([role='status'], [role='alert']) {
         width: fit-content;
         min-width: min(19rem, 90%);
         max-width: min(29rem, 90%);
@@ -301,7 +297,7 @@
           :is(
             [data-composer-control],
             .pane-title-actions,
-            [data-native-chat-root] > .flex.flex-wrap.border-b
+            [data-native-chat-root] > [data-yo-tools]
           )
           button:active:enabled,
         & [data-variant='composer-primary']:active:enabled {
@@ -329,7 +325,7 @@
 /* A short phone sheet keeps the real editor and message list. At the desktop
    minimum the conversation can scroll as a whole instead of losing the timeline. */
 [data-cube-page='chat'] {
-  & :has(> [data-office-chat]) {
+  & .min-h-0.flex-1:has(> [data-office-chat]) {
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -343,7 +339,7 @@
 
 @media (height < 42rem) {
   :root .yo-paper[data-slot='sheet-content'][data-cube-page='chat'] [data-office-chat] {
-    & [data-native-chat-root] > .flex.flex-wrap.border-b:has(> span[role='status']) {
+    & [data-native-chat-root] > [data-yo-tools='group'] {
       padding-block: 0.15rem;
       & > .h-0.w-full[aria-hidden] {
         width: 0;
@@ -352,7 +348,7 @@
     & [data-bot-group] [data-native-chat-transcript-column]:has(> .py-12.text-center > h2) {
       padding-block: 0.16rem;
     }
-    & [data-bot-group] .py-12.text-center:has(> h2) {
+    & [data-bot-group] [data-native-chat-transcript-column] > .py-12.text-center {
       padding: 0.42rem 1.2rem;
       & > h2,
       & > h2 + p {
@@ -383,27 +379,11 @@
   }
 }
 
-/* Radix mounts the palette outside .yo-paper. Scope the treatment to the
-   matching open conversation controls, leaving unrelated native menus alone. */
+/* Radix mounts these controls outside the desk or phone. Only the conversation's
+   own menus opt in, even when multiple popovers are open. */
 @media (forced-colors: none) {
   :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background]) {
-    &
-      body:has(
-        :is(.yo-desk, [data-cube-page='chat'])
-          [data-office-chat]
-          [data-native-chat-root]
-          > .flex.flex-wrap.border-b
-          > [data-slot='popover-trigger'][data-state='open']
-      )
-      [data-slot='popover-content']:not([data-yo-portal]),
-    &
-      body:has(
-        :is(.yo-desk, [data-cube-page='chat'])
-          [data-office-chat]
-          > div:first-child
-          > [data-slot='select-trigger'][data-state='open']
-      )
-      [data-slot='select-content'] {
+    & [data-yo-palette='chat'] {
       --text-sm: 0.9375rem;
       --text-xs: 0.8125rem;
       --accent: color-mix(in srgb, var(--yang-gold) 34%, var(--background));
@@ -418,6 +398,10 @@
       box-shadow:
         0 2px var(--yo-oak),
         0 6px 20px color-mix(in srgb, var(--yang-ink) 28%, transparent);
+      /* Radix's item-aligned select leaves a 10px viewport margin per side. */
+      &[data-slot='select-content'] {
+        max-width: calc(100dvw - 20px);
+      }
       & [data-slot='select-item'] {
         min-height: 2rem;
         color: var(--foreground);

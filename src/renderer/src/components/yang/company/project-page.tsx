@@ -33,6 +33,8 @@ import type { CompanyEntry } from './index'
 import { ProjectFiles } from './project-files'
 import type { Company } from './roster'
 
+type ProjectAction = 'bind' | 'draft' | 'send' | 'thread' | 'seat' | 'archive'
+
 export type ProjectProps = {
   company: Company
   catalog: readonly { id: string; displayName: string }[]
@@ -132,20 +134,17 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
       return false
     }
   }
-  async function run(
-    action: 'bind' | 'draft' | 'send' | 'thread' | 'seat' | 'archive',
-    next = form
-  ) {
+  function run(action: ProjectAction, next = form) {
     if (request.current || blocked) {
       return
     }
     const controller = new AbortController()
-    const signal = controller.signal
+    const { signal } = controller
     request.current = controller
     setPending(true)
     setMessage('')
     setError(null)
-    try {
+    async function execute() {
       if (action === 'bind') {
         const candidate = {
           ...form,
@@ -205,16 +204,19 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
       if (!signal.aborted) {
         onProject(target)
       }
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setError(explain(err))
-      }
-    } finally {
-      request.current = null
-      if (!controller.signal.aborted) {
-        setPending(false)
-      }
     }
+    return execute()
+      .catch((err: unknown) => {
+        if (!signal.aborted) {
+          setError(explain(err))
+        }
+      })
+      .finally(() => {
+        request.current = null
+        if (!signal.aborted) {
+          setPending(false)
+        }
+      })
   }
   return (
     <>

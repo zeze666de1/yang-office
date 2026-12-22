@@ -100,24 +100,22 @@ export function Workpad({
         assignment(item, intent, brief),
         controller.signal
       )
-      if (controller.signal.aborted) {
-        return
-      }
-      toast.success('已放进原会话草稿，核对材料后再发送。')
-      if (direct) {
-        onPerson(recipient.id)
-      } else if (room) {
-        onProject(threadId ?? room.id)
+      if (!controller.signal.aborted) {
+        toast.success('已放进原会话草稿，核对材料后再发送。')
+        if (direct) {
+          onPerson(recipient.id)
+        } else if (room) {
+          onProject(threadId ?? room.id)
+        }
       }
     } catch (err) {
       if (!controller.signal.aborted) {
         setError(explain(err))
       }
-    } finally {
-      request.current = null
-      if (!controller.signal.aborted) {
-        setPending(false)
-      }
+    }
+    request.current = null
+    if (!controller.signal.aborted) {
+      setPending(false)
     }
   }
   const actions = [

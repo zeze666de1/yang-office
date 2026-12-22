@@ -199,7 +199,7 @@ export function verifyPackage(folder, commit) {
       if (dir === 'motor' && name === 'helmet.png') {
         continue
       }
-      assert(hashes.has(digest(join(art, name))), `Missing renderer input ${name}`)
+      assert(hashes.has(digest(join(art, name))), `Missing renderer input ${String(name)}`)
     }
   }
   assert(

@@ -103,10 +103,10 @@ export function GeneralUpdateSettingsSection({
   }, [])
 
   if (!NATIVE_APP_UPDATES_ENABLED) {
-    const title = t('yangOffice.updates.title', '版本与更新')
+    const title = t('yangOffice.updates.title', 'Version and updates')
     const description = t(
       'yangOffice.updates.manual',
-      '请从 GitHub 发布页下载新版安装包。应用不会自动下载或安装更新。'
+      'Download a new installer from GitHub Releases. The app does not download or install updates automatically.'
     )
     return (
       <SettingsGroup title={title}>
@@ -125,7 +125,7 @@ export function GeneralUpdateSettingsSection({
                 size="sm"
                 onClick={() => openAppHttpLink(APP_RELEASES_URL, { destination: 'system' })}
               >
-                {t('yangOffice.updates.open', '打开发布页')}
+                {t('yangOffice.updates.open', 'Open releases')}
               </Button>
             }
           />

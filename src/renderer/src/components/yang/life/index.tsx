@@ -339,7 +339,7 @@ export default function LifeCorner({
           <Button
             size="sm"
             variant="ghost"
-            className="min-w-0 flex-1 justify-start gap-2"
+            className="min-w-0 flex-1 justify-start"
             aria-label="打开茶水间，办公室彩蛋"
           >
             <Coffee />
@@ -355,9 +355,11 @@ export default function LifeCorner({
           side="top"
           wheelScroll
           aria-label="茶水间"
-          className="scrollbar-sleek max-h-[min(75vh,var(--radix-popover-content-available-height))] w-[min(25rem,calc(100vw-1rem))] space-y-3 overflow-y-auto p-3"
+          className="w-[min(25rem,calc(100vw-1rem))]"
         >
-          {body}
+          <div className="scrollbar-sleek max-h-[min(75vh,var(--radix-popover-content-available-height))] space-y-3 overflow-y-auto p-3">
+            {body}
+          </div>
         </PopoverContent>
       </Popover>
       <Button

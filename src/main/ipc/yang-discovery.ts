@@ -1,10 +1,13 @@
-import { createHash } from 'node:crypto'
-import { lstat, realpath } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { lstat, realpath, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { z } from 'zod'
+import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { renameFileWithWindowsRetryAsync } from '../../shared/file-write/windows-retry-file-operations'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { discoveryText, type DiscoveryResult } from '../../shared/yang-discovery'
 import { beijingDay } from '../../shared/yang-history'
-import { writeFileAtomicallyIfUnchanged } from '../filesystem/atomic-file-publication'
+import { linkWithoutReplacing } from '../filesystem/link-without-replacing'
 import {
   openLocalRegularFile,
   readLocalFileBounded
@@ -15,11 +18,15 @@ import {
   isNetworkSharePath
 } from './filesystem/access/automatic-load-path-text'
 
-const requestSchema = z.union([
-  z.strictObject({ action: z.enum(['read', 'pick', 'forget']) }),
-  z.strictObject({ action: z.literal('reveal'), version: z.string().regex(/^[a-f0-9]{64}$/) })
-])
-const sourceSchema = z.strictObject({ directory: z.string().min(1).nullable() })
+const requestSchema = lazyZodSchema(() =>
+  z.union([
+    z.strictObject({ action: z.enum(['read', 'pick', 'forget']) }),
+    z.strictObject({ action: z.literal('reveal'), version: z.string().regex(/^[a-f0-9]{64}$/) })
+  ])
+)
+const sourceSchema = lazyZodSchema(() =>
+  z.strictObject({ directory: z.string().min(1).nullable() })
+)
 const MAX_ISSUE = 1024 * 1024
 
 // The profile preference is the grant. The renderer never supplies or receives a path.
@@ -67,6 +74,33 @@ async function preference(path: string) {
     }
     throw error
   }
+}
+
+const preferenceWrites = new Map<string, Promise<void>>()
+
+// The picker can stay open while another window revokes this grant. Recheck on every retry.
+function updatePreference(
+  path: string,
+  previous: string | null,
+  directory: string | null,
+  sameProfile: () => boolean
+) {
+  return runKeyedSerializedOperation(preferenceWrites, path, async () => {
+    const temp = `${path}.${randomUUID()}.tmp`
+    try {
+      await writeFile(temp, JSON.stringify({ directory }), { flag: 'wx', mode: 0o600, flush: true })
+      if (previous === null) {
+        return sameProfile() && (await linkWithoutReplacing(temp, path))
+      }
+      return await renameFileWithWindowsRetryAsync(
+        temp,
+        path,
+        async () => (await preference(path)) === previous && sameProfile()
+      )
+    } finally {
+      await rm(temp, { force: true }).catch(() => undefined)
+    }
+  })
 }
 
 async function localDirectory(folder: string) {
@@ -146,11 +180,11 @@ export async function handleDiscovery(store: Store, raw: unknown): Promise<Disco
       if (request.action === 'pick' && !directory) {
         return { status: 'canceled' }
       }
+      const sameProfile = () => profile === store.getProfileStorageDirectory()
       if (
-        profile !== store.getProfileStorageDirectory() ||
-        !writeFileAtomicallyIfUnchanged(path, previous, JSON.stringify({ directory }), {
-          mode: 0o600
-        })
+        !sameProfile() ||
+        !(await updatePreference(path, previous, directory, sameProfile)) ||
+        !sameProfile()
       ) {
         return { status: 'changed' }
       }

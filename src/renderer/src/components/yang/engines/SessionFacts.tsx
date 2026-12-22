@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -36,7 +37,7 @@ export function SessionFacts({ session }: { session?: StructuredRoomTools['sessi
           运行详情
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="max-h-[65vh] w-72 space-y-2 overflow-y-auto break-words text-xs">
+      <PopoverContent surface="session-facts" className="max-h-[65vh] w-72 break-words">
         {!session?.readCurrent ? (
           <p>请先选中同事并等会话同步。</p>
         ) : (
@@ -61,7 +62,7 @@ export function SessionFacts({ session }: { session?: StructuredRoomTools['sessi
             {!entries.length && <p>会话暂未提供模型和推理档位。</p>}
             <p>
               {goal
-                ? `持续目标 · ${stages[goal.status]}，已用 ${goal.tokensUsed.toLocaleString()} 个词元`
+                ? `持续目标 · ${stages[goal.status]}，已用 ${goal.tokensUsed.toLocaleString(getIntlLocale())} 个词元`
                 : session.threadGoal?.hostChanges
                   ? '可以设置持续目标'
                   : '未提供可写目标'}
@@ -148,13 +149,14 @@ function OptionReport({ id }: { id: string }) {
       </p>
       {goal && (
         <p>
-          {stages[goal.status]} · {goal.objective} · 已用 {goal.tokensUsed.toLocaleString()} 个词元
+          {stages[goal.status]} · {goal.objective} · 已用{' '}
+          {goal.tokensUsed.toLocaleString(getIntlLocale())} 个词元
         </p>
       )}
       {context?.kind === 'estimate' && (
         <p>
-          最近一次主回复 · 输入 {context.usage.inputTokens.toLocaleString()}，输出{' '}
-          {context.usage.outputTokens.toLocaleString()} 个词元（另计缓存）
+          最近一次主回复 · 输入 {context.usage.inputTokens.toLocaleString(getIntlLocale())}，输出{' '}
+          {context.usage.outputTokens.toLocaleString(getIntlLocale())} 个词元（另计缓存）
         </p>
       )}
       {context?.kind === 'percentage' && <p>上下文占用 · {context.percentage}%</p>}
@@ -215,7 +217,8 @@ function SessionRow({ row }: { row: OfficeSession }) {
         </div>
       </div>
       <p className="text-muted-foreground">
-        {new Date(summary.updatedAt).toLocaleString()} · 会话尾号 {summary.sessionId.slice(-8)}
+        {new Date(summary.updatedAt).toLocaleString(getIntlLocale())} · 会话尾号{' '}
+        {summary.sessionId.slice(-8)}
       </p>
       {expanded && (
         <OptionReport

@@ -100,9 +100,8 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
       await refreshRegister()
     } catch (err) {
       setProblem(explain(err))
-    } finally {
-      setLoading(false)
     }
+    setLoading(false)
   }
   function begin() {
     if (issue || !editing || loading || mode === 'departments') {

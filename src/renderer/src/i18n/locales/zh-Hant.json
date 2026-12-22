@@ -1,4 +1,14 @@
 {
+  "yangOffice": {
+    "appName": "楊氏集團",
+    "returnToBuilding": "回辦公樓",
+    "updates": {
+      "title": "版本與更新",
+      "manual": "請從 GitHub 發行頁面下載新版安裝程式。應用程式不會自動下載或安裝更新。",
+      "open": "開啟發行頁面",
+      "restart": "重新啟動楊氏集團"
+    }
+  },
   "agentLaunch": {
     "connectSsh": "連線至此工作區的 SSH 主機，然後再試一次。",
     "sshUnavailable": "此 SSH 主機無法啟動終端工作階段。請在工作區中開啟終端，並在該處啟動代理程式。",
@@ -3489,7 +3499,6 @@
       "df1d56bf87": "工作區介面遇到錯誤。",
       "9e0b441a91": "切換右側邊欄",
       "e81217c1b7": "隱藏應用程式名稱",
-      "5096cbbc86": "Orca",
       "8b0b8eb54f": "應用程式選單",
       "caea5b51b9": "立即重新啟動",
       "0a9e810705": "重新啟動前不會儲存變更。先前的分頁已安全儲存在磁碟上。",
@@ -9213,7 +9222,6 @@
           "selectedProjects_one": "{{count}} 個專案"
         },
         "SidebarSettingsHelpMenu": {
-          "ad3d3ed7f1": "重新啟動 Orca",
           "29c56f30ee": "檢查更新",
           "eb9884e55b": "Discord",
           "5687ab246a": "GitHub",

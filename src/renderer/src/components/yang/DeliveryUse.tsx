@@ -45,17 +45,18 @@ function UseNote({ row, adopted }: { row: Delivery; adopted: number }) {
         value
       })
       const newer = rows.find((item) => item.id === row.id)
-      if (newer?.adopted !== adopted || (newer.useNote ?? '') !== value) {
-        throw new Error('没能核对这一版的用途。')
+      if (newer?.adopted === adopted && (newer.useNote ?? '') === value) {
+        edit(false)
+        toast.success(value ? '已记下这一版的用途。' : '已清除用途，仍保留采用记录。')
+      } else {
+        toast.error('没能核对这一版的用途。')
+        void updateDesk({ action: 'list' }).catch(() => undefined)
       }
-      edit(false)
-      toast.success(value ? '已记下这一版的用途。' : '已清除用途，仍保留采用记录。')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '用途未保存。')
       void updateDesk({ action: 'list' }).catch(() => undefined)
-    } finally {
-      setSaving(false)
     }
+    setSaving(false)
   }
   return (
     <div
@@ -69,7 +70,8 @@ function UseNote({ row, adopted }: { row: Delivery; adopted: number }) {
             aria-label="用在了哪儿"
             placeholder="用在了哪儿？可留空"
             maxLength={DELIVERY_USE_MAX}
-            className="h-7 min-w-32 flex-1 text-xs"
+            density="compact"
+            className="min-w-32 flex-1"
             value={text}
             disabled={saving}
             onChange={(e) => setText(e.target.value)}

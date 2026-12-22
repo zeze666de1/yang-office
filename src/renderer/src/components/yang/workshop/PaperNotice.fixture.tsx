@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { makeAutomation } from '@/components/automations/automations-page-fixtures'
+import { botAutomationFacts } from '../../../../../shared/bots/bot-automation-rows'
+import { fixtureBot, fixtureCube, fixtureReport } from './workshop-fixtures'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { GroupPaper } from '../chat/GroupPaper'
 import { stubBots } from '../../../component-fixtures/fixture-bots'
@@ -12,7 +15,6 @@ import {
 import { dayOf, type RoomSource } from './history'
 import { PaperNotice, type PaperNoticeProps } from './PaperNotice'
 import News from '../cube/News'
-import type { Cube } from '../cube/navigation'
 import '../office.css'
 
 let issue: DiscoveryResult
@@ -82,22 +84,27 @@ function Desk(props: Omit<PaperNoticeProps, 'onDiscovery'>) {
 
 const reply = '只属于原群的回文\n[演练](X:/report-source/file.md)'
 function group(): RoomSource {
+  const person = fixtureBot('demo-1', '样书员')
+  const at = Date.parse(`${dayOf(Date.now())}T09:20:00+08:00`)
+  const text = '发现岗，今天能帮我们省哪一步？'
+  const { post } = fixtureReport(head, person, 'demo', 12, at, text, reply)
   return {
-    group: { id: 'demo' },
+    group: head,
     messages: [
       {
-        groupId: 'demo',
-        sequence: 12,
-        text: '发现岗，今天能帮我们省哪一步？',
-        createdAt: Date.parse(`${dayOf(Date.now())}T09:20:00+08:00`),
+        ...post,
         automationRun: {
+          runId: 'sample-run',
+          instructionsLength: text.length,
           trigger: 'scheduled',
-          automation: { name: '发现岗简报', bot: { botId: 'demo-1' } }
-        },
-        turns: [{ botId: 'demo-1', botName: '样书员', operationId: 'demo', reply }]
+          automation: {
+            ...botAutomationFacts(makeAutomation({ name: '发现岗简报' })),
+            bot: { botId: person.id }
+          }
+        }
       }
     ]
-  } as unknown as RoomSource
+  }
 }
 
 export const both = defineFixture({
@@ -111,7 +118,9 @@ export const both = defineFixture({
     check(frame, '10:30 更新')
     check(frame, '只属于原群的回文', false)
     check(frame, '文件原文', false)
+    check(frame, '给书签加页码，先用样稿比一次。')
     await click(frame, '读今日原稿')
+    check(frame, '发现岗摘报', false)
     check(frame, '文件原文')
     check(frame, 'example-folder', false)
     if (frame.querySelector('a, img')) {
@@ -137,6 +146,7 @@ export const folded = defineFixture({
       throw new Error('窗口重新显示时应只读取一次')
     }
     check(frame, '收起这版', false)
+    check(frame, '给书签加页码', false)
     issue = source('修订稿')
     active?.(false)
     active?.(true)
@@ -210,13 +220,8 @@ export const missing = defineFixture({
 const noRooms: BotGroup[] = []
 function Phone({ groups = noRooms }: { groups?: BotGroup[] }) {
   const [route, go] = useState('')
-  const cube = {
-    inbox: { deliveries: [], issues: [], deskLoaded: true },
-    groups,
-    growth: new Map(),
-    rooms: [],
-    go
-  } as unknown as Cube
+  const cube = fixtureCube(groups, go)
+
   return (
     <div className="yo-paper min-w-0 bg-background p-3 text-foreground">
       <News cube={cube} choose={go} topic="" setTopic={go} filter="report" />

@@ -244,6 +244,7 @@ function RoomBar({
     <>
       <div
         ref={bar}
+        data-yo-tools="group"
         className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs"
       >
         <span
@@ -274,50 +275,51 @@ function RoomBar({
               找同事
             </Button>
           </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            className="scrollbar-sleek max-h-80 w-72 max-w-[90vw] overflow-y-auto p-2"
-          >
-            <p className="px-2 py-1 text-xs text-muted-foreground">
-              点名后在群里写，想私下聊就选「单聊」。
-            </p>
-            {members.map(
-              ({ id, person, working, waiting, released, interrupts }) =>
-                person && (
-                  <div key={id} className="flex items-center gap-1 p-1">
-                    <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {waiting
-                        ? '待答'
-                        : released
-                          ? '已交接'
-                          : working
-                            ? '执行中'
-                            : person.paused
-                              ? '暂停'
-                              : ''}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={person.paused || released || Boolean(project.archivedAt) || sending}
-                      onClick={() => {
-                        if (working && !interrupts && !waiting) {
-                          guide(id)
-                          return
+          <PopoverContent data-yo-palette="chat" align="end" className="w-72 max-w-[90vw]">
+            <div className="scrollbar-sleek max-h-80 overflow-y-auto p-2">
+              <p className="px-2 py-1 text-xs text-muted-foreground">
+                点名后在群里写，想私下聊就选「单聊」。
+              </p>
+              {members.map(
+                ({ id, person, working, waiting, released, interrupts }) =>
+                  person && (
+                    <div key={id} className="flex items-center gap-1 p-1">
+                      <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {waiting
+                          ? '待答'
+                          : released
+                            ? '已交接'
+                            : working
+                              ? '执行中'
+                              : person.paused
+                                ? '暂停'
+                                : ''}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        disabled={
+                          person.paused || released || Boolean(project.archivedAt) || sending
                         }
-                        setOpen(false)
-                        tools.reply(id)
-                      }}
-                    >
-                      {working && !interrupts && !waiting ? '插话' : '点名'}
-                    </Button>
-                    <Button variant="ghost" size="xs" onClick={() => onPerson(id)}>
-                      单聊
-                    </Button>
-                  </div>
-                )
-            )}
+                        onClick={() => {
+                          if (working && !interrupts && !waiting) {
+                            guide(id)
+                            return
+                          }
+                          setOpen(false)
+                          tools.reply(id)
+                        }}
+                      >
+                        {working && !interrupts && !waiting ? '插话' : '点名'}
+                      </Button>
+                      <Button variant="ghost" size="xs" onClick={() => onPerson(id)}>
+                        单聊
+                      </Button>
+                    </div>
+                  )
+              )}
+            </div>
           </PopoverContent>
         </Popover>
         {canGuide && speaker && !queuedOnly && followUps === 'steer' && (
@@ -351,30 +353,32 @@ function RoomBar({
                 <ChevronDown />
               </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="grid w-64 max-w-[90vw] gap-2 p-3 text-xs">
-              <p>
-                {queuedOnly
-                  ? '这位同事不能中途接话，可以排到下一轮。'
-                  : followUps === 'steer'
-                    ? '直接发送会尝试插话，收到后回执会更新。'
-                    : '接下来的消息会排到下一轮。'}
-              </p>
-              {!queuedOnly && (
-                <Button size="xs" variant="outline" disabled={sending} onClick={toggle}>
-                  {followUps === 'steer' ? '改为排队' : '恢复同轮插话'}
-                </Button>
-              )}
-              {active.map((member) => (
-                <Button
-                  key={member.id}
-                  size="xs"
-                  variant="ghost"
-                  disabled={sending}
-                  onClick={() => tools.stop(member.id)}
-                >
-                  <span className="truncate">停止{member.person?.name ?? '这位同事'}</span>
-                </Button>
-              ))}
+            <PopoverContent data-yo-palette="chat" align="end" className="w-64 max-w-[90vw]">
+              <div className="grid gap-2 p-3 text-xs">
+                <p>
+                  {queuedOnly
+                    ? '这位同事不能中途接话，可以排到下一轮。'
+                    : followUps === 'steer'
+                      ? '直接发送会尝试插话，收到后回执会更新。'
+                      : '接下来的消息会排到下一轮。'}
+                </p>
+                {!queuedOnly && (
+                  <Button size="xs" variant="outline" disabled={sending} onClick={toggle}>
+                    {followUps === 'steer' ? '改为排队' : '恢复同轮插话'}
+                  </Button>
+                )}
+                {active.map((member) => (
+                  <Button
+                    key={member.id}
+                    size="xs"
+                    variant="ghost"
+                    disabled={sending}
+                    onClick={() => tools.stop(member.id)}
+                  >
+                    <span className="truncate">停止{member.person?.name ?? '这位同事'}</span>
+                  </Button>
+                ))}
+              </div>
             </PopoverContent>
           </Popover>
         )}

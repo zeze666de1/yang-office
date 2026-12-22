@@ -38,13 +38,14 @@ describe('Windows orcad browser install lock', () => {
   function makeLocalAppData(): { root: string; lockPath: string } {
     const root = mkdtempSync(join(tmpdir(), 'orca-win-install-lock-'))
     dirs.push(root)
-    mkdirSync(join(root, 'Orca'), { recursive: true })
+    mkdirSync(join(root, 'Yang Office'), { recursive: true })
     return { root, lockPath: windowsInstallLockPath(root) }
   }
 
   it('holds only while a fresh lock names a live installer PID', async () => {
     const { root, lockPath } = makeLocalAppData()
     const env = { LOCALAPPDATA: root }
+    expect(lockPath).toBe(join(root, 'Yang Office', 'install.lock'))
 
     expect(windowsLocalAppDataRoot('C:\\Users\\alice', {})).toBe('C:\\Users\\alice\\AppData\\Local')
     expect(openWindowsBrowserInstallPark({ platform: 'linux', env })).toBeNull()
@@ -57,6 +58,13 @@ describe('Windows orcad browser install lock', () => {
       now: () => LOCK_TIME_MS
     })
     expect(park).not.toBeNull()
+    expect(await park!.holds()).toBe(false)
+
+    // The original desktop's installer must not park Yang Office.
+    const upstreamLock = join(root, 'Orca', 'install.lock')
+    mkdirSync(join(root, 'Orca'))
+    writeFileSync(upstreamLock, String(process.pid))
+    utimesSync(upstreamLock, freshDate, freshDate)
     expect(await park!.holds()).toBe(false)
 
     writeFileSync(lockPath, String(process.pid))

@@ -20,6 +20,8 @@ const inputVariants = cva('', {
     },
     surface: {
       default: '',
+      // The archive's framed fields share the office paper skin. Leave room for the date picker.
+      office: 'ga-input [&[type=date]]:px-2',
       background:
         'bg-background text-foreground placeholder:text-muted-foreground dark:bg-background',
       // A bare text run inside a field that draws its own fill, border and focus ring.

@@ -33,7 +33,7 @@ function Receipts({ room, botId, onProject }: Omit<Props, 'company'> & { room: R
             <Button
               key={turn.operationId}
               variant="outline"
-              className="h-auto justify-start whitespace-normal py-2 text-left"
+              surface="office-attachment"
               size="xs"
               onClick={() => onProject(room.id)}
             >

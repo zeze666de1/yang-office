@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useMemo, useState } from 'react'
 import { FolderOpen, MessageCircle, Users } from 'lucide-react'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
@@ -38,9 +39,8 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
       await updateDesk({ action: 'reveal', id: file.id })
     } catch {
       setTrouble(true)
-    } finally {
-      setPending(undefined)
     }
+    setPending(undefined)
   }
   if (!card.deliveriesKnown) {
     return null
@@ -82,7 +82,7 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
               <strong className="block break-all font-medium">{file.filename}</strong>
               <p className="text-xs text-muted-foreground">
                 {file.adopted != null ? '采用' : '留版'} ·{' '}
-                {new Date(file.adopted ?? file.recorded).toLocaleString()} · 版号{' '}
+                {new Date(file.adopted ?? file.recorded).toLocaleString(getIntlLocale())} · 版号{' '}
                 {file.id.slice(0, 8)}
               </p>
             </div>
@@ -97,7 +97,7 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
             </Button>
             {original && (
               <Button
-                className="ga-button"
+                surface="office"
                 variant="ghost"
                 size="xs"
                 aria-expanded={lesson === file.id}
@@ -198,8 +198,8 @@ function RoomRecord({
           {row.partner ? (
             <Button
               variant="link"
-              size="xs"
-              className="max-w-full px-0"
+              size="inlineText"
+              className="min-h-6 max-w-full"
               onClick={() => row.partner && select(row.partner.id)}
             >
               <span className="truncate">
@@ -213,7 +213,9 @@ function RoomRecord({
           )}
           <span>{row.statement}</span>
           {row.at != null && (
-            <span className="text-muted-foreground">· {new Date(row.at).toLocaleString()}</span>
+            <span className="text-muted-foreground">
+              · {new Date(row.at).toLocaleString(getIntlLocale())}
+            </span>
           )}
         </div>
       ))}

@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useEffect, useState } from 'react'
 import { FileCheck2, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
@@ -130,9 +131,12 @@ export default function DeliveryDesk({
                   </Button>
                 )}
                 <span>
-                  收件于 {new Date(r.recorded).toLocaleString()} · {r.bytes.toLocaleString()} 字节
+                  收件于 {new Date(r.recorded).toLocaleString(getIntlLocale())} ·{' '}
+                  {r.bytes.toLocaleString(getIntlLocale())} 字节
                 </span>
-                {r.adopted && <span> · {new Date(r.adopted).toLocaleDateString()} 已采用</span>}
+                {r.adopted && (
+                  <span> · {new Date(r.adopted).toLocaleDateString(getIntlLocale())} 已采用</span>
+                )}
               </div>
               <DeliveryUse row={r} />
             </article>

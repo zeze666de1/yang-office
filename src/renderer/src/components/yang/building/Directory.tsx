@@ -88,7 +88,7 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
       data-staffed={(!site && people.length > 0) || undefined}
       data-site={room.projectId ? true : undefined}
       data-lit={view?.busy ? true : undefined}
-      className="yo-door yt-door"
+      surface="office-door"
       aria-current={here ? 'location' : undefined}
       aria-label={label}
       onClick={() => visit(room)}
@@ -248,7 +248,7 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
               <Button
                 type="button"
                 variant="ghost"
-                className="yt-lift"
+                surface="office-lift"
                 title={`${label} · ${area} · ${level === label ? '看全楼' : '放大这层'}`}
                 aria-pressed={level === label}
                 aria-label={level === label ? '返回全楼' : `放大${label}`}
@@ -284,7 +284,7 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
                 <Button
                   type="button"
                   variant="ghost"
-                  className="yt-parking"
+                  surface="office-parking"
                   aria-label="去我的办公室看骑行藏品"
                   title="回我的办公室看看车和头盔"
                   onClick={() => visit(office)}

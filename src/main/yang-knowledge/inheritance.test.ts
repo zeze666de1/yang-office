@@ -1,14 +1,31 @@
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { expect, it } from 'vitest'
-import Database from '../sqlite/sync-database'
-import type { Store } from '../persistence/loading-store/store'
+import { expect, it, vi } from 'vitest'
+import { BotGroupSchema } from '../../shared/bots/bot-group-schema'
+import { makeTestBot } from '../../shared/bots/bot.test-fixture'
+import { getOrcaProfileDataFile } from '../../shared/orca-profiles/profile-state-storage-paths'
+import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
+import { Store } from '../persistence/loading-store/store'
+import { closeTestStores, createSqliteTestStore } from '../persistence/persistence-test-harness'
 import { createGateway } from './gateway'
 import { createRegistry } from './registry'
 import { policySchema } from './policy'
 import { federated } from './federation'
 import { connect } from './sources'
+
+const desktop: { store?: Store; db?: OrchestrationDb; isQuitting: boolean } = { isQuitting: false }
+vi.mock('../startup/main-process-state', () => ({
+  mainProcessState: {
+    get store() {
+      return desktop.store
+    },
+    get isQuitting() {
+      return desktop.isQuitting
+    },
+    core: { runtime: { getExistingOrchestrationDbForReceipts: () => desktop.db ?? null } }
+  }
+}))
 
 const hash = `sha256:${'a'.repeat(64)}`
 const grant = {
@@ -26,7 +43,7 @@ const grant = {
 }
 it('resolves exact read-only methods against live local members and preserves opt-outs', async () => {
   const root = await mkdtemp(join(tmpdir(), 'inherit-'))
-  const db = new Database(join(root, 'orchestration.db'))
+  const db = new OrchestrationDb(join(root, 'orchestration.db'))
   try {
     const template = { ...grant, workspaceRoot: root }
     for (const change of [
@@ -38,15 +55,15 @@ it('resolves exact read-only methods against live local members and preserves op
     ]) {
       expect(policySchema.safeParse([{ ...template, ...change }]).success).toBe(false)
     }
-    const store = {
-      getProfileStorageDirectory: () => join(root, 'profiles', 'local-default'),
-      getBots: () => ['a', 'b'].map((id) => ({ id, hostId: 'local' }))
-    } as unknown as Store
+    const store = createSqliteTestStore(Store, {
+      dataFile: getOrcaProfileDataFile('local-default', root)
+    })
+    store.saveBot(makeTestBot({ id: 'a' }), makeTestBot({ id: 'b', folderWorkspaceId: 'w2' }))
     const scope = { personId: 'a', projectId: 'room' }
     const registry = createRegistry(root, store)
     const call = createGateway(registry.load, connect)
     const list = { ...scope, action: 'list' }
-    db.exec('CREATE TABLE bot_groups (id TEXT PRIMARY KEY,record TEXT NOT NULL)')
+    db.ensureBotGroupTables()
     const roster = (id: string, remote = false) => {
       const room = {
         id: 'room',
@@ -73,7 +90,7 @@ it('resolves exact read-only methods against live local members and preserves op
             ]
           : []
       }
-      db.prepare('INSERT OR REPLACE INTO bot_groups VALUES (?,?)').run('room', JSON.stringify(room))
+      db.putBotGroup(BotGroupSchema.parse(room))
     }
     const empty = { action: 'list', sources: [] }
     expect(await call(list)).toEqual(empty)
@@ -92,6 +109,15 @@ it('resolves exact read-only methods against live local members and preserves op
     await writeFile(join(root, 'yang-knowledge.json'), JSON.stringify([template, extra]))
     expect(await call(list)).toEqual(empty)
     roster('a')
+    desktop.store = store
+    expect(await call(list)).toEqual(empty)
+    desktop.db = db
+    delete desktop.store
+    expect(await call(list)).toEqual(empty)
+    desktop.store = store
+    desktop.isQuitting = true
+    expect(await call(list)).toEqual(empty)
+    desktop.isQuitting = false
     const one = {
       sources: [{ id: 'guide', intentDefault: true, writable: false, hubWriter: false }]
     }
@@ -110,7 +136,11 @@ it('resolves exact read-only methods against live local members and preserves op
     roster('b')
     expect(await call(list)).toEqual(empty)
   } finally {
+    delete desktop.store
+    delete desktop.db
+    desktop.isQuitting = false
     db.close()
+    await closeTestStores()
     await rm(root, { recursive: true, force: true })
   }
 })

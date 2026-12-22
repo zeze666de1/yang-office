@@ -741,16 +741,27 @@
     transform: translateY(35%) scale(0.54);
   }
 }
-.yp-room[data-paused='true'] * {
-  animation-play-state: paused !important;
-}
-.yp-room[data-quiet='true'] * {
-  animation: none !important;
-  transition: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .yp-room * {
-    animation: none !important;
-    transition: none !important;
+/* Stage folds the OS reduced-motion preference into data-quiet. Pause keeps
+   each animation's time, while quiet mode shows its still frame. */
+:is(
+  .yp-aperture,
+  .yp-target,
+  .yp-crown,
+  .yp-letter,
+  .yp-envelope,
+  .yp-icon,
+  .yp-door .ga-art,
+  .yp-pass-object,
+  .yp-dust
+) {
+  .yp-room[data-paused='true'] & {
+    animation-play-state: paused !important;
   }
+  .yp-room[data-quiet='true'] & {
+    animation: none !important;
+  }
+}
+.yp-room[data-quiet='true']
+  :is(.yp-aperture, .yp-stage, .yp-encounter, .yp-tag, .yp-door span, button) {
+  transition: none !important;
 }

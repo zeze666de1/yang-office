@@ -1,4 +1,4 @@
-import { writeFileSync, realpathSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { app, dialog } from 'electron'
 import {
@@ -17,24 +17,31 @@ import { rollbackProfileState } from '../../persistence/profile-state/recovery/p
 import { applyBackgroundActivationPolicy } from '../../window/activation/foreground-activation-policy'
 import { relaunchWithoutNoNewPrivs } from '../quit/relaunch-without-no-new-privs'
 import { acquireSingleInstanceLock } from './single-instance-lock'
-import { isUpstreamProfile } from './desktop-user-data-path'
+import { resolveDesktopProfile } from '../../../shared/remote-runtime/serve-supervisor/serve-user-data-path'
 
 /** The process owning both locks performs recovery before Electron can initialize a runtime. */
 export function runProfileStateRecoveryPreflight(argv: readonly string[] = process.argv): boolean {
-  if (argv.includes(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)) {
-    runDesktopRecovery(argv)
-    return true
-  }
-  const index = argv.indexOf(PROFILE_STATE_RECOVERY_FLAG)
+  const desktop = argv.includes(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)
+  const flag = desktop ? PROFILE_STATE_DESKTOP_RECOVERY_FLAG : PROFILE_STATE_RECOVERY_FLAG
+  const index = argv.indexOf(flag)
   if (index === -1) {
     return false
   }
-  process.env.ORCA_BACKGROUND_LAUNCH = '1'
-  applyBackgroundActivationPolicy()
+  if (!desktop) {
+    process.env.ORCA_BACKGROUND_LAUNCH = '1'
+    applyBackgroundActivationPolicy()
+  }
+  const validMode = desktop
+    ? !argv.includes(PROFILE_STATE_RECOVERY_FLAG) && !argv.includes('--serve')
+    : argv.includes('--serve')
   const response =
-    !argv.includes('--serve') || argv.lastIndexOf(PROFILE_STATE_RECOVERY_FLAG) !== index
+    !validMode || argv.lastIndexOf(flag) !== index
       ? invalidLaunch()
       : runRecoveryRequest(argv[index + 1])
+  if (desktop) {
+    finishDesktopRecovery(argv, response)
+    return true
+  }
   let exitCode = response.ok ? 0 : 1
   try {
     writeFileSync(1, `${PROFILE_STATE_RECOVERY_RESULT_PREFIX}${JSON.stringify(response)}\n`)
@@ -57,14 +64,10 @@ export function profileStateDesktopRecoveryArgs(
   ]
 }
 
-function runDesktopRecovery(argv: readonly string[]): void {
-  const index = argv.indexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG)
-  const response =
-    argv.lastIndexOf(PROFILE_STATE_DESKTOP_RECOVERY_FLAG) !== index ||
-    argv.includes(PROFILE_STATE_RECOVERY_FLAG) ||
-    argv.includes('--serve')
-      ? invalidLaunch()
-      : runRecoveryRequest(argv[index + 1])
+function finishDesktopRecovery(
+  argv: readonly string[],
+  response: ProfileStateRecoveryResponse
+): void {
   if (response.ok) {
     // Why relaunch: ordinary startup must run in a process that never held maintenance.
     relaunchWithoutNoNewPrivs({ args: stripRecoveryArgs(argv.slice(1)) })
@@ -112,13 +115,18 @@ function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryRe
         'Invalid profile-state recovery request.'
       )
     }
-    const userDataPath = realpathSync(parsed.data.userDataPath)
-    if (isUpstreamProfile(userDataPath, app.getPath('appData'), app.getPath('home'))) {
+    const profile = resolveDesktopProfile({
+      requested: parsed.data.userDataPath,
+      appData: app.getPath('appData'),
+      home: app.getPath('home')
+    })
+    if (!profile) {
       throw new ProfileStateRecoveryCommandError(
         'invalid_argument',
         'Cannot recover an Orca profile in Yang Office.'
       )
     }
+    const userDataPath = profile.path
     app.setPath('userData', userDataPath)
     process.env.ORCA_USER_DATA_PATH = userDataPath
     const maintenance = acquireProfileStateMaintenance(userDataPath)

@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { appStoreActions } from '@/store/actions'
 import type { AutomationRunsPage } from '../../../../../shared/automations/history/automation-run'
@@ -70,7 +71,7 @@ async function loadBook(source: UsageSource, range: Range): Promise<Book> {
       : scanState.isScanning
         ? '正在扫描'
         : scanState.lastScanCompletedAt
-          ? `更新于 ${new Date(scanState.lastScanCompletedAt).toLocaleString()}`
+          ? `更新于 ${new Date(scanState.lastScanCompletedAt).toLocaleString(getIntlLocale())}`
           : '尚未完成首次扫描'
     return {
       source,
@@ -100,7 +101,7 @@ function Filter({
 }) {
   return (
     <Select value={value || '*'} onValueChange={(id) => onChange(id === '*' ? '' : id)}>
-      <SelectTrigger aria-label={label} className="max-w-full flex-1 text-xs">
+      <SelectTrigger aria-label={label} density="compact" className="max-w-full flex-1">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -199,7 +200,7 @@ function RunCosts({
             {session.bot.name} · {session.title} · {run.model || engineName(session.summary.agent)}
           </p>
           <p>
-            {new Date(run.at).toLocaleString()} · 任务尾号 {run.id.slice(-8)} ·{' '}
+            {new Date(run.at).toLocaleString(getIntlLocale())} · 任务尾号 {run.id.slice(-8)} ·{' '}
             {run.tokens == null ? '词元未知' : `${amount(run.tokens)} 个词元`} ·{' '}
             {run.estimate === null ? '费用未知' : `估算 ${money(run.estimate)}`}
           </p>
@@ -391,7 +392,7 @@ function LedgerView({ personId, projectId }: UsageLedgerProps) {
             </p>
             <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
               <span>
-                {new Date(line.lastActiveAt).toLocaleString()} · 会话尾号{' '}
+                {new Date(line.lastActiveAt).toLocaleString(getIntlLocale())} · 会话尾号{' '}
                 {session.summary.sessionId.slice(-8)}
               </span>
               <Button type="button" size="xs" variant="outline" onClick={() => openSource(session)}>

@@ -28,11 +28,10 @@ function useRoomAction() {
       if (!request.signal.aborted) {
         toast.error(error instanceof Error ? error.message : '未能确认原群，请刷新后核对。')
       }
-    } finally {
-      active.current = null
-      if (!request.signal.aborted) {
-        setPending(false)
-      }
+    }
+    active.current = null
+    if (!request.signal.aborted) {
+      setPending(false)
     }
   }
   return { run, pending }
@@ -138,34 +137,33 @@ export function ProjectContext({
           项目资料
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="scrollbar-sleek grid max-h-80 gap-1 overflow-y-auto p-2 text-xs"
-      >
-        <p>{pending ? '正在核对资料…' : '选择项目，把允许本人取用的资料加入单聊草稿。'}</p>
-        {rooms.flatMap((room) =>
-          [
-            room.id,
-            ...(room.threads ?? [])
-              .filter((t) => t.members.some((m) => m.botId === personId))
-              .map((t) => t.id)
-          ].map((id) => (
-            <Button
-              key={id}
-              className="min-w-0 justify-start"
-              variant="ghost"
-              size="xs"
-              disabled={pending}
-              onClick={() => void insert(room, id === room.id ? undefined : id)}
-            >
-              <span className="truncate">
-                {room.name}
-                {id !== room.id && ' / '}
-                {id !== room.id && botGroupRoomLabel(room, id)}
-              </span>
-            </Button>
-          ))
-        )}
+      <PopoverContent data-yo-palette="chat" align="end">
+        <div className="scrollbar-sleek grid max-h-80 gap-1 overflow-y-auto p-2 text-xs">
+          <p>{pending ? '正在核对资料…' : '选择项目，把允许本人取用的资料加入单聊草稿。'}</p>
+          {rooms.flatMap((room) =>
+            [
+              room.id,
+              ...(room.threads ?? [])
+                .filter((t) => t.members.some((m) => m.botId === personId))
+                .map((t) => t.id)
+            ].map((id) => (
+              <Button
+                key={id}
+                className="min-w-0 justify-start"
+                variant="ghost"
+                size="xs"
+                disabled={pending}
+                onClick={() => void insert(room, id === room.id ? undefined : id)}
+              >
+                <span className="truncate">
+                  {room.name}
+                  {id !== room.id && ' / '}
+                  {id !== room.id && botGroupRoomLabel(room, id)}
+                </span>
+              </Button>
+            ))
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   )

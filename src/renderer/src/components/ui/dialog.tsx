@@ -97,7 +97,11 @@ const dialogContentVariants = cva('', {
       'media-canvas': `${MEDIA_SURFACE_CLASS} text-media-canvas-foreground`,
       /** Trust, consent and provenance decisions: host-owned tokens a plugin theme cannot restyle. */
       security: SECURITY_SURFACE_CLASS,
-      media: MEDIA_SURFACE_CLASS
+      media: MEDIA_SURFACE_CLASS,
+      'yang-paper': 'yo-paper',
+      'yang-map': 'yo-paper yo-map gap-0 p-0',
+      'yang-riding': 'yo-paper ga-device yp-riding',
+      'yang-proof': 'yo-paper gap-0'
     }
   },
   defaultVariants: { density: 'default', surface: 'default' }
@@ -362,12 +366,14 @@ function DialogFooter({
 
 function DialogTitle({
   className,
+  variant,
   size = 'default',
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Title> & {
   /** `display` is the large headline of the two-column feature tip dialogs; `compact` is a short
    *  confirmation's title. */
   size?: 'default' | 'display' | 'compact'
+  variant?: 'filename' | 'yang-map'
 }) {
   const { unified } = useDialogLayout()
   return (
@@ -377,6 +383,8 @@ function DialogTitle({
       className={cn(
         'text-lg leading-snug font-semibold break-words data-[size=compact]:text-sm data-[size=display]:text-2xl data-[size=display]:leading-tight data-[size=display]:tracking-tight md:data-[size=display]:text-[1.75rem]',
         unified && 'text-[15px] data-[size=compact]:text-[15px]',
+        variant === 'filename' && 'truncate',
+        variant === 'yang-map' && 'yo-cap',
         className
       )}
       {...props}

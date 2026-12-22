@@ -1,3 +1,4 @@
+import { getIntlLocale } from '@/i18n/i18n'
 import { useEffect, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -83,23 +84,23 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
         fileName: row.filename
       })
       if (!chip) {
-        throw new Error('该会话暂不能接收参考图。')
+        toast.error('该会话暂不能接收参考图。')
+      } else {
+        prefillArtDraft(BOT_GROUP_DRAFT_SCOPE_PREFIX + row.room, 'edit', { agent })
+        toast.success('已放入原群草稿，补上修改要求再发送。')
+        close()
       }
-      prefillArtDraft(BOT_GROUP_DRAFT_SCOPE_PREFIX + row.room, 'edit', { agent })
-      toast.success('已放入原群草稿，补上修改要求再发送。')
-      close()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '没有完成附图。')
-    } finally {
-      setWorking(false)
     }
+    setWorking(false)
   }
   return (
     <>
       <DialogHeader>
         <DialogTitle>{row.filename}</DialogTitle>
         <DialogDescription>
-          {row.author} · {new Date(row.recorded).toLocaleString()} ·{' '}
+          {row.author} · {new Date(row.recorded).toLocaleString(getIntlLocale())} ·{' '}
           {row.adopted ? '已采用' : '留版'}
         </DialogDescription>
       </DialogHeader>
@@ -112,7 +113,7 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
             <SelectItem value="none">仅看这版</SelectItem>
             {others.map((r) => (
               <SelectItem key={r.id} value={r.id}>
-                对比 {r.filename} · {new Date(r.recorded).toLocaleString()}
+                对比 {r.filename} · {new Date(r.recorded).toLocaleString(getIntlLocale())}
               </SelectItem>
             ))}
           </SelectContent>
@@ -191,7 +192,9 @@ export function ArtProof(props: Props) {
       </DialogTrigger>
       <DialogContent
         data-yo-portal="lightbox"
-        className="yo-paper max-h-[90vh] overflow-y-auto sm:max-w-3xl"
+        scrollable
+        surface="yang-paper"
+        className="max-h-[90vh] sm:max-w-3xl"
       >
         {open && <Proof {...props} close={() => setOpen(false)} />}
       </DialogContent>

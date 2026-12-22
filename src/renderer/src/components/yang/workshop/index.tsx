@@ -224,14 +224,14 @@ export function WorkshopContent({
                 <Button
                   key={item.id}
                   size="sm"
-                  variant="ghost-inset"
+                  variant={item.id === selected?.id ? 'secondary' : 'ghost-inset'}
                   data-current={item.id === selected?.id}
                   aria-pressed={item.id === selected?.id}
-                  className="h-auto w-full min-w-0 justify-start gap-2 p-2 text-left data-[current=true]:bg-accent"
+                  className="h-auto w-full min-w-0 justify-start text-left"
                   onClick={() => choose(station, item.id)}
                 >
                   <ItemIcon item={item} />
-                  <span className="min-w-0 flex-1">
+                  <span className="my-2 min-w-0 flex-1">
                     <span className="block truncate">{item.title}</span>
                     <span className="mt-1 block truncate text-xs font-normal text-muted-foreground">
                       {item.adopted ? '同轮有采用 · ' : item.called ? '调用完成 · ' : ''}
