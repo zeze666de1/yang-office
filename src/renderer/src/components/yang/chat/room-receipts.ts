@@ -6,6 +6,7 @@ import {
   type BotGroupTurn
 } from '../../../../../shared/bots/bot-group'
 import { isRootAgentJournalItem } from '../../../../../shared/agent-session/journal/agent-session-journal-producer'
+import { botGroupPeerLine } from '../../../../../shared/bots/bot-group-peer-line'
 import type { BotGroupSession } from '@/components/bots/BotGroupSessionReader'
 
 export function recordedPost(
@@ -44,6 +45,7 @@ const labels = {
   continued: '后续消息已接入原回合',
   stopped: '已中止',
   answered: '已回复',
+  received: '回信已并入原回合',
   ended: '已结束，未见回复',
   queued: '已排队',
   waiting: '等你答复',
@@ -54,7 +56,10 @@ const labels = {
 
 function turnState(saved: BotGroupTurn, session?: Session): keyof typeof labels {
   const current = session?.readCurrent ? session : undefined
-  const { turn, journalItems } = readBotGroupDisplayTurn(saved, current?.groupTurnItems)
+  const { turn, journalItems, openerKeepsTurn } = readBotGroupDisplayTurn(
+    saved,
+    current?.groupTurnItems
+  )
   const submission = current?.submissions.find(
     (item) => item.clientMessageId === turn.operationId || item.queuedMessageId === turn.operationId
   )
@@ -63,6 +68,9 @@ function turnState(saved: BotGroupTurn, session?: Session): keyof typeof labels 
   }
   if (turn.error !== undefined || submission?.dispatchState === 'rejected') {
     return 'rejected'
+  }
+  if (turn.mailbox && openerKeepsTurn && !turn.reply && !turn.answer && !turn.outcome) {
+    return 'received'
   }
   const lifecycle = journalItems.find(
     (item) => item.body.kind === 'turn' && isRootAgentJournalItem(item)
@@ -118,6 +126,15 @@ export function receiptLabel(saved: BotGroupTurn, session?: Session) {
 }
 
 export function requestLine(message: BotGroupMessage, turn: BotGroupTurn) {
+  if (message.answeredBy || message.requester) {
+    const peer = botGroupPeerLine(message)
+    if (peer.kind === 'read') {
+      return `${peer.reader}已收到${peer.peer}的回信`
+    }
+    if (peer.kind === 'asked' || peer.kind === 'told') {
+      return peer.kind === 'asked' ? `${peer.from}请${peer.to}协助` : `${peer.from}通知${peer.to}`
+    }
+  }
   const line =
     message.text
       .split(/\r?\n/)
@@ -140,7 +157,11 @@ export function roomProgress(
     for (const saved of post.turns) {
       const session = sessions.get(saved.sessionId)
       const current = session?.readCurrent ? session : undefined
-      const next = readBotGroupDisplayTurn(saved, current?.groupTurnItems).turn.continuedBy
+      const display = readBotGroupDisplayTurn(saved, current?.groupTurnItems)
+      if (display.openerKeepsTurn && turnState(saved, current) === 'received') {
+        continue
+      }
+      const next = display.turn.continuedBy
       if (next && !saved.revoked) {
         joined.add(next)
       }

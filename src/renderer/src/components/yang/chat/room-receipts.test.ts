@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest'
 import type { BotGroupTurn, BotGroupMessage } from '../../../../../shared/bots/bot-group'
-import { receiptLabel, deliveryLinks, recordedPost, roomProgress } from './room-receipts'
+import {
+  receiptLabel,
+  deliveryLinks,
+  recordedPost,
+  requestLine,
+  roomProgress
+} from './room-receipts'
 
 it('recovers only the original owner post, never matching identical text or a different thread', () => {
   const post: BotGroupMessage = {
@@ -92,6 +98,52 @@ it('only counts persisted takeover as a follow-up and keeps rejection distinct f
   expect(receiptLabel({ ...turn, reply: '已收到', outcome: 'failure' })).toBe('执行失败')
   expect(receiptLabel({ ...turn, reply: null, outcome: 'cancellation' })).toBe('已中止')
   expect(receiptLabel({ ...turn, reply: '已收到', revoked: true })).toBe('已撤回')
+})
+
+it('keeps the original delivery when a colleague answers inside that turn, live and after restart', () => {
+  const post: BotGroupMessage = {
+    id: 'order',
+    groupId: 'team',
+    sequence: 1,
+    createdAt: 1,
+    author: { kind: 'owner' },
+    text: '核对费用',
+    turns: [{ ...turn, reply: '见费用单', outcome: 'success' }]
+  }
+  const mail: BotGroupTurn = { ...turn, operationId: 'wake', mailbox: true }
+  const peer: BotGroupMessage = {
+    ...post,
+    id: 'read',
+    rootRequestId: post.id,
+    sequence: 2,
+    author: { kind: 'bot', id: 'design', name: '设计' },
+    answeredBy: { id: 'finance', name: '财务' },
+    text: "设计 read 财务's reply",
+    turns: [mail]
+  }
+  const live = {
+    readCurrent: true,
+    isWorking: false,
+    submissions: [],
+    queuedMessages: { holds: () => false },
+    groupTurnItems: Object.assign(() => [], {
+      stretch: (id: string) => ({
+        items: [],
+        ...(id === 'wake' ? { openerKeepsTurn: true as const } : {})
+      })
+    })
+  }
+  expect(requestLine(peer, mail)).toBe('设计已收到财务的回信')
+  expect(receiptLabel(mail, live)).toBe('回信已并入原回合')
+  expect(roomProgress([post, peer], new Map([[turn.sessionId, live]])).summary).toBe(
+    '已回复 · 设计'
+  )
+  const saved = { ...mail, reply: null, openerKeepsTurn: true as const }
+  expect(roomProgress([post, { ...peer, turns: [saved] }], new Map()).summary).toBe('已回复 · 设计')
+  expect(receiptLabel({ ...saved, revoked: true })).toBe('已撤回')
+  expect(receiptLabel({ ...saved, outcome: 'failure' })).toBe('执行失败')
+  expect(receiptLabel({ ...mail, reply: null })).toBe('已结束，未见回复')
+  expect(roomProgress([post, peer], new Map()).summary).toBe('暂未确认 · 设计')
 })
 
 it('keeps authored Windows and relative answer links but excludes code, remote links and revoked replies', () => {
