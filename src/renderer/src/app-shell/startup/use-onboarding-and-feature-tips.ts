@@ -137,6 +137,14 @@ export function useOnboardingAndFeatureTips() {
     if (!isMainWindow()) {
       return
     }
+    // Automatic workspace tips should never cover the office or interrupt a group reply.
+    if (useAppStore.getState().activeView === 'office') {
+      if (persistedUIReady) {
+        suppressedByOnboardingThisSessionRef.current = true
+        appRailIntroDecidedRef.current = true
+      }
+      return
+    }
     if (persistedUIReady && settings?.experimentalAppRail === true) {
       appRailIntroDecidedRef.current = true
     }

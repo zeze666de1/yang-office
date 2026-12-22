@@ -56,6 +56,18 @@ export async function prepareFirstRunEducationState(
     if (shouldSuppressDevEducation({ isDev })) {
       suppressDevEducationForStore(store)
     }
+  } else if (!isServeMode && store.getUI().activeView === 'office') {
+    // The building has its own company setup. Leave a started workspace wizard intact
+    // and keep Help > Setup available, without starting a terminal or claiming a tutorial.
+    const onboarding = store.getOnboarding()
+    if (onboarding.closedAt === null && onboarding.lastCompletedStep === -1) {
+      store.updateOnboarding({
+        closedAt: Date.now(),
+        outcome: 'dismissed',
+        checklist: { dismissed: true }
+      })
+      store.updateUI({ setupGuideSidebarDismissed: true, contextualToursAutoEligible: false })
+    }
   }
   // Serve hosts skip counting; dev serve hosts still suppress education as before.
   if (!isServeMode) {
