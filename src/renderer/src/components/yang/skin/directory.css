@@ -521,8 +521,6 @@
 }
 .yt-sign,
 .yt-census {
-  position: absolute;
-  top: 0.15rem;
   padding: 0.13rem 0.5rem;
   gap: 0.25rem;
   font-size: var(--text-sm);
@@ -535,8 +533,7 @@
     0 2px 0 1px var(--yt-wood);
 }
 .yt-sign {
-  left: 0.5rem;
-  max-width: calc(100% - 1rem);
+  min-width: 0;
 }
 .yt-sign b {
   font-weight: 650;
@@ -549,23 +546,24 @@
   background: var(--yt-wood);
 }
 .yt-census {
-  right: 0.5rem;
+  flex: none;
+  padding-inline: 0.36rem;
+  gap: 0.38rem;
   font-size: var(--text-xs);
 }
 .yt-census:empty {
   display: none;
 }
-.yt-door[data-site] .yt-census {
-  top: auto;
-  right: 0.4rem;
-  bottom: 1.85rem;
-  padding-inline: 0.2rem;
+.yt-door [data-busy] {
+  color: var(--yo-aqua);
+  font-weight: 700;
 }
-.yt-door:not([data-site]):has(.yt-census:not(:empty)) .yt-sign {
-  max-width: calc(100% - 5.5rem);
-}
-.yt-door:has(.yt-census span + span) .yt-sign {
-  max-width: calc(100% - 6.5rem);
+.yt-door[data-site] .yt-site-info,
+.yt-door[data-site] .yt-site-info span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.2rem;
 }
 .yt-cast {
   display: flex;
@@ -655,12 +653,15 @@
   align-self: center;
   margin-bottom: 0.45rem;
 }
-.yt-town:not([data-detail]) .yt-door[data-lit] .yt-caption:not([data-long]) .yt-status > span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+@container room (width >= 14rem) and (height >= 6.5rem) {
+  .yt-town:not([data-detail]) .yt-resident[data-mode='busy'] .yt-status > span {
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
 }
 .yt-actor[data-figure='fairy'] {
   width: clamp(2.9rem, 51cqh, 5.8rem);
@@ -870,6 +871,14 @@
   }
 }
 @container room (width < 14rem) {
+  .yt-sign,
+  .yt-census {
+    padding-inline: 0.22rem;
+    gap: 0.15rem;
+  }
+  .yt-sign:has(+ .yt-census:not(:empty)) .yt-chat {
+    display: none;
+  }
   .yt-others {
     display: none;
   }
@@ -877,7 +886,7 @@
     display: grid;
     gap: 0;
   }
-  .yt-caption[data-long] .yt-line b {
+  .yt-caption .yt-line b {
     font-size: var(--text-xs);
   }
   .yt-caption {
@@ -887,8 +896,13 @@
     justify-content: flex-start;
     gap: 0.1rem;
   }
-  .yt-actor {
+  .yt-resident .yt-actor {
     width: 3.25rem;
+  }
+}
+@container room (width < 12.5rem) {
+  .yt-sign:has(+ .yt-census [data-busy]) .ga-art {
+    display: none;
   }
 }
 @container lift (width < 64rem) {
@@ -1047,7 +1061,7 @@
     padding-top: 0.31rem;
   }
   .yt-town:not([data-detail]) .yt-door[data-staffed] {
-    min-width: min(14.5rem, 100%);
+    min-width: min(11rem, 100%);
   }
   .yt-roof {
     top: 0.25rem;
@@ -1061,6 +1075,13 @@
   }
 }
 @container room (height < 5.7rem) {
+  .yt-resident .yt-caption .yt-line {
+    display: flex;
+    gap: 0.16rem;
+  }
+  .yt-resident .yt-caption .yt-line b {
+    font-size: var(--text-xs);
+  }
   .yt-resident .yt-actor {
     width: 2.6rem;
   }
@@ -1077,14 +1098,24 @@
     padding-block: 0;
     font-size: var(--text-xs);
   }
-  .yt-town:not([data-detail]) .yt-door[data-lit] .yt-caption:not([data-long]) .yt-status > span {
-    -webkit-line-clamp: 1;
-  }
   .yt-others {
     display: none;
   }
   .yt-cast {
     padding-block: 0 0.17rem;
+  }
+}
+@container room (width < 12rem) and (height < 5.7rem) {
+  .yt-cast {
+    padding-inline: 0.45rem 0.12rem;
+  }
+  .yt-resident .yt-actor {
+    width: 2.15rem;
+  }
+  .yt-resident .yt-caption[data-long] .yt-line:has(.yt-mood),
+  .yt-resident .yt-caption[data-long] .yt-line:has(.yt-mood) b {
+    font-size: var(--text-2xs);
+    gap: 0.12rem;
   }
 }
 @container room (height < 4.6rem) {

@@ -35,6 +35,9 @@ function Figure({ resident }: { resident: Resident }) {
 
 function ResidentTag({ resident }: { resident: Resident }) {
   const { person, growth, busy, fairy, waiting, status } = resident
+  const mood = growth?.mood && growth.mood !== status && (
+    <span className="yt-mood">{growth.mood}</span>
+  )
   return (
     <span
       className="yt-resident"
@@ -45,10 +48,11 @@ function ResidentTag({ resident }: { resident: Resident }) {
       <span className="yt-caption" data-long={person.name.length > 5 || undefined}>
         <span className="yt-line">
           <b>{person.name}</b>
-          {growth?.mood && growth.mood !== status && <span className="yt-mood">{growth.mood}</span>}
+          {busy && mood}
         </span>
         <span className="yt-status">
           <span>{status}</span>
+          {!busy && mood}
         </span>
       </span>
     </span>
@@ -64,7 +68,10 @@ export function Residents({
   detail: boolean
   turn: number
 }) {
-  const visible = detail ? people : [people[turn % people.length]]
+  const ordered = [...people].sort(
+    (a, b) => Number(b.waiting) - Number(a.waiting) || Number(b.busy) - Number(a.busy)
+  )
+  const visible = detail ? ordered : [ordered[turn % ordered.length]]
   return (
     <span className="yt-cast">
       {visible.map((resident) => (
@@ -72,7 +79,7 @@ export function Residents({
       ))}
       {!detail && people.length > 1 && (
         <span className="yt-others" aria-hidden>
-          {people
+          {ordered
             .filter((p) => p !== visible[0])
             .slice(0, 2)
             .map((resident) => (

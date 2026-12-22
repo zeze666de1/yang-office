@@ -64,12 +64,27 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
     }
   }, [here, detail])
   const mail = people.some((p) => p.waiting) || (!view && unread)
-  const featured = people.length ? people[turn % people.length] : undefined
+  const siteSummary = site && !detail && !!view
+  const showCount = siteSummary || people.length > 1
+  const census = (
+    <>
+      {mail && (site || people.length !== 1) && <GameArt name="mail" size={18} title="有待答" />}
+      {showCount && <span>{people.length} 人</span>}
+      {showCount && !!view?.busy && <span data-busy>{view.busy} 忙</span>}
+      {!!view?.fairies && (
+        <span>
+          <GameArt name="fairy" size={18} />
+          {view.fairies}
+        </span>
+      )}
+    </>
+  )
   const label = [
     number,
     room.title,
     here && '所在地',
     mail && '有待答',
+    showCount && view?.busy && `${view.busy} 位忙碌`,
     ...people.map(({ person, status, growth }) =>
       [person.name, status, growth?.mood].filter(Boolean).join(' · ')
     ),
@@ -99,31 +114,20 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
         <RoomTile room={room.key} />
       </span>
       <span aria-hidden className="ga-map-post yt-pillar" />
-      <span className="yt-sign">
-        {here && <GameArt name="pin" size={19} />}
-        {room.projectId && !here && <GameArt name="flag" size={17} />}
-        <b>{room.title}</b>
-        {talking && <GameArt name="chat" className="yt-chat" size={17} />}
-      </span>
-      <span className="yt-census">
-        {mail && (site || !featured?.waiting) && <GameArt name="mail" size={19} title="有待答" />}
-        {people.length > 1 && !site && <span>{people.length} 人</span>}
-        {!site && !!view?.fairies && (
-          <span>
-            <GameArt name="fairy" size={18} />
-            {view.fairies}
-          </span>
-        )}
+      <span className="absolute inset-x-2 top-0.5 flex items-start justify-between gap-1">
+        <span className="yt-sign">
+          {here && <GameArt name="pin" size={19} />}
+          {room.projectId && !here && <GameArt name="flag" size={17} />}
+          <b>{room.title}</b>
+          {talking && <GameArt name="chat" className="yt-chat" size={17} />}
+        </span>
+        {!siteSummary && <span className="yt-census">{census}</span>}
       </span>
       {here && !site && !people.length && <Visitor />}
       {!site && !detail && !people.length && view?.headline && view.headline !== room.note && (
         <span className="yt-site-info">{view.headline}</span>
       )}
-      {site && !detail && view && (
-        <span className="yt-site-info">
-          {people.length} 人{view.busy ? ` · ${view.busy} 忙碌` : ''}
-        </span>
-      )}
+      {siteSummary && <span className="yt-site-info">{census}</span>}
       {!!people.length && (!site || detail) && (
         <Residents people={people} turn={turn} detail={detail} />
       )}
