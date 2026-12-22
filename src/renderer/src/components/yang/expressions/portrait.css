@@ -1,0 +1,103 @@
+.yang-portrait {
+  container: portrait / inline-size;
+  isolation: isolate;
+  vertical-align: bottom;
+  pointer-events: none;
+}
+.yang-portrait-art img,
+.yang-portrait-pin img {
+  image-rendering: auto;
+}
+.yang-portrait .yang-portrait-mark {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 33%;
+  height: 33%;
+  max-width: 1.5rem;
+  max-height: 1.5rem;
+}
+.yang-portrait-pin {
+  width: min(34%, 2rem);
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 1px var(--yang-ink));
+}
+@container portrait (max-width: 3rem) {
+  .yang-portrait[data-form='colleague'] .yang-portrait-art {
+    transform-origin: 50% 9%;
+    transform: scale(1.2);
+  }
+}
+@container portrait (max-width: 2.15rem) {
+  .yang-portrait .yang-portrait-mark {
+    display: none;
+  }
+}
+.yang-badge-view {
+  container: badge-art / inline-size;
+  isolation: isolate;
+}
+.yang-badge-room {
+  background-size: cover;
+  background-position: left top;
+  transform-origin: 12% 16%;
+  filter: brightness(0.76) blur(1px);
+  transform: scale(1.25);
+}
+.yang-badge-view .yang-badge-head {
+  margin-top: 2.5rem;
+  filter: drop-shadow(0 2px 2px var(--yang-ink));
+}
+.yang-badge-rank,
+.yang-badge-feeling {
+  z-index: 1;
+  white-space: nowrap;
+  padding: 0.25rem 0.55rem;
+}
+.yang-badge-rank {
+  left: 0.375rem;
+  top: 0.55rem;
+}
+.yang-badge-feeling {
+  right: 0.375rem;
+  top: 0.5rem;
+}
+.yang-badge-actions .ga-button {
+  color: var(--yang-ink);
+}
+.yang-badge-actions .ga-slot {
+  color: var(--yang-parchment);
+}
+.yang-badge-actions button {
+  padding-inline: 0.75rem;
+  min-height: 2rem;
+}
+@container badge-art (max-width: 14rem) {
+  .yang-badge-rank,
+  .yang-badge-feeling {
+    gap: 0.125rem;
+    padding-inline: 0.375rem;
+  }
+}
+@container employee (max-width: 33.99rem) {
+  .yang-grow-book .yang-badge-view .yang-badge-rank,
+  .yang-grow-book .yang-badge-view .yang-badge-feeling {
+    left: 0.125rem;
+    right: 0.125rem;
+    justify-content: center;
+    padding-inline: 0;
+    gap: 0.125rem;
+  }
+  .yang-grow-book .yang-badge-view .yang-badge-feeling {
+    top: auto;
+    bottom: 0.5rem;
+  }
+  .yang-grow-book .yang-badge-view .yang-badge-head {
+    margin-top: 0;
+    border-bottom: 2px solid var(--yang-gold);
+  }
+  .yang-grow-book .yang-badge-room {
+    background-position: center top;
+  }
+}

@@ -20,7 +20,7 @@ export type BotGroupMention = {
 
 const EVERYONE = '@everyone'
 const MENTION_START = /(^|[^\p{L}\p{N}_.@])@/gu
-const MENTION_END = /^(?:$|[\s,:;!?)]|\.(?:\s|$))/u
+export const MENTION_END = /^(?:$|[\s,:;!?)]|\.(?:\s|$))/u
 const LEADING_GAP = /^[\s,:!?]*$/u
 // A member's reply addresses `@Name` wherever the name is not run into more word characters.
 const REPLY_MENTION_END = /^(?![\p{L}\p{N}_])/u
@@ -120,7 +120,7 @@ function roomMemberIds(group: RoomRoster): string[] {
   ]
 }
 
-function roomMentions(
+export function roomMentions(
   text: string,
   group: RoomRoster,
   bots: readonly Named[],

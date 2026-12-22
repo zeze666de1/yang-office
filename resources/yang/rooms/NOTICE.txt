@@ -1,0 +1,19 @@
+Yang Office | Room art and additional crew
+
+Original backgrounds and sprites made for this project using OpenAI ImageGen.
+The references were the project's own illustrated office and staff. No third-party
+tilesets, character sprites, source photographs or customer records are included.
+
+harbor.png    boss, service, design, quality
+foundry.png   production, finance, hr, manager
+archive.png   knowledge, discovery, maintenance, common
+systems.png   engine, project, equipment, tea
+atrium.png    lobby, wiring, drawing, delivery
+
+Each room atlas contains four 768 x 512 interiors in row-major order. Crops,
+walkable areas, interaction zones and foreground outlines are described by
+src/renderer/src/components/yang/rooms/catalog.ts and its adjacent modules.
+
+crew.png contains the captain, a clockwork courier and the maintenance worker.
+Use the padded frame rectangles in rooms/crew.ts to keep feet aligned.
+The regular office staff and renderer notices are in ../scene/.

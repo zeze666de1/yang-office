@@ -1,3 +1,4 @@
+import { DESKTOP_PROTOCOL } from '../../app-lifecycle/identity/app-identity'
 import { isAllowedPluginGitUrl } from '../installation/plugin-install-lockfile'
 import { isQualifiedPluginKey } from '../frames/plugin-tab-key'
 import {
@@ -8,7 +9,7 @@ import {
 
 export const PLUGIN_INSTALL_LINK_MAX_LENGTH = 2048
 const CATALOG_URL_MAX_LENGTH = 512
-const PLUGIN_INSTALL_LINK_PREFIX = 'orca://plugins'
+const PLUGIN_INSTALL_LINK_PREFIXES = [`${DESKTOP_PROTOCOL}://plugins`, 'orca://plugins']
 
 export const COMMUNITY_MARKETPLACE_GIT_SOURCE: PluginMarketplaceGitSource = {
   kind: 'git',
@@ -27,9 +28,11 @@ export type PluginInstallLink = { pluginKey: string; catalog: PluginInstallLinkC
 export function isPluginInstallLinkArgument(value: string): boolean {
   const lower = value
     .trim()
-    .slice(0, PLUGIN_INSTALL_LINK_PREFIX.length + 1)
+    .slice(0, PLUGIN_INSTALL_LINK_PREFIXES[0].length + 1)
     .toLowerCase()
-  return lower === `${PLUGIN_INSTALL_LINK_PREFIX}/` || lower === `${PLUGIN_INSTALL_LINK_PREFIX}?`
+  return PLUGIN_INSTALL_LINK_PREFIXES.some(
+    (prefix) => lower.startsWith(`${prefix}/`) || lower.startsWith(`${prefix}?`)
+  )
 }
 
 export function pluginInstallLinkFromArguments(argv: readonly string[]): string | null {

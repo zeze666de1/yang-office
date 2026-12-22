@@ -1,0 +1,112 @@
+import { expect, it } from 'vitest'
+import type { BotGroup, BotGroupMessage, BotGroupTurn } from '../../../../../shared/bots/bot-group'
+import { markedQuestions, questionCursor, scanQuestions, type QuestionCursor } from './questions'
+
+const group: BotGroup = {
+  id: 'a',
+  name: '展架',
+  hostId: 'local',
+  revision: 1,
+  createdAt: 1,
+  folder: 'deck',
+  folderWorkspaceId: 'deck-space',
+  replyMode: { kind: 'mentions' },
+  members: [{ botId: 'designer', sessionId: 'home' }],
+  threads: [{ id: 't', createdAt: 2, members: [{ botId: 'designer', sessionId: 'seat' }] }]
+}
+function post(sequence: number, fields: Partial<BotGroupTurn> = {}): BotGroupMessage {
+  return {
+    groupId: 'a',
+    threadId: 't',
+    id: String(sequence),
+    sequence,
+    createdAt: sequence,
+    author: { kind: 'owner' },
+    text: '核对展架',
+    turns: [
+      {
+        botId: 'designer',
+        botName: '苏青',
+        operationId: String(sequence),
+        sessionId: 'seat',
+        agent: 'codex',
+        avatar: null,
+        ...fields
+      }
+    ]
+  }
+}
+const read = (records: BotGroupMessage[], cursor?: QuestionCursor) =>
+  scanQuestions(group, 't', records, cursor, 10)
+
+it('takes only explicit first-column markers and bounded adjacent choices outside examples', () => {
+  const choices = markedQuestions(
+    '在吗？\n> 【问你】引用\n~~~md\n【问你】示例\n~~~\n    【问你】代码\n【问你】留哪个？\n\n【选项】甲\n【选项】乙\n【选项】丙\n【选项】丁\n【选项】戊\n【选项】己\n【问你】尺寸多少？\n表格如下\n【选项】不属于上文'
+  )
+  expect(choices.map((item) => [item.question, item.options])).toEqual([
+    ['留哪个？', ['甲', '乙', '丙', '丁', '戊']],
+    ['尺寸多少？', []]
+  ])
+})
+
+it('resumes only live operations in the original seat without storing prose or reviving dismissed posts', () => {
+  const reply = '【问你】保留哪个封面？'
+  const old = post(1, { reply })
+  const active = post(2, { reply })
+  const baseline = read([old, post(2)])
+  expect(baseline.open).toEqual([])
+  const now = read(
+    [
+      old,
+      active,
+      post(11, { reply, sessionId: 'home' }),
+      post(12, { reply, revoked: true }),
+      post(13, { reply, continuedBy: '14' }),
+      post(14, { reply, error: '停' }),
+      post(15, { answer: reply, reply }),
+      { ...post(16, { reply }), groupId: 'other' },
+      { ...post(17, { reply }), threadId: undefined },
+      { ...post(18, { reply }), triggeredBy: { source: 'event' } }
+    ],
+    baseline.cursor
+  )
+  expect(now.open.map((item) => item.operationId)).toEqual(['2'])
+  const restored = JSON.stringify(now.cursor)
+  expect(restored).not.toContain('封面')
+  expect(read([old, active], questionCursor(restored)).open).toHaveLength(1)
+  expect(read([old, active], { ...now.cursor, admitted: [] }).open).toHaveLength(0)
+  expect(read([post(2, { reply, revoked: true })], now.cursor).open).toHaveLength(0)
+  expect(questionCursor('{"through":-1}')).toBeUndefined()
+})
+
+it('keeps the lead’s public follow-up only when linked to the owner’s original request', () => {
+  const lead = post(10, { reply: '正在核对' })
+  const relay: BotGroupMessage = {
+    ...post(11, { mailbox: true, reply: '【问你】门口放哪版？' }),
+    author: { kind: 'bot', id: 'designer', name: '苏青' },
+    answeredBy: { id: 'helper', name: '小朱' },
+    rootRequestId: '10',
+    rootSequence: 10
+  }
+  expect(read([lead, relay]).open.map((q) => q.operationId)).toEqual(['11'])
+  expect(read([relay]).open).toEqual([])
+  expect(read([lead, { ...relay, requester: { id: 'helper', name: '小朱' } }]).open).toEqual([])
+  expect(read([lead, { ...relay, rootSequence: 9 }]).open).toEqual([])
+  expect(read([post(10, { revoked: true }), relay]).open).toEqual([])
+})
+
+it('closes a uniquely addressed reply only, not a failed one or an ambiguous shared option', () => {
+  const first = post(10, { reply: '【问你】门口颜色？\n【选项】蓝色' })
+  const other = post(11, { reply: '【问你】大堂颜色？\n【选项】蓝色' })
+  const pick = { ...post(12), text: '@苏青 蓝色' }
+  const text =
+    '> Replying to the earlier message from 苏青:\n> 【问你】门口颜色？\n> 【选项】蓝色\n\n@苏青 再深一点'
+  expect(read([first, pick]).open).toEqual([])
+  expect(read([first, other, pick]).open).toHaveLength(2)
+  expect(read([first, other, { ...post(12), text }]).open.map((q) => q.question)).toEqual([
+    '大堂颜色？'
+  ])
+  expect(read([first, { ...post(12, { error: 'failed' }), text }]).open).toHaveLength(1)
+  expect(read([first, { ...post(12, { sessionId: 'home' }), text }]).open).toHaveLength(1)
+  expect(read([first, { ...post(12), text: '帮我新开个稿' }]).open).toHaveLength(1)
+})

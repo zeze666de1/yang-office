@@ -1,3 +1,4 @@
+import { useBotFace } from '../../../bots/bot-face-context'
 import type { BotChatIdentity } from '../../../bots/use-bot-chat-identity'
 import { BotAvatarTile } from '../../../bots/BotAvatar'
 import type { ReactNode } from 'react'
@@ -69,6 +70,7 @@ export function NativeChatWorkingStatus({
    *  (`-mb-2`; the slot estimate agrees). */
   joinsBelow?: boolean
 }): React.JSX.Element {
+  const face = useBotFace(bot?.id, bot?.hostId)
   const t = useTranslate()
   const elapsedSeconds = useNativeChatElapsedSeconds(
     startedAt,
@@ -86,13 +88,17 @@ export function NativeChatWorkingStatus({
     NATIVE_CHAT_TURN_STATUS_COPY.toggleDetails
   )
   const identity = bot ? (
-    <span role="img" aria-label={bot.name} className="mr-1 shrink-0">
-      <BotAvatarTile
-        src={bot.src}
-        outfit={bot.outfit}
-        fallback={bot.fallback}
-        className="size-6 text-xs"
-      />
+    <span role="img" aria-label={face?.name ?? bot.name} className="mr-1 shrink-0">
+      {face ? (
+        face.portrait('size-8 align-middle')
+      ) : (
+        <BotAvatarTile
+          src={bot.src}
+          outfit={bot.outfit}
+          fallback={bot.fallback}
+          className="size-6 text-xs"
+        />
+      )}
     </span>
   ) : null
   // `tabular-nums`: the live clock reflows its own label every second otherwise.
@@ -114,7 +120,11 @@ export function NativeChatWorkingStatus({
   const content = (
     <>
       {identity}
-      {bot?.showName ? <span className="mr-1 text-chat-foreground">{bot.name}</span> : null}
+      {bot?.showName ? (
+        <span className="mr-1 text-chat-foreground" title={bot.name}>
+          {face?.name ?? bot.name}
+        </span>
+      ) : null}
       <span>{label}</span>
       {caret}
     </>

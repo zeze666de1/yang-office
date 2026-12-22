@@ -252,10 +252,13 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
       focusComposer
     }
   }
+  const available = composerShown && install.slot.kind !== 'install'
+  const tools = { agent: activeAgent, session: controller, transport, composerRef, available }
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
         <NativeChatSurface surface={surface} working={controller.isWorking} className="relative">
+          {props.renderRoomTools?.(tools)}
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(
               activeProps,

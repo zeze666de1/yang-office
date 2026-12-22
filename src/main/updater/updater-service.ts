@@ -1,4 +1,4 @@
-import type { BrowserWindow } from 'electron'
+import { shell, type BrowserWindow } from 'electron'
 import type {
   InstallReadiness,
   LinuxPackageInstallInstructions,
@@ -12,7 +12,12 @@ import type {
   RemoteServerUpdaterSnapshot,
   RemoteServerUpdateSupport
 } from '../../shared/remote-runtime/host-catalog/remote-server-update'
-import type { ReleaseBuild, ReleaseChannel } from '../../shared/updater/release-channel'
+import {
+  APP_RELEASES_URL,
+  NATIVE_APP_UPDATES_ENABLED,
+  type ReleaseBuild,
+  type ReleaseChannel
+} from '../../shared/updater/release-channel'
 import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
 import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
@@ -26,7 +31,7 @@ registerUpdaterService({
   isQuittingForUpdate: () => updater.isQuittingForUpdate(),
   isNativeUpdateInstallUnderWay: () => updater.isNativeUpdateInstallUnderWay(),
   applyTeamPolicyBeforeQuit: () => updater.applyTeamPolicyBeforeQuit(),
-  applyAutomaticUpdatesSetting: () => updater.applyAutomaticUpdatesSetting()
+  applyAutomaticUpdatesSetting
 })
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
@@ -64,26 +69,45 @@ export function installRemoteServerUpdate(
 }
 
 export function checkForUpdates(): void {
-  updater.checkForUpdates()
+  if (NATIVE_APP_UPDATES_ENABLED) {
+    updater.checkForUpdates()
+  }
 }
 
-export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
+export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void | Promise<void> {
+  if (!NATIVE_APP_UPDATES_ENABLED) {
+    // Changing the update delay requests a silent recheck, not a browser window.
+    if (options?.ignoreUpdateDelay !== false) {
+      return shell.openExternal(APP_RELEASES_URL)
+    }
+    return
+  }
   updater.checkForUpdatesFromMenu(options)
 }
 
 export function applyAutomaticUpdatesSetting(): void {
-  updater.applyAutomaticUpdatesSetting()
+  if (NATIVE_APP_UPDATES_ENABLED) {
+    updater.applyAutomaticUpdatesSetting()
+  }
 }
 
 export function downloadUpdate(): void {
-  updater.downloadUpdate()
+  if (NATIVE_APP_UPDATES_ENABLED) {
+    updater.downloadUpdate()
+  }
 }
 
 export function quitAndInstall(): QuitAndInstallAdmission {
+  if (!NATIVE_APP_UPDATES_ENABLED) {
+    return { accepted: false, reason: 'unsupported-install' }
+  }
   return updater.quitAndInstall('manual')
 }
 
 export function getInstallReadiness(expectedVersion?: string): InstallReadiness {
+  if (!NATIVE_APP_UPDATES_ENABLED) {
+    return { ok: false, reason: 'unsupported-install' }
+  }
   return updater.getInstallReadiness(expectedVersion)
 }
 
@@ -115,6 +139,9 @@ export async function listAvailableReleaseBuilds(
   channel: ReleaseChannel,
   options?: ReleaseBuildListOptions
 ): Promise<ReleaseBuild[]> {
+  if (!NATIVE_APP_UPDATES_ENABLED) {
+    return []
+  }
   return updater.listAvailableReleaseBuilds(channel, options)
 }
 
@@ -130,5 +157,7 @@ export function setupAutoUpdater(
   mainWindow: BrowserWindow | null,
   opts?: UpdaterSetupOptions
 ): void {
-  updater.setupAutoUpdater(mainWindow, opts)
+  if (NATIVE_APP_UPDATES_ENABLED) {
+    updater.setupAutoUpdater(mainWindow, opts)
+  }
 }

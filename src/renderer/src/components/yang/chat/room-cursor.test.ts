@@ -1,0 +1,131 @@
+import { expect, it } from 'vitest'
+import type { BotGroup, BotGroupMessage } from '../../../../../shared/bots/bot-group'
+import { answerOnce, reportPrompt, type OfficeRequest } from './inbox-store'
+import { catchUpRoom, parseCursor } from './room-cursor'
+import { reportRoomWorker, summarizeRoom } from './room-signals'
+
+const group: BotGroup = {
+  id: 'group',
+  hostId: 'local',
+  revision: 1,
+  folder: 'room',
+  folderWorkspaceId: 'workspace',
+  createdAt: 1,
+  name: '项目',
+  members: [],
+  replyMode: { kind: 'mentions' }
+}
+const room = { groupId: group.id, threadId: 'topic', start: 10 }
+
+it('counts only live workers, never a missing end marker left after reopening a project', () => {
+  const old = message(11)
+  const view = () => summarizeRoom(group, room.threadId, [old]).item
+  expect(view().working).toEqual([])
+  const done = reportRoomWorker(room.threadId, 'design', '新昵称')
+  const peer = reportRoomWorker(room.threadId, 'ops', '新昵称')
+  expect(view().workerIds).toEqual(['design', 'ops'])
+  expect(summarizeRoom(group, undefined, []).item.workerIds).toEqual([])
+  done()
+  expect(view().workerIds).toEqual(['ops'])
+  peer()
+  expect(view().working).toEqual([])
+})
+
+function message(sequence: number, reply?: string): BotGroupMessage {
+  return {
+    groupId: group.id,
+    threadId: room.threadId,
+    id: String(sequence),
+    sequence,
+    createdAt: sequence,
+    author: { kind: 'owner' },
+    text: '文件',
+    turns: [
+      {
+        botId: 'design',
+        botName: '设计',
+        sessionId: 'seat',
+        avatar: null,
+        agent: 'codex',
+        operationId: `job-${sequence}`,
+        reply
+      }
+    ]
+  }
+}
+
+it('resumes old unfinished turns across paging and ignores historical and previously collected answers', async () => {
+  const collected: string[] = []
+  const collect = async ({ operationId }: { operationId: string }) => {
+    collected.push(operationId)
+  }
+  const first = await catchUpRoom({
+    ...room,
+    cursor: null,
+    collect,
+    read: async () => ({
+      group,
+      messages: [message(1, '历史答复'), message(2)],
+      hasEarlier: false
+    })
+  })
+  expect(collected).toEqual([])
+  const cursor = parseCursor(JSON.stringify(first.cursor))
+  expect(cursor).toEqual({ through: 2, unfinished: { 'job-2': 2 } })
+  const read = async (before?: number) => ({
+    group,
+    hasEarlier: before === undefined,
+    messages:
+      before === undefined
+        ? [message(11, '新文件')]
+        : [message(1, '历史答复'), message(2, '上次的文件')]
+  })
+  const next = await catchUpRoom({ ...room, cursor, collect, read })
+  expect(next.cursor).toEqual({ through: 11, unfinished: {} })
+  await catchUpRoom({ ...room, cursor: next.cursor, collect, read })
+  expect(collected).toEqual(['job-2', 'job-11'])
+})
+
+it('keeps failed copies retryable and rejects a different topic even in the same group', async () => {
+  const m = message(12, '文件')
+  const read = async () => ({ group, messages: [m], hasEarlier: false })
+  const error = await catchUpRoom({
+    ...room,
+    cursor: null,
+    read,
+    collect: async () => {
+      throw new Error('copier offline')
+    }
+  })
+  expect(error.failed).toBe(1)
+  expect(error.cursor.unfinished).toEqual({ 'job-12': 12 })
+  const retry = { ...room, cursor: error.cursor, read, collect: async () => {} }
+  await expect(catchUpRoom({ ...retry, threadId: 'other' })).rejects.toThrow('群话题不符')
+  expect((await catchUpRoom(retry)).completed).toBe(1)
+  m.turns[0].revoked = true
+  expect((await catchUpRoom(retry)).completed).toBe(0)
+})
+
+it('locks one answer through confirmation, releases errors, and never answers a replacement request', async () => {
+  const seat = 'seat'
+  const a: OfficeRequest = {
+    id: 'seat-item-v1',
+    kind: 'question',
+    sessionId: seat,
+    name: '设计',
+    botId: 'design'
+  }
+  const b = { ...a, id: 'seat-item-v2' }
+  const sent: string[] = []
+  const send = async () => sent.push('sent')
+  reportPrompt(seat, a)
+  await expect(answerOnce(a.id, async () => null)).rejects.toThrow('原会话未确认')
+  await Promise.all([answerOnce(a.id, send), answerOnce(a.id, send)])
+  await answerOnce(a.id, send)
+  reportPrompt(seat, b)
+  await answerOnce(a.id, send)
+  expect(sent).toEqual(['sent'])
+  await answerOnce(b.id, send)
+  expect(sent).toEqual(['sent', 'sent'])
+  reportPrompt(seat, null)
+})

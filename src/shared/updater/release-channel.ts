@@ -11,12 +11,12 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
   adhoc: 'Adhoc'
 }
 
-/** Keep dev tags out of the 10-entry main releases feed, where hourlies would evict stable/RC updates. */
-export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
-export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
-export const MAIN_RELEASE_REPO = 'stablyai/orca'
+export const MAIN_RELEASE_REPO = 'zeze666de1/yang-office'
+export const APP_RELEASES_URL = `https://github.com/${MAIN_RELEASE_REPO}/releases`
+// Enable only after Yang Office publishes its own signed installers and update manifests.
+export const NATIVE_APP_UPDATES_ENABLED = false
 
-/** The dev channels, each published to its own repo rather than the main one. */
+/** Keep legacy channel identifiers readable when importing an existing profile. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
 
 export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
@@ -24,8 +24,8 @@ export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
 const CHANNEL_RELEASE_REPOS: Record<ReleaseChannel, string> = {
   stable: MAIN_RELEASE_REPO,
   rc: MAIN_RELEASE_REPO,
-  hourly: HOURLY_RELEASE_REPO,
-  adhoc: ADHOC_RELEASE_REPO
+  hourly: MAIN_RELEASE_REPO,
+  adhoc: MAIN_RELEASE_REPO
 }
 
 export function isReleaseChannel(value: unknown): value is ReleaseChannel {
@@ -161,13 +161,10 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
   return normalized.includes('-') ? 'rc' : 'stable'
 }
 
-/** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
-  const channel = version ? getVersionChannel(version) : null
-  const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
-  return version
-    ? `https://github.com/${repo}/releases/tag/v${normalizeTagToVersion(version)}`
-    : `https://github.com/${repo}/releases`
+  return version && isValidAppVersion(version)
+    ? `${APP_RELEASES_URL}/tag/v${normalizeTagToVersion(version.trim())}`
+    : APP_RELEASES_URL
 }
 
 /** Require each platform’s updater manifest: missing/in-progress platform legs must not offer picker entries whose downloads 404. */

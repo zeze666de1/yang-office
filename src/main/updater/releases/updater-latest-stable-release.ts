@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
-import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
+import { APP_RELEASES_URL, normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 import {
   getPlatformManifestStatus,
@@ -9,7 +9,8 @@ import {
 import { raceWithAbort } from './updater-release-delay'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
 
-const LATEST_RELEASE_URL = 'https://github.com/stablyai/orca/releases/latest'
+const LATEST_RELEASE_URL = `${APP_RELEASES_URL}/latest`
+const TAG_PREFIX = `${APP_RELEASES_URL}/tag/`
 let inFlightLatestReleaseTag: Promise<string | null> | null = null
 
 async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string | null> {
@@ -28,11 +29,10 @@ async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string 
         return null
       }
       const target = new URL(response.redirectUrl, LATEST_RELEASE_URL)
-      const match = target.pathname.match(/^\/stablyai\/orca\/releases\/tag\/([^/]+)$/)
-      if (target.origin !== 'https://github.com' || !match) {
+      if (!target.href.startsWith(TAG_PREFIX)) {
         return null
       }
-      const tag = decodeURIComponent(match[1])
+      const tag = decodeURIComponent(target.href.slice(TAG_PREFIX.length))
       const version = normalizeTagToVersion(tag)
       return !isValidVersion(version) || isPrereleaseVersion(version) ? null : tag
     } catch {

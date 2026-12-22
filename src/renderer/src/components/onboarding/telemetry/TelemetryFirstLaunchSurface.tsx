@@ -1,3 +1,4 @@
+import { UPSTREAM_ANALYTICS } from '../../../../../shared/app-lifecycle/identity/app-identity'
 import { Suspense, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -14,7 +15,7 @@ export function TelemetryFirstLaunchSurface(): React.JSX.Element | null {
   const fetchSettings = appStoreActions.fetchSettings
   const [dismissedThisSession, setDismissedThisSession] = useState(false)
 
-  if (!settings || dismissedThisSession) {
+  if (!UPSTREAM_ANALYTICS || !settings || dismissedThisSession) {
     return null
   }
 

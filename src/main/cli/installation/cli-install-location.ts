@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { DESKTOP_PRODUCT_NAME } from '../../../shared/app-lifecycle/identity/app-identity'
 import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import {
   hasAppImagePathEnvironment,
@@ -67,6 +68,9 @@ export abstract class CliInstallLocation {
   protected readonly appImageDeadlineAt?: number
 
   protected get commandName(): string {
+    if (this.platform === 'win32') {
+      return this.isPackaged ? 'yang-office' : 'yang-office-dev'
+    }
     if (!this.isPackaged && !this.commandPathOverride) {
       // Why: development builds must not claim the production shell command.
       return DEV_COMMAND_NAME
@@ -87,7 +91,11 @@ export abstract class CliInstallLocation {
       join(this.homePath, 'AppData', 'Local')
     this.processPathEnv = options.processPathEnv ?? process.env.PATH ?? process.env.Path ?? null
     this.commandPathOverride =
-      options.commandPathOverride ?? process.env.ORCA_CLI_INSTALL_PATH ?? null
+      options.commandPathOverride ??
+      (this.platform === 'win32'
+        ? process.env.YANG_OFFICE_CLI_INSTALL_PATH
+        : process.env.ORCA_CLI_INSTALL_PATH) ??
+      null
     // Resolve once for hot status reads; Apple Silicon Macs may lack /usr/local/bin.
     const candidateMacPath = options.defaultMacCommandPath ?? DEFAULT_MAC_COMMAND_PATH
     this.macCommandPath = existsSync(dirname(candidateMacPath))
@@ -224,7 +232,13 @@ export abstract class CliInstallLocation {
         return join(this.homePath, '.local', 'bin', DEV_COMMAND_NAME)
       }
       if (this.platform === 'win32') {
-        return join(this.localAppDataPath, 'Programs', 'Orca Dev', 'bin', `${DEV_COMMAND_NAME}.cmd`)
+        return join(
+          this.localAppDataPath,
+          'Programs',
+          `${DESKTOP_PRODUCT_NAME} Dev`,
+          'cli',
+          `${this.commandName}.cmd`
+        )
       }
     }
 
@@ -238,11 +252,15 @@ export abstract class CliInstallLocation {
     }
 
     if (this.platform === 'win32') {
-      // Why: NSIS /D installs can live outside LOCALAPPDATA, so use the packaged resources dir as authoritative.
-      return getBundledLauncherPath(this.platform, this.resourcesPath)
+      return this.windowsPublicLauncher()
     }
 
     return null
+  }
+
+  // Never add resources/bin to the user's PATH. Its private orca.exe is for child processes.
+  private windowsPublicLauncher(): string {
+    return join(this.resourcesPath, 'cli', `${this.commandName}.exe`)
   }
 
   protected async resolveLauncherPath(): Promise<string | null> {
@@ -270,7 +288,10 @@ export abstract class CliInstallLocation {
       if (stableLauncher) {
         return stableLauncher
       }
-      const bundledPath = getBundledLauncherPath(this.platform, this.resourcesPath)
+      const bundledPath =
+        this.platform === 'win32'
+          ? this.windowsPublicLauncher()
+          : getBundledLauncherPath(this.platform, this.resourcesPath)
       return bundledPath && existsSync(bundledPath) ? bundledPath : null
     }
 
@@ -279,7 +300,7 @@ export abstract class CliInstallLocation {
       userDataPath: this.userDataPath,
       execPath: this.execPathValue,
       cliEntryPath: join(this.appPathValue, 'out', 'cli', 'index.js'),
-      commandName: this.commandName
+      commandName: this.platform === 'win32' ? DEV_COMMAND_NAME : this.commandName
     })
   }
 

@@ -86,7 +86,7 @@ export default function BotActivityPanel(): React.JSX.Element | null {
 }
 
 /** A shared agent shows a teammate their own Activity, read-only: its settings stay its owner's. */
-function BotActivityForBot({ bot }: { bot: Bot }): React.JSX.Element {
+export function BotActivityForBot({ bot }: { bot: Bot }): React.JSX.Element {
   const readOnly = useSharedBotHostOf(bot.hostId) !== null
   return readOnly ? (
     <div className="flex min-h-0 flex-1 flex-col">

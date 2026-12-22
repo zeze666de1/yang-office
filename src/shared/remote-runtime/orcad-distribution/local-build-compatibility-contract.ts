@@ -1,6 +1,8 @@
+import { DESKTOP_APP_ID } from '../../app-lifecycle/identity/app-identity'
+
 export const LOCAL_BUILD_COMPATIBILITY_CONTRACT = {
   formatVersion: 1,
-  appId: 'com.stablyai.orca',
+  appId: DESKTOP_APP_ID,
   stateSchemaVersion: 1,
   readableStateSchemaVersions: [1],
   daemonProtocolVersion: 74,

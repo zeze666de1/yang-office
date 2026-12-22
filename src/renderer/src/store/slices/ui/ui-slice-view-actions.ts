@@ -81,6 +81,7 @@ export function createUiViewActions(set: UISliceSet, get: UISliceGet): Partial<U
         worktreeNavHistoryIndex: rewindHistoryIndexPastView(state, 'automations'),
         automationsPageNextVisitMode: 'push'
       })),
+    closeOfficePage: () => set({ activeView: 'terminal' }),
     openSpacePage: () => {
       get().recordFeatureInteraction?.('workspace-cleanup')
       if (typeof window !== 'undefined' && window.api?.workspaceSpace?.openWindow) {

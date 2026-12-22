@@ -63,6 +63,7 @@ export function useBotGroupTranscript(
   const cacheKey = roomCacheKey(hostId, groupId, threadId)
   const [data, apply] = useReducer(reduceBotGroupTranscript, cacheKey, readCachedTranscript)
   const earlier = useRef<ReturnType<typeof earlierBotGroupPage>>(null)
+  const reload = useRef<(() => void) | null>(null)
   const sameRoom = data !== null && data.group.id === groupId && data.group.hostId === hostId
   const active =
     sameRoom && (data.messages.length === 0 || data.messages.at(-1)?.threadId === threadId)
@@ -103,8 +104,13 @@ export function useBotGroupTranscript(
             setError(null)
           }
         })
-        .catch((error: unknown) => !closed && setError(botErrorText(error)))
+        .catch((error: unknown) => {
+          if (!closed && request === current) {
+            setError(botErrorText(error))
+          }
+        })
     }
+    reload.current = read
     read()
     const stopListening = onBotsChanged(
       (_host, scope) => {
@@ -117,10 +123,11 @@ export function useBotGroupTranscript(
     )
     return () => {
       closed = true
+      reload.current = null
       earlier.current = null
       stopListening()
     }
   }, [apply, groupId, hostId, threadId, isVisible, setError])
   const loadEarlier = () => earlier.current?.(active)
-  return { data, apply, loadEarlier }
+  return { data, apply, loadEarlier, refresh: () => reload.current?.() }
 }

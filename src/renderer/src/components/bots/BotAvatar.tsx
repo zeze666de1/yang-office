@@ -1,3 +1,4 @@
+import { useBotFace } from './bot-face-context'
 import { cn } from '@/lib/class-names'
 import type { Bot } from '../../../../shared/bot-types'
 import { useBotAvatarLook } from './bot-avatar-image'
@@ -80,6 +81,17 @@ export function BotAvatar({
   className?: string
   style?: React.CSSProperties
 }): React.JSX.Element {
+  const face = useBotFace(bot.id, bot.hostId)
+  if (face) {
+    return (
+      <span
+        style={style}
+        className={cn('inline-flex size-6 items-center justify-center', className)}
+      >
+        {face.portrait('size-full')}
+      </span>
+    )
+  }
   const parsed = parseBotAvatar(bot.avatar)
   if (parsed?.kind === 'mascot') {
     return (

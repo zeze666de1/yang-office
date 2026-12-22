@@ -1,0 +1,180 @@
+.ga-art {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+  user-select: none;
+  background-repeat: no-repeat;
+}
+
+/* Explicit slice widths keep the painted borders independent of control sizing. */
+:where(.ga-device, .ga-panel, .ga-bar, .ga-button, .ga-slot, .ga-input, .ga-scroll) {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  background-color: transparent;
+}
+
+:is(.ga-device, .ga-bar, .ga-slot) {
+  color: var(--yang-parchment, var(--primary-foreground));
+}
+
+:is(.ga-button, .ga-panel, .ga-input, .ga-scroll) {
+  color: var(--yang-ink, var(--foreground));
+}
+
+.ga-device {
+  border-image: url('../../../../../../resources/yang/interface/device.png') 225 240 fill /
+    var(--ga-rim, 28px) / 3px stretch;
+}
+
+.ga-panel {
+  border-image: url('../../../../../../resources/yang/interface/panel.png') 208 fill /
+    var(--ga-rim, 18px) / 2px stretch;
+}
+
+.ga-bar {
+  border-image: url('../../../../../../resources/yang/interface/bar.png') 226 174 fill / 16px 13px /
+    6px 1px stretch;
+}
+
+.ga-button {
+  border-image: url('../../../../../../resources/yang/interface/button.png') 460 294 250 fill / 25px
+    12px 13px / 6px 1px 5px stretch;
+}
+
+.ga-input {
+  border-image: url('../../../../../../resources/yang/interface/input.png') 182 128 fill / 10px
+    7px / 3px 0 stretch;
+}
+
+.ga-scroll {
+  border-image: url('../../../../../../resources/yang/interface/scroll.png') 122 124 fill / 12px /
+    2px 1px stretch;
+}
+
+.ga-slot {
+  border-image: url('../../../../../../resources/yang/interface/slot.png') 285 fill /
+    var(--ga-rim, 9px) / 1px stretch;
+}
+
+:is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot) {
+  transition:
+    filter 110ms ease-out,
+    translate 90ms ease-out;
+}
+
+:is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot):is(
+  :disabled,
+  [aria-disabled='true']
+) {
+  filter: grayscale(0.75) brightness(0.9);
+}
+
+:is(.ga-button, .ga-press, .ga-slot, .ga-input):focus-visible {
+  outline: 2px solid var(--ring, var(--yang-gold));
+  outline-offset: 2px;
+}
+
+.ga-input:focus-within {
+  outline: 2px solid var(--ring, var(--yang-gold));
+  outline-offset: 1px;
+}
+
+:is(.ga-button, .ga-slot, .ga-press)[aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+  filter: saturate(1.25) brightness(1.08);
+}
+
+@media (hover: hover) {
+  :is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot):hover:not(
+      :disabled,
+      [aria-disabled='true']
+    ) {
+    filter: brightness(1.14) saturate(1.05);
+  }
+}
+
+:is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot):active:not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  translate: 0 2px;
+  filter: brightness(0.87) saturate(1.15);
+  transition-duration: 35ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ga-art[data-art='cubeMail'] {
+    animation: ga-envelope 3.5s ease-in-out infinite;
+  }
+
+  .ga-art[data-art='cubeCall'] {
+    animation: ga-ring 1.9s ease-in-out infinite;
+  }
+
+  .ga-art:is([data-art='cubeOpen'], [data-art='cubeOk']) {
+    animation: ga-awake 280ms ease-out;
+  }
+
+  .ga-art[data-art='cubeError'] {
+    animation: ga-ring 750ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot) {
+    transition: none;
+  }
+
+  :is(.ga-button, .ga-press, button.ga-slot, [role='button'].ga-slot):active:not(
+      :disabled,
+      [aria-disabled='true']
+    ) {
+    translate: none;
+  }
+}
+
+@keyframes ga-envelope {
+  0%,
+  32%,
+  100% {
+    translate: 0;
+    filter: none;
+  }
+  15% {
+    translate: 0 -2px;
+    filter: brightness(1.16) drop-shadow(0 0 3px var(--yang-gold));
+  }
+}
+
+@keyframes ga-ring {
+  0%,
+  30%,
+  100% {
+    rotate: 0deg;
+  }
+  5%,
+  15%,
+  25% {
+    rotate: -4deg;
+  }
+  10%,
+  20% {
+    rotate: 4deg;
+  }
+}
+
+@keyframes ga-awake {
+  from {
+    scale: 0.94;
+  }
+  55% {
+    scale: 1.04;
+    filter: brightness(1.15);
+  }
+  to {
+    scale: 1;
+  }
+}

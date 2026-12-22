@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 import type { TerminalColorState } from '../../../../../shared/terminal/protocol/queries/terminal-view-attributes'
 import { writeXtermParseBarrier } from '../terminal-output/xterm-parse-barrier'
 import { writeTerminalColorState } from './terminal-color-state-apply'
@@ -50,10 +51,7 @@ function fullPalette(seed: number): TerminalColorState {
 
 describe('writeTerminalColorState', () => {
   beforeEach(() => {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: happy-dom has no canvas; xterm only measures text.
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubCanvasMeasureText(() => 10)
   })
 
   afterEach(() => {

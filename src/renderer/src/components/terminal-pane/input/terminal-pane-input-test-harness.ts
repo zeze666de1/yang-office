@@ -1,15 +1,12 @@
 import { Terminal } from '@xterm/xterm'
-import { vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 import { TerminalKittyKeyboardModeTracker } from '../../../../../shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
 import { installTerminalPaneInputHandling } from './terminal-pane-pane-input'
 
 export async function openKittyPane(
   pushKittyFlags = '\x1b[>7u'
 ): Promise<{ sent: string[]; textarea: HTMLTextAreaElement; terminal: Terminal }> {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: xterm's DOM renderer only calls measureText on this context.
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    measureText: () => ({ width: 10 })
-  } as unknown as CanvasRenderingContext2D)
+  stubCanvasMeasureText(() => 10)
   const container = document.createElement('div')
   document.body.appendChild(container)
   const terminal = new Terminal({ vtExtensions: { kittyKeyboard: true } })

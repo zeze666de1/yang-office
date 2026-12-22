@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 
 function writeTerminal(terminal: Terminal, data: string): Promise<void> {
   return new Promise((resolve) => terminal.write(data, resolve))
@@ -48,10 +49,7 @@ function readRemainder(compositionView: HTMLElement): string | null {
 
 describe('xterm IME composition remainder overlay', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: happy-dom has no canvas; xterm only calls measureText on this stub.
-      { measureText: () => ({ width: 10 }) } as unknown as CanvasRenderingContext2D
-    )
+    stubCanvasMeasureText(() => 10)
   })
 
   afterEach(() => {

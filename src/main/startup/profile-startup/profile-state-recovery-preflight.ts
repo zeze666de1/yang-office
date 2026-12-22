@@ -17,6 +17,7 @@ import { rollbackProfileState } from '../../persistence/profile-state/recovery/p
 import { applyBackgroundActivationPolicy } from '../../window/activation/foreground-activation-policy'
 import { relaunchWithoutNoNewPrivs } from '../quit/relaunch-without-no-new-privs'
 import { acquireSingleInstanceLock } from './single-instance-lock'
+import { isUpstreamProfile } from './desktop-user-data-path'
 
 /** The process owning both locks performs recovery before Electron can initialize a runtime. */
 export function runProfileStateRecoveryPreflight(argv: readonly string[] = process.argv): boolean {
@@ -112,6 +113,12 @@ function runRecoveryRequest(payload: string | undefined): ProfileStateRecoveryRe
       )
     }
     const userDataPath = realpathSync(parsed.data.userDataPath)
+    if (isUpstreamProfile(userDataPath, app.getPath('appData'), app.getPath('home'))) {
+      throw new ProfileStateRecoveryCommandError(
+        'invalid_argument',
+        'Cannot recover an Orca profile in Yang Office.'
+      )
+    }
     app.setPath('userData', userDataPath)
     process.env.ORCA_USER_DATA_PATH = userDataPath
     const maintenance = acquireProfileStateMaintenance(userDataPath)

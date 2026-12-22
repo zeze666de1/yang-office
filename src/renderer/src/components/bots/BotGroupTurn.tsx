@@ -344,7 +344,7 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
           onKeyDown={(event) => closeNativeChatSubagentOnEscape(event, subagentKey)}
         >
           <NativeChatWorkingStatus
-            bot={{ name: turn.botName, src, outfit, fallback: botFallback(bot), showName: true }}
+            bot={{ ...bot, src, outfit, fallback: botFallback(bot), showName: true }}
             {...status}
             pendingLabel={pendingLabel}
             workedSeconds={

@@ -25,7 +25,8 @@ import { getOptionalPositiveIntegerValueFlag } from '../numeric-flags'
 import {
   flushOrchestrationStdout,
   resolveCompatibilityCliCommand,
-  resolvePackagedWindowsCompatibilityCommand
+  resolvePackagedWindowsCompatibilityCommand,
+  withInvokedCliCommandInNextStep
 } from '../recovery/runtime-compatibility'
 import { resolveOrchestrationTerminalHandle } from '../identity/terminal-identity'
 import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
@@ -103,6 +104,11 @@ export const ORCHESTRATION_QUESTION_HANDLER: Record<string, CommandHandler> = {
         orchestrationCapability: getOptionalStringFlag(flags, 'dispatch-capability')
       }
     )
+    // Older hosts only accept the private command name on the wire.
+    const legacy = result.result.legacyCompatibility
+    if (legacy?.resumeCommand) {
+      legacy.resumeCommand = withInvokedCliCommandInNextStep(legacy.resumeCommand)
+    }
     if (!flags.has('full')) {
       printOrchestrationResult(
         result,

@@ -1,0 +1,259 @@
+/* Crop the same measured frames as illustration/atlas.ts in CSS-only
+   surfaces. The original SVG, its accessible name and button stay in place. */
+@media (forced-colors: none) {
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background])
+    :is(.yo-desk, [data-cube-page='chat']) {
+    --yo-icon-group: url('../../../../../../resources/yang/interface/office.png') 33.7766% 4.3081% /
+      452.5% 339.375% no-repeat;
+    --yo-icon-people: url('../../../../../../resources/yang/interface/office.png') 66.362% 1.0929% /
+      409.0395% 306.7797% no-repeat;
+    --yo-icon-chat: url('../../../../../../resources/yang/interface/office.png') 3.4632% 7.4401% /
+      494.198% 370.6485% no-repeat;
+    --yo-icon-book: url('../../../../../../resources/yang/interface/office.png') 33.8865% 95.7854% /
+      477.8878% 358.4158% no-repeat;
+    --yo-icon-gear: url('../../../../../../resources/yang/interface/travel.png') 97.5395% 6.4433% /
+      467.0968% 350.3226% no-repeat;
+    --yo-icon-bag: url('../../../../../../resources/yang/interface/craft.png') 34.0611% 49.9361% /
+      477.8878% 358.4158% no-repeat;
+    --yo-icon-engine: url('../../../../../../resources/yang/interface/travel.png') 3.2035%
+      49.0542% / 494.198% 370.6485% no-repeat;
+    --yo-icon-back: url('../../../../../../resources/yang/interface/travel.png') 65.255% 49.8113% /
+      497.5945% 373.1959% no-repeat;
+    --yo-icon-send: url('../../../../../../resources/yang/interface/travel.png') 96.5547% 49.4368% /
+      504.5296% 378.3972% no-repeat;
+    --yo-icon-plus: url('../../../../../../resources/yang/interface/travel.png') 3.8494% 93.9281% /
+      518.9964% 389.2473% no-repeat;
+    --yo-icon-settings: url('../../../../../../resources/yang/interface/office.png') 65.6277%
+      49.5586% / 494.198% 370.6485% no-repeat;
+    --yo-icon-file: url('../../../../../../resources/yang/interface/office.png') 33.9363% 50.9387% /
+      504.5296% 378.3972% no-repeat;
+    --yo-icon-wand: url('../../../../../../resources/yang/interface/office.png') 97.309% 49.3671% /
+      489.1892% 366.8919% no-repeat;
+    --yo-icon-project: url('../../../../../../resources/yang/interface/travel.png') 65.5895%
+      5.6194% / 477.8878% 358.4158% no-repeat;
+    --yo-icon-design: url('../../../../../../resources/yang/interface/craft.png') 33.7445% 5.6921% /
+      462.6198% 346.9649% no-repeat;
+    --yo-icon-attach: url('../../../../../../resources/yang/interface/craft.png') 3.339% 94.7891% /
+      517.1429% 387.8571% no-repeat;
+    --yo-icon-search: url('../../../../../../resources/yang/interface/craft.png') 97.373% 50.1282% /
+      473.2026% 354.902% no-repeat;
+    --yo-icon-tool: url('../../../../../../resources/yang/interface/office.png') 65.2936% 95.2503% /
+      471.6612% 353.7459% no-repeat;
+    --yo-icon-pin: url('../../../../../../resources/yang/interface/keepsakes.png') 97.3568%
+      4.2691% / 462.6198% 346.9649% no-repeat;
+    --yo-icon-folder: url('../../../../../../resources/yang/interface/keepsakes.png') 34.2932%
+      50.5102% / 479.4702% 359.6026% no-repeat;
+    --yo-icon-build: url('../../../../../../resources/yang/interface/craft.png') 96.4594% 6.1558% /
+      499.3103% 374.4828% no-repeat;
+    --yo-icon-spark: url('../../../../../../resources/yang/interface/craft.png') 3.3163% 6.8796% /
+      532.3529% 399.2647% no-repeat;
+    --yo-icon-department: url('../../../../../../resources/yang/interface/office.png') 0.8189%
+      98.2361% / 414.8997% 311.1748% no-repeat;
+    --yo-icon-pen: url('../../../../../../resources/yang/interface/keepsakes.png') 98.8414% 50% /
+      444.1718% 333.1288% no-repeat;
+    & .yo-desk-title > b::before {
+      content: '';
+      display: inline-block;
+      vertical-align: middle;
+      margin-block: -0.1rem 0.1rem;
+      margin-inline-end: 0.42rem;
+      width: 1.4rem;
+      height: 1.4rem;
+      background: var(--yo-icon-file);
+    }
+    &[data-office-desk='company'] .yo-desk-title > b::before {
+      background: var(--yo-icon-group);
+    }
+    &[data-office-desk='growth'] .yo-desk-title > b::before {
+      background: var(--yo-icon-people);
+    }
+    &[data-office-desk='knowledge'] .yo-desk-title > b::before {
+      background: var(--yo-icon-book);
+    }
+    &[data-office-desk='gear'] .yo-desk-title > b::before {
+      background: var(--yo-icon-gear);
+    }
+    &[data-office-desk='engines'] .yo-desk-title > b::before {
+      background: var(--yo-icon-engine);
+    }
+    &[data-office-desk='delivery'] .yo-desk-title > b::before {
+      background: var(--yo-icon-bag);
+    }
+    &[data-office-desk='history'] .yo-desk-title > b::before {
+      background: var(--yo-icon-file);
+    }
+    &[data-office-desk='ledger'] .yo-desk-title > b::before {
+      background: var(--yo-icon-file);
+    }
+    &[data-office-desk='wiring'] .yo-desk-title > b::before {
+      background: var(--yo-icon-tool);
+    }
+    &[data-office-desk='discovery'] .yo-desk-title > b::before {
+      background: var(--yo-icon-search);
+    }
+    &
+      :is(
+        .yo-chat-row,
+        .yo-desk-title button,
+        [data-office-chat] .pane-title-actions,
+        [data-office-chat] > div:first-child,
+        [data-native-chat-root] > .flex.flex-wrap.border-b,
+        [data-composer-control='art'],
+        [data-composer-control='attach'],
+        .yo-desk-title + div button:not(:has(.ga-art))
+      ) {
+      & :is(.lucide-folder-kanban, .lucide-users, .lucide-message-square-plus) {
+        --yo-art: var(--yo-icon-group);
+      }
+      &
+        :is(
+          .lucide-user-round,
+          .lucide-message-square,
+          .lucide-message-circle,
+          .lucide-messages-square
+        ) {
+        --yo-art: var(--yo-icon-chat);
+      }
+      & :is(.lucide-book-open, .lucide-book-marked, .lucide-scroll-text) {
+        --yo-art: var(--yo-icon-book);
+      }
+      & :is(.lucide-arrow-left) {
+        --yo-art: var(--yo-icon-back);
+      }
+      & :is(.lucide-settings, .lucide-settings-2, .lucide-puzzle) {
+        --yo-art: var(--yo-icon-settings);
+      }
+      & :is(.lucide-list-checks, .lucide-file-check, .lucide-file-text, .lucide-file-check-2) {
+        --yo-art: var(--yo-icon-file);
+      }
+      & :is(.lucide-wand-sparkles) {
+        --yo-art: var(--yo-icon-wand);
+      }
+      & :is(.lucide-target) {
+        --yo-art: var(--yo-icon-project);
+      }
+      & :is(.lucide-palette, .lucide-drafting-compass) {
+        --yo-art: var(--yo-icon-design);
+      }
+      & :is(.lucide-paperclip) {
+        --yo-art: var(--yo-icon-attach);
+      }
+      & :is(.lucide-search) {
+        --yo-art: var(--yo-icon-search);
+      }
+      & :is(.lucide-plus) {
+        --yo-art: var(--yo-icon-plus);
+      }
+      & :is(.lucide-wrench) {
+        --yo-art: var(--yo-icon-tool);
+      }
+      &
+        :is(
+          .lucide-contact,
+          .lucide-contact-round,
+          .lucide-user-plus,
+          .lucide-users-round,
+          .lucide-handshake
+        ) {
+        --yo-art: var(--yo-icon-people);
+      }
+      & :is(.lucide-backpack) {
+        --yo-art: var(--yo-icon-gear);
+      }
+      & :is(.lucide-archive) {
+        --yo-art: var(--yo-icon-bag);
+      }
+      & :is(.lucide-plug-zap, .lucide-cable) {
+        --yo-art: var(--yo-icon-engine);
+      }
+      & :is(.lucide-pin) {
+        --yo-art: var(--yo-icon-pin);
+      }
+      & :is(.lucide-folder-open, .lucide-folders) {
+        --yo-art: var(--yo-icon-folder);
+      }
+      & :is(.lucide-hammer) {
+        --yo-art: var(--yo-icon-build);
+      }
+      & :is(.lucide-gem, .lucide-sparkles, .lucide-lightbulb) {
+        --yo-art: var(--yo-icon-spark);
+      }
+      & :is(.lucide-building-2) {
+        --yo-art: var(--yo-icon-department);
+      }
+      & :is(.lucide-file-pen-line, .lucide-pencil-line) {
+        --yo-art: var(--yo-icon-pen);
+      }
+      &
+        svg:is(
+          .lucide-contact,
+          .lucide-contact-round,
+          .lucide-user-plus,
+          .lucide-users-round,
+          .lucide-handshake,
+          .lucide-message-square,
+          .lucide-message-circle,
+          .lucide-messages-square,
+          .lucide-scroll-text,
+          .lucide-backpack,
+          .lucide-archive,
+          .lucide-plug-zap,
+          .lucide-cable,
+          .lucide-settings-2,
+          .lucide-puzzle,
+          .lucide-file-check-2,
+          .lucide-drafting-compass,
+          .lucide-pin,
+          .lucide-folder-open,
+          .lucide-folders,
+          .lucide-hammer,
+          .lucide-gem,
+          .lucide-sparkles,
+          .lucide-lightbulb,
+          .lucide-building-2,
+          .lucide-file-pen-line,
+          .lucide-pencil-line,
+          .lucide-folder-kanban,
+          .lucide-users,
+          .lucide-message-square-plus,
+          .lucide-user-round,
+          .lucide-book-open,
+          .lucide-book-marked,
+          .lucide-arrow-left,
+          .lucide-settings,
+          .lucide-list-checks,
+          .lucide-file-check,
+          .lucide-file-text,
+          .lucide-wand-sparkles,
+          .lucide-target,
+          .lucide-palette,
+          .lucide-paperclip,
+          .lucide-search,
+          .lucide-plus,
+          .lucide-wrench
+        ) {
+        width: var(--yo-tool-size, 1.125rem);
+        height: var(--yo-tool-size, 1.125rem);
+        background: var(--yo-art);
+        stroke: none;
+        fill: none;
+        opacity: 1;
+      }
+    }
+    & [data-office-chat] .pane-title-actions {
+      --yo-tool-size: 0.95rem;
+    }
+    & .yo-chat-row {
+      --yo-tool-size: 1.7rem;
+    }
+    & :is([data-composer-control='art'], [data-composer-control='attach']) {
+      --yo-tool-size: 1.32rem;
+    }
+    & [data-variant='composer-primary'] .lucide-arrow-up {
+      width: 1.35rem;
+      height: 1.35rem;
+      background: var(--yo-icon-send);
+      stroke: none;
+    }
+  }
+}

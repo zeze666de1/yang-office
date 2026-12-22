@@ -1,0 +1,72 @@
+.ys-station {
+  container: station / inline-size;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+}
+.ys-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.ys-row > :is(select, input, span) {
+  min-width: min(100%, 8rem);
+  max-width: 100%;
+}
+.ys-folio > label {
+  flex: 1 1 8rem;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+.ys-folio input {
+  margin-top: 0.25rem;
+  color: var(--foreground);
+}
+.ys-pair,
+.ys-rehearsal {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ys-rehearsal {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+.ys-stop {
+  display: block;
+  text-align: left;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  font-size: var(--text-xs);
+  padding: 0.4rem 0.55rem;
+}
+.ys-stop:hover {
+  background: var(--accent);
+}
+.ys-stop[aria-pressed='true'] {
+  background: var(--yang-ink);
+  color: var(--yang-parchment);
+  border-color: var(--yo-brass);
+  box-shadow: inset 0 -2px var(--yang-gold);
+}
+.ys-stop[aria-pressed='true'] strong {
+  color: var(--yang-gold);
+}
+.ys-ticket {
+  border-left: 4px solid var(--yo-brass);
+}
+.ys-plate [data-native-chat-note-layer] {
+  touch-action: none;
+}
+@container station (max-width: 40rem) {
+  .ys-pair,
+  .ys-rehearsal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ys-row > :is(input, span) {
+    flex-basis: 12rem;
+  }
+}

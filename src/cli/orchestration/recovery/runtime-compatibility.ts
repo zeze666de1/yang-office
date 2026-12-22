@@ -1,4 +1,5 @@
 import { basename } from 'node:path'
+import { DESKTOP_DEV_PROFILE } from '../../../shared/app-lifecycle/identity/app-identity'
 import { RuntimeClientError } from '../../runtime/connection/types'
 
 // A packaged launcher and a shared tool process publish ORCA_CLI_COMMAND as their executable's path.
@@ -8,6 +9,13 @@ function compatibilityCommand(
   const name = basename((raw ?? '').trim().replaceAll('\\', '/'))
     .replace(/\.(exe|cmd)$/i, '')
     .toLowerCase()
+  // The daemon's compatibility protocol still uses the private CLI name.
+  if (name === 'yang-office') {
+    return 'orca'
+  }
+  if (name === 'yang-office-dev') {
+    return 'orca-dev'
+  }
   return name === 'orca' || name === 'orca-ide' || name === 'orca-dev' ? name : undefined
 }
 
@@ -47,7 +55,7 @@ export async function flushOrchestrationStdout(): Promise<void> {
 export function isDevCliInvocation(): boolean {
   return (
     process.env.ORCA_DEV_CLI_INVOCATION === '1' ||
-    (process.env.ORCA_USER_DATA_PATH?.includes('orca-dev') ?? false)
+    (process.env.ORCA_USER_DATA_PATH?.includes(DESKTOP_DEV_PROFILE) ?? false)
   )
 }
 
@@ -55,6 +63,12 @@ export function isDevCliInvocation(): boolean {
 // Orca terminals advertise their shim via ORCA_CLI_COMMAND, dev launchers are `orca-dev`, and
 // SSH/headless Node CLIs stay `orca`.
 export function resolveInvokedCliCommand(): string {
+  if (
+    process.env.ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER === '1' &&
+    process.env.ORCA_CLI_COMMAND === 'yang-office'
+  ) {
+    return 'yang-office'
+  }
   if (process.platform !== 'linux') {
     return 'orca'
   }

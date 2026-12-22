@@ -1,0 +1,44 @@
+/* The custom properties also work on an existing floor's decorative pseudo-elements. */
+:root {
+  --ga-map-sky: url('../../../../../../resources/yang/interface/tower-sky.png') center / cover
+    no-repeat;
+  --ga-map-roof: url('../../../../../../resources/yang/interface/tower-roof.png') 50% 48.812% /
+    102.26% 277.395% no-repeat;
+  --ga-map-cabin: url('../../../../../../resources/yang/interface/tower-cabin.png') center / 150%
+    100% no-repeat;
+
+  /* Draw only the center slice from the original 1536 × 1024 artwork. */
+  --ga-map-hq: url('../../../../../../resources/yang/scene/hq.png');
+  --ga-map-shaft: var(--ga-map-hq) 213 171 670 1262 fill / 0 stretch round;
+  --ga-map-post: var(--ga-map-hq) 239 158 626 1362 fill / 0 stretch round;
+  --ga-map-beam: var(--ga-map-hq) 399 379 606 312 fill / 0 round stretch;
+  --ga-map-street: var(--ga-map-hq) 942 0 0 0 fill / 0 stretch;
+}
+
+.ga-map-sky {
+  background: var(--ga-map-sky);
+}
+
+.ga-map-roof {
+  background: var(--ga-map-roof);
+}
+
+.ga-map-cabin {
+  background: var(--ga-map-cabin);
+}
+
+.ga-map-shaft {
+  border-image: var(--ga-map-shaft);
+}
+
+.ga-map-post {
+  border-image: var(--ga-map-post);
+}
+
+.ga-map-beam {
+  border-image: var(--ga-map-beam);
+}
+
+.ga-map-street {
+  border-image: var(--ga-map-street);
+}

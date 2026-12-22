@@ -1,6 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, statSync } from 'node:fs'
+import { desktopUserDataPath } from '../../../shared/app-lifecycle/identity/desktop-user-data-path'
 import {
   findTransport,
   getRuntimeMetadataPath,
@@ -71,12 +72,12 @@ function shouldReportDenial(path: string): boolean {
 
 export function getDefaultUserDataPath(
   platform: NodeJS.Platform = process.platform,
-  homeDir = homedir()
+  homeDir = homedir(),
+  env: NodeJS.ProcessEnv = process.env
 ): string {
-  if (process.env.ORCA_USER_DATA_PATH) {
-    return process.env.ORCA_USER_DATA_PATH
-  }
-  return getPlatformUserDataPath(platform, homeDir)
+  const isDev = env.ORCA_APP_EXECUTABLE_NEEDS_APP_ROOT === '1'
+  const override = env.ORCA_USER_DATA_PATH || (isDev ? env.ORCA_DEV_USER_DATA_PATH : undefined)
+  return desktopUserDataPath(isDev, platformAppDataPath(platform, homeDir, env), homeDir, override)
 }
 
 /** The packaged app's own default profile, ignoring any CLI override. */
@@ -84,19 +85,19 @@ export function getPlatformUserDataPath(
   platform: NodeJS.Platform = process.platform,
   homeDir = homedir()
 ): string {
+  return desktopUserDataPath(false, platformAppDataPath(platform, homeDir, process.env), homeDir)
+}
+
+function platformAppDataPath(
+  platform: NodeJS.Platform,
+  homeDir: string,
+  env: NodeJS.ProcessEnv
+): string {
   if (platform === 'darwin') {
-    return join(homeDir, 'Library', 'Application Support', 'orca')
+    return join(homeDir, 'Library', 'Application Support')
   }
   if (platform === 'win32') {
-    const appData = process.env.APPDATA
-    if (!appData) {
-      throw new RuntimeClientError(
-        'runtime_unavailable',
-        'APPDATA is not set, so the Orca runtime metadata path cannot be resolved.'
-      )
-    }
-    return join(appData, 'orca')
+    return env.APPDATA || process.env.APPDATA || join(homeDir, 'AppData', 'Roaming')
   }
-  // Match Electron’s packaged userData path.
-  return join(process.env.XDG_CONFIG_HOME || join(homeDir, '.config'), 'orca')
+  return env.XDG_CONFIG_HOME || process.env.XDG_CONFIG_HOME || join(homeDir, '.config')
 }

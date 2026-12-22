@@ -1,0 +1,52 @@
+.ga-wings {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+@container play-room (aspect-ratio > 3 / 2) {
+  .ga-wings {
+    display: block;
+    opacity: 0.76;
+  }
+
+  .ga-wings[data-wings='studio'] {
+    --ga-scenery: url('../../../../../../resources/yang/interface/wings-studio.png');
+  }
+
+  .ga-wings[data-wings='bridge'] {
+    --ga-scenery: url('../../../../../../resources/yang/interface/wings-bridge.png');
+  }
+
+  .ga-wings[data-wings='works'] {
+    --ga-scenery: url('../../../../../../resources/yang/interface/wings-works.png');
+  }
+
+  .ga-wings[data-wings='house'] {
+    --ga-scenery: url('../../../../../../resources/yang/interface/wings-house.png');
+  }
+
+  /* Reveal opposite halves of each atlas outside the centered 3:2 aperture. */
+  .ga-wings::before,
+  .ga-wings::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: calc(100cqw - 150cqh);
+    background: var(--ga-scenery) center / cover no-repeat;
+  }
+
+  .ga-wings::before {
+    left: 0;
+    clip-path: inset(0 50% 0 0);
+  }
+
+  .ga-wings::after {
+    right: 0;
+    clip-path: inset(0 0 0 50%);
+  }
+}

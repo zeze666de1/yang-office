@@ -1,9 +1,10 @@
 {
-  "name": "orca",
-  "version": "1.4.312",
-  "description": "Next-gen IDE for parallel agentic development",
-  "homepage": "https://github.com/stablyai/orca",
-  "author": "stablyai",
+  "name": "yang-office",
+  "productName": "Yang Office",
+  "private": true,
+  "version": "1.5.0",
+  "description": "Yang Office desktop workspace, based on Orca",
+  "author": "Yang Group",
   "bin": {
     "orca": "./out/cli/index.js",
     "orca-dev": "./config/scripts/development/launch/orca-dev.mjs"
@@ -188,7 +189,8 @@
     "reclaim-space": "node config/scripts/worktree-storage/reclaim-worktree-space.mjs",
     "rebuild:node": "node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node --force",
     "build:unpack": "pnpm run build && pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.config.cjs --dir",
-    "build:win": "pnpm run build:desktop && pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.config.cjs --win",
+    "build:win": "pnpm run build:desktop && pnpm run build:native && pnpm run package:win",
+    "package:win": "pnpm run ensure:electron-runtime && electron-builder --config config/electron-builder.config.cjs --win nsis --x64 --publish never",
     "build:win:arm64": "pnpm run build:desktop && pnpm run ensure:electron-runtime && node config/scripts/build-windows-arm64.mjs",
     "build:icons": "bash resources/icon-source/generate.sh",
     "build:mac": "pnpm run build:desktop && pnpm run build:native && pnpm run ensure:electron-runtime && node config/scripts/desktop-distribution/macos/build-mac-local.mjs",
@@ -350,6 +352,7 @@
     "oxlint-tsgolint": "7.0.2009",
     "pdfjs-dist": "^6.3.289",
     "pele": "1.13.0",
+    "pixi.js": "8.16.0",
     "playwright-core": "1.66.0",
     "pngjs": "^7.0.0",
     "posthog-node": "^5.52.5",

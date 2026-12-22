@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 
 function nextEventLoop(): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, 0))
@@ -126,9 +127,7 @@ function getPendingFinalizationCount(terminal: Terminal): number {
 
 describe('xterm IME composition de-duplication', () => {
   beforeEach(() => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubCanvasMeasureText(() => 10)
   })
 
   afterEach(() => {

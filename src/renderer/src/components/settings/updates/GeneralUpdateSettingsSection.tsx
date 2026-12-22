@@ -3,6 +3,14 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { Button } from '../../ui/button'
+import { SettingsRow } from '../form-controls/SettingsFormControls'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { DESKTOP_PRODUCT_NAME } from '../../../../../shared/app-lifecycle/identity/app-identity'
+import {
+  APP_RELEASES_URL,
+  NATIVE_APP_UPDATES_ENABLED
+} from '../../../../../shared/updater/release-channel'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
@@ -93,6 +101,39 @@ export function GeneralUpdateSettingsSection({
       cancelled = true
     }
   }, [])
+
+  if (!NATIVE_APP_UPDATES_ENABLED) {
+    const title = t('yangOffice.updates.title', '版本与更新')
+    const description = t(
+      'yangOffice.updates.manual',
+      '请从 GitHub 发布页下载新版安装包。应用不会自动下载或安装更新。'
+    )
+    return (
+      <SettingsGroup title={title}>
+        <SearchableSetting
+          title={title}
+          description={description}
+          keywords={getCheckForUpdatesSearchEntry().keywords}
+          forceVisible={showAllRows}
+        >
+          <SettingsRow
+            label={appVersion ? `${DESKTOP_PRODUCT_NAME} · ${appVersion}` : DESKTOP_PRODUCT_NAME}
+            description={description}
+            control={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openAppHttpLink(APP_RELEASES_URL, { destination: 'system' })}
+              >
+                {t('yangOffice.updates.open', '打开发布页')}
+              </Button>
+            }
+          />
+        </SearchableSetting>
+        <GeneralRemoteServerUpdates forceVisible={showAllRows} />
+      </SettingsGroup>
+    )
+  }
 
   const handleRestartToUpdate = (): void => {
     void window.api.updater.quitAndInstall().catch((error: unknown) => {

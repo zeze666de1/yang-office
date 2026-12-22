@@ -8,10 +8,7 @@ import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import { toRuntimeExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import {
-  botGroupQuotedReplyDraft,
-  botGroupSingleRecipient
-} from '../../../../shared/bots/bot-group-mentions'
+import { botGroupSingleRecipient } from '../../../../shared/bots/bot-group-mentions'
 import { useNativeChatReplyTarget } from '../native-chat/composer/reply/native-chat-reply-target'
 import type { NativeChatComposerRoom } from '../native-chat/composer/native-chat-composer-types'
 import type { NativeChatComposerNotice } from '../native-chat/composer/controls/native-chat-composer-notice'
@@ -21,13 +18,15 @@ import { subscribeToNativeChatComposerDraft } from '../native-chat/drafts/native
 import { readNativeChatDraftCache } from '../native-chat/drafts/native-chat-draft-views'
 import { BotAvatar } from './BotAvatar'
 import { BotGroupReplyPicker } from './BotGroupReplyPicker'
+import { addressedGroupDraft, type RoomRouting } from './bot-group-room-tools'
 
 /** The group composer's room: `@` lists members, and who would answer the current draft. */
 export function useBotGroupComposerRoom(
   draftScope: string,
   group: BotGroup | undefined,
   bots: readonly Bot[],
-  onGroupChange: (group: BotGroup) => void
+  onGroupChange: (group: BotGroup) => void,
+  routing?: RoomRouting
 ): {
   room: NativeChatComposerRoom | undefined
   mentionNames: string[]
@@ -51,19 +50,38 @@ export function useBotGroupComposerRoom(
   // A quoted reply is addressed as it is sent, so Cancel takes the address with it.
   const sentDraft = useCallback(
     (draft: string): string | null =>
-      group && replyBotId ? botGroupQuotedReplyDraft(replyBotId, draft, group, localBots) : draft,
-    [group, localBots, replyBotId]
+      group ? addressedGroupDraft(group, localBots, draft, replyBotId, routing) : draft,
+    [group, localBots, replyBotId, routing]
   )
+  // Preview the same audience on the reply picker and the session controls. Keep
+  // the saved reply setting intact when a project lead takes precedence.
+  const leadId = routing?.leadId
+  const routed = Boolean(routing)
+  const recipients = useMemo(() => {
+    if (!group || !routed) {
+      return group
+    }
+    if (leadId) {
+      return { ...group, replyMode: { kind: 'bot' as const, botId: leadId } }
+    }
+    return group.replyMode.kind === 'all' && !botGroupSingleRecipient('', group, localBots)
+      ? { ...group, replyMode: { kind: 'mentions' as const } }
+      : group
+  }, [group, routed, leadId, localBots])
   // Model and permission controls belong to one bot, so they show only while exactly one would answer.
   const recipientId = useSyncExternalStore(subscribeDraft, () => {
     const draft = sentDraft(readNativeChatDraftCache(draftScope))
-    return group && draft !== null ? botGroupSingleRecipient(draft, group, localBots) : null
+    if (!recipients || draft === null) {
+      return null
+    }
+    return botGroupSingleRecipient(draft, recipients, localBots)
   })
   // This computer's members, then bots on paired computers as the room saved them.
   const memberBots = useMemo(
     () => [
-      ...localBots,
+      ...localBots.map((bot) => ({ ...bot, alias: routing?.aliases?.get(bot.id) })),
       ...(group?.remoteMembers ?? []).map((member) => ({
+        alias: undefined,
         id: member.botId,
         hostId: toRuntimeExecutionHostId(member.environmentId),
         name: member.name,
@@ -72,10 +90,12 @@ export function useBotGroupComposerRoom(
         avatarOutfit: member.avatarOutfit
       }))
     ],
-    [localBots, group]
+    [localBots, group, routing?.aliases]
   )
   // Keyed by the names so transcript markdown keeps its extension across transcript polls.
-  const namesKey = memberBots.map((bot) => bot.name).join('\n')
+  const namesKey = memberBots
+    .flatMap((bot) => (bot.alias ? [bot.name, bot.alias] : [bot.name]))
+    .join('\n')
   const mentionNames = useMemo(() => (namesKey ? namesKey.split('\n') : []), [namesKey])
   const changeGroup = useLatestHandler(onGroupChange)
   const room = useMemo<NativeChatComposerRoom | undefined>(
@@ -84,6 +104,7 @@ export function useBotGroupComposerRoom(
         replies: (draft) => (
           <BotGroupReplyPicker
             group={group}
+            audience={recipients}
             bots={localBots}
             draft={sentDraft(draft)}
             onChange={changeGroup}
@@ -92,6 +113,7 @@ export function useBotGroupComposerRoom(
         mentions: [
           ...memberBots.map((bot) => ({
             name: bot.name,
+            ...(bot.alias ? { note: bot.alias, detail: bot.alias } : {}),
             recentKey: botRefKey(bot),
             icon: <BotAvatar bot={bot} className="size-5 shrink-0" />
           })),
@@ -102,7 +124,7 @@ export function useBotGroupComposerRoom(
         ],
         placeholder: t('bots.groups.composerPlaceholder', 'Message the group, @ to mention a bot')
       },
-    [changeGroup, group, localBots, memberBots, sentDraft, t]
+    [changeGroup, group, recipients, localBots, memberBots, sentDraft, t]
   )
   return { room, mentionNames, recipientId, localBots }
 }

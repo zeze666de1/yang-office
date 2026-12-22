@@ -3,6 +3,25 @@ import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { NativeChatSession } from '../../../../shared/native-chat/native-chat-types'
 import type { NativeChatContextMenuActions } from './pane/actions/use-native-chat-context-menu'
+import type { NativeChatComposerHandle } from './composer/native-chat-composer-types'
+import type { NativeChatStructuredComposerTransport } from './composer/submit/native-chat-structured-composer-transport'
+import type { useStructuredAgentSession } from './session/structured/use-structured-agent-session'
+
+export type StructuredRoomTools = {
+  agent: AgentType
+  transport: NativeChatStructuredComposerTransport
+  session: Pick<
+    ReturnType<typeof useStructuredAgentSession>,
+    | 'readCurrent'
+    | 'threadGoal'
+    | 'optionSurface'
+    | 'optionSnapshot'
+    | 'setStructuredOption'
+    | 'sendOut'
+  >
+  composerRef: React.RefObject<NativeChatComposerHandle | null>
+  available: boolean
+}
 
 export type NativeChatBridgeViewProps = {
   mode?: 'bridge'
@@ -26,6 +45,7 @@ export type NativeChatBridgeViewProps = {
 
 export type NativeChatStructuredViewProps = {
   mode: 'structured'
+  renderRoomTools?: (tools: StructuredRoomTools) => React.ReactNode
   tabId: string
   groupId?: string
   sessionId: string

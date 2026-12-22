@@ -1,5 +1,6 @@
 import type { AgentStatusEntry } from '../agent-status/contracts/agent-status-types'
 import { isAgentStatusFresh } from '../agent-status/contracts/agent-status-freshness'
+import { isLeadDoneUnderMonitoring } from '../agent-status/lifecycle/agent-lead-status-fold'
 import {
   applyAgentPaneActivityFlags,
   createAgentPaneActivityFlags,
@@ -10,7 +11,12 @@ import { botGroupRoomMembers } from './bot-group'
 import { chatPaneKey } from '../agent-session/view/chat-pane-address'
 
 type BotGroupDot = Extract<WorktreeStatus, 'permission' | 'working'> | null
+type GroupActivity = BotGroupDot | 'monitoring'
 type MemberStatus = Parameters<typeof applyAgentPaneActivityFlags>[1]
+
+function dot(activity: GroupActivity): BotGroupDot {
+  return activity === 'monitoring' ? 'working' : activity
+}
 
 /** A group's dot from its members' sessions in every room it has, the original and each thread;
  *  their Homes and workspaces never count. */
@@ -19,9 +25,24 @@ export function botGroupStatus(
   statusByPaneKey: Pick<ReadonlyMap<string, AgentStatusEntry>, 'get'>,
   now: number
 ): BotGroupDot {
-  return botGroupStatusOf(group, (paneKey) => {
+  return dot(botGroupActivity(group, statusByPaneKey, now))
+}
+
+/** Keep background-only monitoring distinct for employee availability. The group dot combines both. */
+export function botGroupActivity(
+  group: Pick<BotGroup, 'members' | 'threads'>,
+  statusByPaneKey: Pick<ReadonlyMap<string, AgentStatusEntry>, 'get'>,
+  now: number
+): GroupActivity {
+  return activityOf(group, (paneKey) => {
     const entry = statusByPaneKey.get(paneKey)
-    return entry && isAgentStatusFresh(entry, now) ? entry : undefined
+    if (!entry || !isAgentStatusFresh(entry, now)) {
+      return undefined
+    }
+    // Older rows may lack a lead verdict. Only a confirmed end makes a monitor available.
+    return entry.workingMode && !isLeadDoneUnderMonitoring(entry)
+      ? { ...entry, workingMode: undefined }
+      : entry
   })
 }
 
@@ -30,6 +51,13 @@ export function botGroupStatusOf(
   group: Pick<BotGroup, 'members' | 'threads'>,
   statusOf: (paneKey: string) => MemberStatus | undefined
 ): BotGroupDot {
+  return dot(activityOf(group, statusOf))
+}
+
+function activityOf(
+  group: Pick<BotGroup, 'members' | 'threads'>,
+  statusOf: (paneKey: string) => MemberStatus | undefined
+): GroupActivity {
   const flags = createAgentPaneActivityFlags()
   for (const { sessionId } of botGroupRoomMembers(group).flat()) {
     const entry = statusOf(chatPaneKey(sessionId))
@@ -41,5 +69,5 @@ export function botGroupStatusOf(
   if (flags.hasPermission || flags.hasFailed || flags.hasUnconfirmed) {
     return 'permission'
   }
-  return flags.hasLiveWorking || flags.hasLiveMonitoring ? 'working' : null
+  return flags.hasLiveWorking ? 'working' : flags.hasLiveMonitoring ? 'monitoring' : null
 }

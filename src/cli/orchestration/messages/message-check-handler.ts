@@ -19,7 +19,8 @@ import { callOrchestrationMutation } from '../recovery/mutation-request'
 import { getOptionalPositiveIntegerValueFlag } from '../numeric-flags'
 import {
   flushOrchestrationStdout,
-  resolveCompatibilityCliCommand
+  resolveCompatibilityCliCommand,
+  withInvokedCliCommandInNextStep
 } from '../recovery/runtime-compatibility'
 import {
   orchestrationCallerLabel,
@@ -85,6 +86,11 @@ export const ORCHESTRATION_CHECK_HANDLER: Record<string, CommandHandler> = {
     }
     if (peek) {
       result = filterLegacyPeekResult(result, wait)
+    }
+    const delivery = result.result.legacyCompatibility?.currentDelivery
+    if (delivery) {
+      delivery.checkCommand = withInvokedCliCommandInNextStep(delivery.checkCommand)
+      delivery.ackCommand = withInvokedCliCommandInNextStep(delivery.ackCommand)
     }
     result = {
       ...result,

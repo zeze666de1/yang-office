@@ -1,4 +1,4 @@
-//! Launches the Orca CLI by running the packaged Electron binary as Node.
+//! Launches the Yang Office CLI by running the packaged Electron binary as Node.
 //!
 //! Why a native binary rather than the `.cmd` alone: `cmd.exe` reparses `%*` and
 //! executes or truncates embedded newlines, so orchestration message bodies
@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::{exit, Command};
 
 const SERVER_CONFIG_FILENAME: &str = "orca-launcher.cfg";
+const PRODUCT_NAME: &str = "Yang Office";
 
 #[cfg(windows)]
 mod administrator_status;
@@ -29,7 +30,7 @@ fn main() {
     administrator_status::run_if_requested();
     let launcher = match env::current_exe() {
         Ok(path) => path,
-        Err(error) => fail(&format!("Unable to start the Orca CLI: {error}")),
+        Err(error) => fail(&format!("Unable to start the {PRODUCT_NAME} CLI: {error}")),
     };
     if let Some(config) = launcher
         .parent()
@@ -41,21 +42,21 @@ fn main() {
 
     let Some(resources_directory) = launcher.parent().and_then(Path::parent) else {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate {PRODUCT_NAME}.exe next to \"{}\"",
             launcher.display()
         ))
     };
     let Some(app_directory) = resources_directory.parent() else {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate {PRODUCT_NAME}.exe next to \"{}\"",
             resources_directory.display()
         ))
     };
 
-    let electron_path = app_directory.join("Orca.exe");
+    let electron_path = app_directory.join(format!("{PRODUCT_NAME}.exe"));
     if !electron_path.is_file() {
         fail(&format!(
-            "Unable to locate Orca.exe next to \"{}\"",
+            "Unable to locate {PRODUCT_NAME}.exe next to \"{}\"",
             resources_directory.display()
         ));
     }
@@ -67,7 +68,7 @@ fn main() {
         .join("index.js");
     if !cli_path.is_file() {
         fail(&format!(
-            "Unable to locate the Orca CLI entrypoint at \"{}\"",
+            "Unable to locate the {PRODUCT_NAME} CLI entrypoint at \"{}\"",
             cli_path.display()
         ));
     }
@@ -80,9 +81,15 @@ fn main() {
     );
     env::set_var("ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER", "1");
     let requested_command = env::var("ORCA_CLI_COMMAND").unwrap_or_default();
+    let public_cli = launcher
+        .file_stem()
+        .and_then(OsStr::to_str)
+        .is_some_and(|name| name.eq_ignore_ascii_case("yang-office"));
     env::set_var(
         "ORCA_CLI_COMMAND",
-        if requested_command == "orca-ide" {
+        if public_cli {
+            "yang-office"
+        } else if requested_command == "orca-ide" {
             "orca-ide"
         } else {
             "orca"
@@ -154,35 +161,27 @@ fn resolve_desktop_bun_aot_runtime(resources_directory: &Path) -> Option<PathBuf
     {
         return None;
     }
-    let mut user_data_candidates = Vec::new();
+    let profile = PathBuf::from(env::var_os("APPDATA").filter(|v| !v.is_empty())?)
+        .join(PRODUCT_NAME);
     if let Some(custom) = env::var_os("ORCA_USER_DATA_PATH").filter(|v| !v.is_empty()) {
-        user_data_candidates.push(PathBuf::from(custom));
+        // Let the bundled CLI resolve inherited or custom profiles before loading any external runtime.
+        if Path::new(&custom) != profile {
+            return None;
+        }
     }
-    if let Some(appdata) = env::var_os("APPDATA").filter(|v| !v.is_empty()) {
-        let base = PathBuf::from(appdata);
-        user_data_candidates.push(base.join("Orca"));
-        user_data_candidates.push(base.join("orca"));
+    let root = profile.join("runtime").join("bun-aot");
+    if !root.is_dir() {
+        return None;
     }
-    let mut roots = user_data_candidates
-        .into_iter()
-        .map(|path| path.join("runtime").join("bun-aot"))
-        .skip_while(|root| !root.is_dir())
-        .peekable();
-    roots.peek()?;
     let version = read_packaged_version(
         &resources_directory
             .join("app.asar.unpacked")
             .join("out")
             .join("package.json"),
     )?;
-    for root in roots {
-        let aot_dir = root.join(&version);
-        let runtime = aot_dir.join("orca-runtime.exe");
-        if aot_dir.join(".cli-enabled").is_file() && runtime.is_file() {
-            return Some(runtime);
-        }
-    }
-    None
+    let aot_dir = root.join(version);
+    let runtime = aot_dir.join("orca-runtime.exe");
+    (aot_dir.join(".cli-enabled").is_file() && runtime.is_file()).then_some(runtime)
 }
 
 /// The server mode: the pinned Node runs the active slot's CLI under the
@@ -291,7 +290,7 @@ fn run_cli_with_prefix(program: &Path, prefix_args: &[OsString], cli_path: &Path
 
     match command.status() {
         Ok(status) => exit(status.code().unwrap_or(1)),
-        Err(error) => fail(&format!("Unable to start the Orca CLI: {error}")),
+        Err(error) => fail(&format!("Unable to start the {PRODUCT_NAME} CLI: {error}")),
     }
 }
 

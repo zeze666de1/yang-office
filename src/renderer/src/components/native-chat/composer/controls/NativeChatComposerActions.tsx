@@ -3,6 +3,7 @@ import { NativeChatRoomContext } from '../../native-chat-room-context'
 import { memo, useContext } from 'react'
 import { ArrowUp, CircleStop, CornerDownRight, ListEnd, Loader2, Save, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ArtDraftMenu } from '@/components/yang/art/ArtDraftMenu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { getScreenSubmitShortcutLabel } from '@/lib/keyboard/screen-submit-shortcut'
@@ -30,6 +31,9 @@ import type { NativeChatOptionPickerRequest } from '../../session/options/contro
 import type { NativeChatSteerChordPreview } from '../../../../../../shared/native-chat/input/composer/use-native-chat-steer-chord-preview'
 
 export type NativeChatComposerActionsProps = {
+  artScope?: string
+  acceptsImages?: boolean
+  hasImage?: boolean
   editSession?: { cancel: () => void; saveBlockedReason?: string }
   attachDisabled: boolean
   dictationDisabled: boolean
@@ -79,6 +83,9 @@ export type NativeChatComposerActionsProps = {
 
 // Memoized: typing re-renders the composer per keystroke, and these controls rarely change with it.
 export const NativeChatComposerActions = memo(function NativeChatComposerActions({
+  artScope,
+  acceptsImages = true,
+  hasImage = false,
   editSession,
   attachDisabled,
   dictationDisabled,
@@ -229,8 +236,30 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
     )
   }
 
+  const artMenu = (scopeKey: string, closeOverflow?: () => void): React.JSX.Element => (
+    <ArtDraftMenu
+      scopeKey={scopeKey}
+      agent={agent}
+      disabled={attachDisabled || sendPending}
+      hasImage={hasImage}
+      acceptsImages={acceptsImages}
+      onAttach={onAttach}
+      focusComposer={focusComposer}
+      closeOverflow={closeOverflow}
+    />
+  )
   const left: NativeChatComposerControl[] = [
     { id: 'attach', priority: 6, content: attach },
+    ...(artScope
+      ? [
+          {
+            id: 'art',
+            priority: 1,
+            content: artMenu(artScope),
+            overflow: (close: () => void) => artMenu(artScope, close)
+          }
+        ]
+      : []),
     ...(roomReplies ? [{ id: 'room-replies', priority: 6, content: roomReplies }] : []),
     {
       id: 'permissions',

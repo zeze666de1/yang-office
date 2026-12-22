@@ -1,0 +1,92 @@
+.yang-growth {
+  container: employee / inline-size;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--yang-gold) 10%, var(--background)),
+    var(--background) 61%,
+    color-mix(in srgb, var(--chart-1) 10%, var(--background))
+  );
+}
+.yang-grow-book,
+.yang-grow-pair {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.yang-badge-sky {
+  background:
+    radial-gradient(circle at 74% 28%, var(--yang-parchment) 0 2px, transparent 2px),
+    radial-gradient(circle at 15% 65%, var(--yang-gold) 0 3px, transparent 3px),
+    linear-gradient(150deg, var(--chart-2), var(--chart-4) 56%, var(--yang-ink));
+  border-bottom: 3px solid var(--yang-gold);
+}
+.yang-badge[data-temporary='true'] .yang-badge-sky {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ai-action-accent) 40%, var(--chart-1)),
+    var(--yang-ink)
+  );
+}
+.yang-badge-head {
+  margin-top: 1.75rem;
+}
+.yang-badge-bubble {
+  background: color-mix(in srgb, var(--yang-gold) 16%, var(--card));
+}
+@container employee (min-width: 34rem) {
+  .yang-grow-book {
+    grid-template-columns: minmax(13rem, 34%) minmax(0, 1fr);
+  }
+  .yang-grow-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yang-badge[data-temporary='true'] .yang-badge-head {
+    animation: yang-badge-float 3s ease-in-out infinite;
+  }
+  .yang-badge[data-temporary='false'] .yang-badge-head {
+    animation: yang-badge-arrive 300ms ease-out;
+  }
+}
+@keyframes yang-badge-float {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes yang-badge-arrive {
+  from {
+    transform: translateY(6px);
+    opacity: 0.55;
+  }
+}
+.yang-growth-edition {
+  border-inline-start: 3px solid var(--yang-gold);
+}
+@container employee (max-width: 33.99rem) {
+  .yang-grow-book > .yang-badge {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  .yang-grow-book .yang-badge-sky {
+    align-items: center;
+    border-bottom: none;
+    border-inline-end: 2px solid var(--yang-gold);
+  }
+  .yang-grow-book .yang-badge-head {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    margin-top: 0;
+  }
+  .yang-grow-book .yang-badge-sky > span:first-child {
+    left: 0;
+    width: 100%;
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .yang-grow-book .yang-badge-bubble {
+    display: none;
+  }
+}

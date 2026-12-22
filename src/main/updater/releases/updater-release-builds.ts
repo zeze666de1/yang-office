@@ -116,7 +116,6 @@ type GitHubReleaseEntry = {
   name?: unknown
   draft?: unknown
   published_at?: unknown
-  html_url?: unknown
   assets?: unknown
 }
 
@@ -162,10 +161,7 @@ function parseReleaseEntry(
     channel,
     name: name && name !== tag ? name : null,
     publishedAt: typeof entry.published_at === 'string' ? entry.published_at : null,
-    releaseUrl:
-      typeof entry.html_url === 'string'
-        ? entry.html_url
-        : `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
+    releaseUrl: `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`,
     installerUrl: installerAsset
       ? `${getReleaseDownloadUrlForRepo(repo, tag)}/${encodeURIComponent(installerAsset)}`
       : null

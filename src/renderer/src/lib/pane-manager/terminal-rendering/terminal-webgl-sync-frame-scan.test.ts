@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 import type { ManagedPaneInternal } from '../pane-manager-types'
 import { createQueueEntry } from '../terminal-output/pane-terminal-foreground-queue-state'
 import { enqueueChunk } from '../terminal-output/pane-terminal-output-queue-chunks'
@@ -90,10 +91,7 @@ type XtermCoreProbe = {
 
 describe('O(1) DEC-2026 protection, deferred collapse, and post-collapse restore against real xterm', () => {
   beforeEach(() => {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: happy-dom has no canvas; xterm only measures text on open().
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      measureText: () => ({ width: 10 })
-    } as unknown as CanvasRenderingContext2D)
+    stubCanvasMeasureText(() => 10)
   })
 
   afterEach(() => {

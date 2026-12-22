@@ -112,6 +112,11 @@ export type NativeChatComposerProps = {
 }
 
 export type NativeChatComposerHandle = {
+  /** Match a local project preference against this draft when its owner picks a project. */
+  draftText?: () => string | undefined
+  /** Use the same scoped attachment owner and skill picker as this editor. */
+  pickAttachments?: () => void
+  openSkillPicker?: (prefix: '$' | '/') => boolean
   resend?: (text: string, imagePaths?: string[]) => boolean
   insertAgentReferences: (references: OrchestrationAgentReference[]) => boolean
   isComposing?: () => boolean

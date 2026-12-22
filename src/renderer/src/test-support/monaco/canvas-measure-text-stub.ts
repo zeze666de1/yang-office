@@ -1,11 +1,19 @@
 import { vi } from 'vitest'
 
-/** happy-dom has no canvas; Monaco only measures font widths with it. Undo with vi.restoreAllMocks(). */
-export function stubCanvasMeasureText(): void {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Monaco reads only measureText from this stub.
-    {
-      measureText: (text: string) => ({ width: text.length * 7 })
-    } as unknown as CanvasRenderingContext2D
-  )
+type TextMeasurement = { measureText(text: string): Pick<TextMetrics, 'width'> }
+
+/** Spy on the general overload so a provider's WebGPU overload cannot narrow the mock. */
+export function stubCanvasMeasureText(widthOf = (text: string) => text.length * 7): void {
+  const canvas: {
+    getContext(id: string, options?: unknown): RenderingContext | TextMeasurement | null
+  } = HTMLCanvasElement.prototype
+  const original = canvas.getContext
+  const context: TextMeasurement = { measureText: (text) => ({ width: widthOf(text) }) }
+  vi.spyOn(canvas, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement,
+    id,
+    options
+  ) {
+    return id === '2d' ? context : original.call(this, id, options)
+  })
 }

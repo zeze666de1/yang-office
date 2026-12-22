@@ -1,0 +1,93 @@
+import { actionArt, expressionKey, type ExpressionArt } from '../expressions'
+import { crewKind, type Actor } from './cast'
+import { stateOf } from '../scene/layout'
+
+export function identityFor(actor: Actor) {
+  return expressionKey(actor.avatar, crewKind(actor))
+}
+
+export function sheetStyle({ url, width, height, rect: [x, y, w, h] }: ExpressionArt) {
+  return {
+    backgroundImage: `url("${url}")`,
+    backgroundSize: `${(width / w) * 100}% ${(height / h) * 100}%`,
+    backgroundPosition: `${(x / (width - w)) * 100}% ${(y / (height - h)) * 100}%`
+  }
+}
+
+// Static imports only. Keep decoded sheets on short room changes, release them after leaving.
+const images = new Map<string, Promise<HTMLImageElement>>()
+let readers = 0
+let expire: number
+function load(url: string) {
+  const hit = images.get(url)
+  if (hit) {
+    images.delete(url)
+    images.set(url, hit)
+    return hit
+  }
+  const image = new Image()
+  image.src = url
+  const ready = image.decode().then(() => image)
+  images.set(url, ready)
+  if (images.size > 10) {
+    const oldest = images.keys().next()
+    if (!oldest.done) {
+      images.delete(oldest.value)
+    }
+  }
+  void ready.catch(() => {
+    if (images.get(url) === ready) {
+      images.delete(url)
+    }
+  })
+  return ready
+}
+
+// Each room loads only sheets used by its cast. The fallback renderer shares the decoded images
+// with Pixi, and a missed image never takes down the room, walking frames or click targets.
+export function actionSheets(signal: AbortSignal, render: () => void) {
+  window.clearTimeout(expire)
+  readers++
+  signal.addEventListener(
+    'abort',
+    () => {
+      if (--readers === 0) {
+        expire = window.setTimeout(() => images.clear(), 12000)
+      }
+    },
+    { once: true }
+  )
+  const decoded = new Map<string, HTMLImageElement | null>()
+  function preload(actor: Actor) {
+    if (
+      (actor.person && stateOf(actor.person.status) !== 'busy' && !actor.person.handoff) ||
+      signal.aborted
+    ) {
+      return
+    }
+    const { url, width, height } = actionArt(identityFor(actor))
+    if (decoded.has(url)) {
+      return
+    }
+    decoded.set(url, null)
+    void load(url).then(
+      (img) => {
+        if (!signal.aborted && img.naturalWidth === width && img.naturalHeight === height) {
+          decoded.set(url, img)
+          render()
+        }
+      },
+      () => {}
+    )
+  }
+
+  function pose(actor: Actor) {
+    if (actor.gesture === undefined) {
+      return
+    }
+    const art = actionArt(identityFor(actor), actor.gesture)
+    return decoded.get(art.url) ? art : undefined
+  }
+  return { preload, pose, decoded, load }
+}
+export type ActionSheets = ReturnType<typeof actionSheets>

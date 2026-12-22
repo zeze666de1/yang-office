@@ -1,0 +1,39 @@
+Yang Office | Communication cube and interface illustration
+
+Original artwork made with the built-in OpenAI ImageGen tool for the Yang Office project.
+References were the supplied illustrated hotel study and this project's own artwork.
+No commercial icon packs, third-party game sprites, personal photos or customer records are included.
+
+cube.png       Communication cube in six states, in row-major order
+office.png     Conversations, contacts, messages, office facilities
+travel.png     Navigation, controls and engine
+craft.png      Studio, review and tools
+keepsakes.png  Tea, rewards, stationery and hardware
+
+Each sprite atlas is sampled from its original pixel rectangles in
+src/renderer/src/components/yang/illustration/atlas.ts.
+
+The separate device, panel, bar, button, input, scroll and slot PNGs are nine-slice
+controls. Their slices and interaction feedback are in illustration/skin.css.
+All titles, counts and actual state changes belong to the calling components.
+
+GameWings uses four additional original ImageGen scenery sheets. Each PNG
+contains two separately composed vertical illustrations, joined at mid-width.
+The camera and the walkable room remain independent of these backdrops.
+
+wings-studio.png   Stained glass, drafting supplies and a harbor window
+wings-bridge.png   Ship porthole, coastal lighthouse and navigation desk
+wings-works.png    Gauge and pipework, machinery and the dockside window
+wings-house.png    Blue rooftops, oak lamp pillar and the library niche
+
+Panoramic elevator map layers are original ImageGen artwork based on this
+project's own scene/hq.png. The three new layers are independent of the
+floor plan, room contents and occupants.
+
+tower-sky.png     Sunny bay, cliff town, waterfall and railway viaduct
+tower-roof.png    Blue tiles, brass fittings, star pediment and orrery
+tower-cabin.png   Transparent glass elevator car with enamel base
+
+The shaft, stone posts, floor ledges and street are reusable center slices
+from scene/hq.png. See illustration/tower.css and scene/NOTICE.txt.
+No third-party game assets or screenshots are embedded.

@@ -388,6 +388,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={up.notices}
             imageAttachments={imageAttachments}
+            acceptsImages={structuredTransport?.acceptsImages !== false}
             numberImages={Boolean(structuredTransport)}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             {...sendButton}

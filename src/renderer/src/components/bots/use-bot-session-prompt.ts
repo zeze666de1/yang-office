@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useStructuredAgentSessionRead } from '../native-chat/session/structured/read/use-structured-agent-session-read'
 import { useStructuredAgentSessionMutate } from '../native-chat/session/structured/writes/use-structured-agent-session-mutate'
 import { useStructuredPromptResponseHold } from '../native-chat/prompts/use-structured-prompt-response-hold'
-import { respondToStructuredAgentSessionPrompt } from '../native-chat/prompts/structured-agent-session-prompt-response'
+import {
+  cancelStructuredAgentSessionPrompt,
+  respondToStructuredAgentSessionPrompt
+} from '../native-chat/prompts/structured-agent-session-prompt-response'
 import {
   pendingStructuredSessionPrompts,
   type StructuredPromptItem
@@ -12,6 +15,9 @@ import {
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 
 export type BotSessionPrompt = {
+  current: boolean
+  working?: boolean
+  cancelPrompt: (item: StructuredPromptItem) => Promise<unknown>
   prompt: StructuredPromptItem | null
   respond: (item: StructuredPromptItem, response: AgentSessionPromptResponse) => Promise<unknown>
   holds: (item: StructuredPromptItem) => boolean
@@ -45,5 +51,16 @@ export function useBotSessionPrompt(bot: BotOnHost, sessionId: string): BotSessi
     currentRequests: read.state.currentRequests,
     actionablePromptIds: read.state.actionablePromptIds
   })
-  return { prompt: prompt ?? null, respond: hold.respond, holds: hold.holds }
+  return {
+    current: read.readCurrent,
+    working: read.state.working,
+    cancelPrompt: (item) =>
+      cancelStructuredAgentSessionPrompt(admit(), undefined, {
+        itemId: item.itemId,
+        expectedRevision: item.revision
+      }),
+    prompt: prompt ?? null,
+    respond: hold.respond,
+    holds: hold.holds
+  }
 }

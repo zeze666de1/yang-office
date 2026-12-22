@@ -1,0 +1,462 @@
+@import './skin/type.css';
+@import './skin/hud.css';
+@import './skin/directory.css';
+@import './skin/desks.css';
+@import './building/workbench.css';
+@import './skin/frame.css';
+@import './skin/tools.css';
+@import './skin/chat.css';
+@import './skin/portal.css';
+
+.yo-paper,
+.app-shell-frame[data-yang-shell],
+.app-shell-frame[data-yang-shell] ~ [data-orca-status-bar],
+body:has(.app-shell-frame[data-yang-shell='office'])
+  :is([data-radix-popper-content-wrapper], [data-slot='select-content']) {
+  --yang-ink: #162949;
+  --yang-gold: #ffcd70;
+  --yang-parchment: #fff4d9;
+  --yo-oak: #8b4929;
+  --yo-lacquer: #254e79;
+  --yo-aqua: #72e4ff;
+  --yo-orange: #ff952f;
+  --yo-page-texture:
+    radial-gradient(
+      ellipse at 8% 0%,
+      color-mix(in srgb, var(--yang-gold) 18%, transparent),
+      transparent 48%
+    ),
+    repeating-linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--yo-brass) 4%, transparent) 0 1px,
+      transparent 1px 6px
+    );
+  --yo-brass: color-mix(in srgb, var(--yang-gold) 65%, var(--yang-ink));
+  --yo-marble: color-mix(in srgb, var(--yang-parchment) 40%, white);
+  --yo-night: color-mix(in srgb, var(--yang-ink) 88%, var(--yang-parchment));
+}
+.yo-paper {
+  --background: var(--yo-marble);
+  --foreground: var(--yang-ink);
+  --primary: var(--yang-ink);
+  --primary-foreground: var(--yang-parchment);
+  --card: color-mix(in srgb, white 75%, var(--yang-parchment));
+  --card-foreground: var(--foreground);
+  --secondary: color-mix(in srgb, var(--yang-gold) 53%, white);
+  --secondary-foreground: var(--foreground);
+  --muted: color-mix(in srgb, var(--yang-parchment) 94%, var(--yang-ink));
+  --muted-foreground: color-mix(in srgb, var(--yang-ink) 72%, var(--yang-parchment));
+  --accent: color-mix(in srgb, var(--yang-gold) 43%, white);
+  --accent-foreground: var(--foreground);
+  --border: color-mix(in srgb, var(--yo-brass) 43%, var(--background));
+  --ring: var(--yo-lacquer);
+  --input: color-mix(in srgb, var(--yo-brass) 64%, var(--background));
+  background: var(--background);
+  color: var(--foreground);
+}
+:root.dark .yo-paper {
+  --ring: var(--yo-aqua);
+  --background: var(--yang-ink);
+  --foreground: var(--yang-parchment);
+  --card: var(--yo-night);
+  --secondary: color-mix(in srgb, var(--yang-ink) 68%, var(--yang-gold));
+  --muted: var(--yo-night);
+  --muted-foreground: color-mix(in srgb, var(--yang-parchment) 75%, var(--yang-ink));
+  --primary: var(--yang-gold);
+  --primary-foreground: var(--yang-ink);
+  --accent: color-mix(in srgb, var(--yang-ink) 76%, var(--yang-gold));
+}
+.yang-office {
+  container: office / inline-size;
+  isolation: isolate;
+  -webkit-app-region: no-drag;
+}
+.yo-paper :where(button, select):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.yo-paper :where(button:not(:disabled), select) {
+  cursor: pointer;
+}
+.yo-paper :where(svg) {
+  flex-shrink: 0;
+}
+.yo-phone-cap,
+.yo-dial {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--yang-parchment);
+  background: var(--yang-ink);
+  padding: 0.45rem 0.85rem;
+  border-bottom: 2px solid var(--yang-gold);
+  font-size: var(--text-sm);
+}
+.yo-phone-cap svg {
+  color: inherit;
+}
+.yo-phone-cap button {
+  color: inherit;
+}
+
+.yo-dial button[aria-pressed='true'],
+.yo-phone-cap button:hover {
+  background: var(--yang-gold);
+  color: var(--yang-ink);
+}
+.yo-number,
+.yo-alert,
+.yo-app > button:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.yo-number {
+  min-width: 1.3rem;
+  border: 1px solid var(--yang-ink);
+  border-radius: 1rem;
+  padding: 0 0.24rem;
+  background: var(--yang-gold);
+  color: var(--yang-ink);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  line-height: 1.2rem;
+}
+.yo-compass,
+.yo-handset,
+.yo-page,
+.yo-push,
+.yo-arrival,
+.yo-empty-room {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 2px solid var(--yo-brass);
+  color: var(--yang-parchment);
+  background: var(--yang-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--yang-ink),
+    0 3px 0 color-mix(in srgb, var(--yang-ink) 58%, transparent);
+  border-radius: var(--radius-lg);
+  padding: 0.18rem;
+}
+.yo-compass {
+  left: 0.7rem;
+  top: 0.7rem;
+}
+.yo-compass button,
+.yo-page button {
+  color: inherit;
+}
+.yo-compass button:hover,
+.yo-page button:hover,
+.yo-handset:hover,
+.yo-handset:focus-visible {
+  background: var(--yang-gold);
+  color: var(--yang-ink);
+}
+.yo-handset {
+  bottom: 1rem;
+  right: 1rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: var(--radius-xl);
+  border-color: var(--yang-gold);
+  font-weight: 600;
+  font-size: var(--text-xs);
+}
+.yo-handset svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.yo-handset .yo-number {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.55rem;
+}
+.yo-handset:has(.yo-number) {
+  animation: yo-ring 4.5s ease-in-out infinite;
+}
+.yo-page {
+  top: 3.8rem;
+  left: 0.7rem;
+  font-size: var(--text-xs);
+}
+.yo-push,
+.yo-arrival,
+.yo-alert {
+  background: var(--yang-parchment);
+  color: var(--yang-ink);
+}
+.yo-push {
+  top: 0.85rem;
+  right: 0.8rem;
+  max-width: min(25rem, 45%);
+  gap: 0.55rem;
+  padding: 0.55rem 0.8rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.yo-push:hover,
+.yo-alert:hover {
+  background: var(--yang-gold);
+}
+.yo-arrival {
+  top: 1rem;
+  right: 1rem;
+  max-width: min(17.5rem, 50%);
+  padding: 0.85rem;
+  display: block;
+}
+.yo-arrival button:first-child {
+  background: var(--yang-ink);
+  color: var(--yang-parchment);
+}
+.yo-arrival button:last-child {
+  color: var(--yang-ink);
+}
+.yo-empty-room {
+  top: 1rem;
+  right: 1rem;
+  padding: 0.5rem 0.8rem;
+}
+.yo-push ~ .yo-empty-room,
+.yang-office main:has(.yo-push) .yo-empty-room {
+  top: 4.3rem;
+}
+.yo-push ~ .yo-arrival,
+.yang-office main:has(.yo-push) .yo-arrival {
+  top: 4.4rem;
+}
+.yo-loading {
+  margin: auto;
+  font-size: var(--text-sm);
+  padding: 1rem;
+  text-align: center;
+}
+.yo-postcard {
+  display: block;
+  flex: none;
+  width: 4.5rem;
+  aspect-ratio: 3/2;
+  border: 1px solid var(--yo-brass);
+  border-radius: var(--radius-sm);
+  background-size: 200% 200%;
+  image-rendering: pixelated;
+}
+.yo-select {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--input);
+  background: var(--card);
+  padding: 0.32rem 0.5rem;
+  font-size: var(--text-sm);
+}
+.yo-phone[role='dialog'] {
+  inset: auto 1rem 1rem auto;
+  height: min(46rem, calc(100dvh - 3.5rem));
+  width: min(27rem, calc(100vw - 2rem));
+  max-width: none;
+  border-radius: var(--radius-2xl);
+  border: 5px solid var(--yang-ink);
+  outline: 2px solid var(--yo-brass);
+  overflow: hidden;
+  background: var(--background);
+}
+.yo-phone-cap {
+  padding: 0.2rem 0.65rem 0.4rem 0.85rem;
+}
+.yo-dial {
+  justify-content: space-evenly;
+  padding: 0.35rem 0.4rem 0.55rem;
+  border-bottom: 0;
+  border-top: 1px solid var(--yo-brass);
+}
+.yo-dial button {
+  display: grid;
+  place-items: center;
+  gap: 0.18rem;
+  flex: 1;
+  min-height: 3.1rem;
+  padding: 0.3rem;
+  font-size: var(--text-xs);
+  color: inherit;
+  border-radius: var(--radius-lg);
+}
+.yo-dial button:hover {
+  outline: 1px solid var(--yo-brass);
+}
+.yo-contact,
+.yo-chat-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.66rem 0.4rem;
+  font-size: var(--text-sm);
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.yo-chat-row {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  padding: 0.5rem;
+}
+.yo-contact:where(button):hover,
+.yo-contact:has(> button:hover),
+.yo-chat-row:is(:hover, [aria-pressed='true']) {
+  background: var(--accent);
+}
+.yo-stamp {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--yo-brass);
+  width: 2.3rem;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  color: var(--yang-gold);
+  background: var(--yang-ink);
+}
+.yo-app {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.4rem;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.yo-app > button:first-child {
+  flex-direction: column;
+  padding: 0.35rem;
+  width: 100%;
+}
+.yo-app:has(> button:hover) {
+  border-color: var(--yo-brass);
+  background: var(--accent);
+}
+.yo-app:nth-child(3n + 2) .yo-stamp {
+  background: var(--yo-night);
+}
+.yo-app:nth-child(3n + 3) .yo-stamp {
+  background: var(--yang-gold);
+  color: var(--yang-ink);
+}
+.yo-alert {
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid var(--yo-brass);
+  border-radius: var(--radius-md);
+  padding: 0.6rem;
+  font-size: var(--text-sm);
+}
+.yo-list {
+  width: clamp(12rem, 20cqw, 17rem);
+  background: var(--card);
+  border-right: 1px solid var(--border);
+}
+.yang-face::after {
+  position: absolute;
+  content: '';
+  right: -1px;
+  bottom: -1px;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid var(--card);
+  background: var(--muted-foreground);
+  border-radius: 50%;
+}
+.yang-face[data-state='busy']::after {
+  background: var(--yang-gold);
+}
+.yang-face[data-state='blocked']::after {
+  background: var(--destructive);
+}
+.yang-face[data-state='idle']::after {
+  background: var(--status-success);
+}
+.yo-desk-title,
+.yo-chat-foot {
+  background: var(--card);
+}
+.yo-display {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--card),
+    var(--card) 10px,
+    var(--muted) 10px,
+    var(--muted) 11px
+  );
+}
+@keyframes yo-ring {
+  0%,
+  5%,
+  10%,
+  100% {
+    rotate: 0deg;
+  }
+  2%,
+  7% {
+    rotate: -6deg;
+  }
+  4%,
+  9% {
+    rotate: 6deg;
+  }
+}
+@container office (max-width:820px) {
+  .yo-list {
+    width: 11rem;
+  }
+  .yo-gallery > div:first-child {
+    width: 11rem;
+  }
+}
+@container office (max-width:670px) {
+  .yo-list {
+    display: none;
+  }
+  .yo-gallery {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .yo-gallery > div:first-child {
+    width: 100%;
+    max-height: 10rem;
+    flex-shrink: 0;
+  }
+  .yo-gallery > div:last-child {
+    min-height: 19rem;
+  }
+  .yo-handset {
+    right: 0.5rem;
+    bottom: 0.7rem;
+    padding: 0.4rem;
+  }
+  .yo-handset span,
+  .yo-compass button + button {
+    display: none;
+  }
+  .yo-push {
+    max-width: 52%;
+  }
+  .yo-arrival {
+    top: 3.5rem;
+    right: 0.6rem;
+    max-width: 75%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yo-handset:has(.yo-number) {
+    animation: none;
+  }
+}

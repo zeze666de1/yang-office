@@ -1,3 +1,4 @@
+import { DESKTOP_PROTOCOL } from '../../shared/app-lifecycle/identity/app-identity'
 import {
   formatBotAccessRequestDeepLink,
   formatBotDeepLink,
@@ -133,11 +134,11 @@ export class DeepLinkState {
     const accessRequest = this.consumeAccessRequest()
     const botShareId = this.consumeBotShare()
     return [
-      ...(shareId ? [`orca://skills/share/${shareId}`] : []),
+      ...(shareId ? [`${DESKTOP_PROTOCOL}://skills/share/${shareId}`] : []),
       ...(bot ? [formatBotDeepLink(bot)] : []),
       ...connectorLinks.map(formatConnectorLinkDeepLink),
       ...(accessRequest ? [formatBotAccessRequestDeepLink(accessRequest)] : []),
-      ...(botShareId ? [`orca://bots/share/${botShareId}`] : [])
+      ...(botShareId ? [`${DESKTOP_PROTOCOL}://bots/share/${botShareId}`] : [])
     ]
   }
 }

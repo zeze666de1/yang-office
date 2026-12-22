@@ -1,0 +1,341 @@
+/* Keep the native frame, pane, tab and sidebar geometry. Detached windows, custom
+   themes and transparent materials have their own chrome and contrast rules. */
+@media (forced-colors: none) {
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background]) {
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      ),
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      )
+      ~ [data-orca-status-bar] {
+      --yw-paper: var(--yang-parchment);
+      --yw-ink: var(--yang-ink);
+      --yw-trim: color-mix(in srgb, var(--yo-brass) 49%, var(--sidebar-border));
+      --yw-wash: color-mix(in srgb, var(--yang-gold) 28%, transparent);
+      --yw-shadow: color-mix(in srgb, var(--yang-ink) 12%, transparent);
+      --yw-frame: color-mix(in srgb, var(--yw-paper) 46%, var(--worktree-sidebar));
+      --shell-frame: var(--yw-frame);
+    }
+    &.dark
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      ),
+    &.dark
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      )
+      ~ [data-orca-status-bar] {
+      --yw-paper: var(--yang-ink);
+      --yw-ink: var(--yang-parchment);
+      --yw-wash: color-mix(in srgb, var(--yang-gold) 15%, transparent);
+    }
+
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      ) {
+      &
+        :is(
+          .titlebar,
+          .titlebar-left-floating,
+          [data-tab-group-strip-id],
+          [data-right-sidebar-panel-column]
+        ) {
+        border-bottom-color: var(--yw-trim);
+      }
+      & [data-app-left-column]:not([data-sidebar-tinted]) {
+        --worktree-sidebar: var(--yw-frame);
+        --worktree-sidebar-active: var(--yw-wash);
+        --worktree-sidebar-active-border: var(--yw-trim);
+        --worktree-sidebar-section-divider: var(--yw-trim);
+        --worktree-sidebar-foreground: var(--yw-ink);
+      }
+      &
+        [data-app-left-column]:not([data-sidebar-tinted])
+        :is([data-left-column-list], .titlebar-left) {
+        border-color: var(--yw-trim);
+      }
+      & .titlebar-icon-button[aria-label='回办公楼'] {
+        color: var(--yang-gold);
+        background: var(--yang-ink);
+        border-radius: var(--radius-sm);
+        box-shadow:
+          inset 0 0 0 1px var(--yo-brass),
+          0 1px var(--yo-brass);
+      }
+      & .titlebar-icon-button[aria-label='回办公楼']:is(:hover, [aria-pressed='true']),
+      & [data-app-rail-item]:is([aria-current='page'], [aria-pressed='true']),
+      &[data-yang-shell='terminal'] [data-app-rail-item='workspaces'][aria-expanded='true'] {
+        color: var(--yang-ink);
+        background: var(--yang-gold);
+      }
+      & .titlebar-icon-button[aria-label='回办公楼']:focus-visible {
+        outline: 2px solid var(--yw-ink);
+        outline-offset: 1px;
+      }
+      & [data-right-sidebar-open],
+      & [data-workspace-shell-content] {
+        border-color: var(--yw-trim);
+      }
+      &
+        [data-tab-group-strip-id]
+        [data-tab-id][data-active='true']:not([data-unfocused-split-group] *) {
+        --tab-active: color-mix(in srgb, var(--yang-gold) 24%, var(--tab-active-base));
+        border-color: var(--yw-trim);
+        border-bottom-color: var(--yo-brass);
+      }
+      & [data-orca-explorer-shell] {
+        background-color: color-mix(in srgb, var(--yw-paper) 30%, var(--sidebar));
+      }
+      & [data-explorer-toolbar] {
+        background-color: var(--yw-frame);
+        box-shadow: inset 0 -1px var(--yw-trim);
+      }
+      & [data-file-explorer-row][data-selected='true'] {
+        background-image: linear-gradient(to right, var(--yo-brass) 2px, var(--yw-wash) 2px);
+      }
+      & [data-file-explorer-row] > :is(.lucide-folder, .lucide-folder-open) {
+        color: color-mix(in srgb, var(--yw-ink) 68%, var(--yo-brass));
+        fill: color-mix(in srgb, var(--yang-gold) 54%, transparent);
+      }
+      &
+        [data-bot-sidebar-entry]
+        [data-worktree-card-surface]
+        span[aria-hidden].overflow-hidden.size-8,
+      &
+        [data-bot-sidebar-entry]
+        [data-worktree-card-surface]
+        span[aria-hidden].overflow-hidden.size-full {
+        box-shadow:
+          0 0 0 1px var(--yw-trim),
+          0 2px var(--yw-shadow);
+      }
+      &
+        [data-native-chat-composer-scope]
+        .native-chat-composer-card:not(.native-chat-composer-glow) {
+        border-color: color-mix(in srgb, var(--yo-brass) 48%, var(--chat-composer-border));
+        box-shadow: 0 2px var(--yw-shadow);
+      }
+      &
+        [data-native-chat-composer-scope]
+        .native-chat-composer-card:not(.native-chat-composer-glow):focus-within {
+        border-color: var(--yo-brass);
+      }
+    }
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      )
+      ~ [data-orca-status-bar] {
+      box-shadow: inset 0 1px var(--yw-trim);
+      background-image: linear-gradient(to right, var(--yw-wash), transparent 20%);
+    }
+  }
+
+  .app-shell-frame[data-yang-shell='office'] .yo-desk[data-office-desk='chat'] {
+    & .yo-chat-row[aria-pressed='true'] {
+      box-shadow:
+        inset 3px 0 var(--yo-brass),
+        inset 0 0 0 1px var(--border);
+    }
+    & .yo-chat-row[aria-pressed='true'] .truncate:first-child {
+      font-weight: 600;
+    }
+    & .yang-face,
+    & .yo-chat-foot [data-form] {
+      border-radius: var(--radius-lg, var(--radius));
+      background-image: linear-gradient(155deg, var(--background), var(--secondary));
+      box-shadow:
+        0 0 0 1px var(--border),
+        0 2px var(--border);
+    }
+    & .yang-face[data-state='idle']::after {
+      background: var(--status-success);
+    }
+    & .yo-chat-foot > button:first-child:hover {
+      color: var(--muted-foreground);
+    }
+  }
+}
+
+@media (forced-colors: none) {
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background]) {
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      ) {
+      & [data-app-left-column]:not([data-sidebar-tinted]) nav:has([data-app-rail-item]) {
+        background: linear-gradient(90deg, var(--yang-ink), var(--yo-lacquer) 54%, var(--yang-ink));
+        box-shadow: inset -2px 0 var(--yo-brass);
+      }
+      & [data-app-left-column]:not([data-sidebar-tinted]) [data-app-rail-item] {
+        color: var(--yang-parchment);
+        border-radius: var(--radius-md);
+        background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+        box-shadow:
+          inset 0 1px color-mix(in srgb, var(--yo-aqua) 45%, transparent),
+          0 2px var(--yang-ink);
+        &:is(:hover, [aria-current='page'], [aria-pressed='true'], [aria-expanded='true']) {
+          color: var(--yang-ink);
+          background: linear-gradient(var(--yang-gold), var(--yo-orange));
+          box-shadow:
+            inset 0 1px var(--yang-parchment),
+            0 2px var(--yo-oak);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--yo-aqua);
+          outline-offset: 2px;
+        }
+      }
+      &
+        :is(
+          .titlebar-icon-button,
+          [data-app-rail-item],
+          [data-explorer-toolbar] button
+        ):active:enabled {
+        filter: brightness(0.85);
+        box-shadow: inset 0 2px var(--yw-shadow);
+      }
+      & :is([data-sidebar-content-shell], [data-orca-explorer-shell], [data-settings-sidebar]) {
+        font-family: var(--yo-body);
+        background-image: var(--yo-page-texture);
+      }
+      & [data-tab-group-strip-id] {
+        background-image: linear-gradient(var(--yw-frame), transparent);
+      }
+      & [data-tab-group-strip-id] [data-tab-id][data-active='true'] {
+        box-shadow: inset 0 2px var(--yo-brass);
+      }
+      & :is([data-sidebar-projects-list], [data-settings-sidebar]) {
+        border-color: var(--yw-trim);
+      }
+      & [data-orca-explorer-shell] [data-file-explorer-row]:hover {
+        background-color: var(--yw-wash);
+      }
+      & .settings-view-shell {
+        --text-xs: 0.8125rem;
+        --text-sm: 0.9375rem;
+        --card: color-mix(in srgb, var(--yw-paper) 28%, var(--background));
+        --border: var(--yw-trim);
+        --accent: color-mix(in srgb, var(--yw-paper) 76%, var(--background));
+        --accent-foreground: var(--yw-ink);
+        background: var(--yw-frame);
+        font-family: var(--yo-body);
+        color: var(--yw-ink);
+        & [data-settings-card] > header {
+          box-shadow: inset 0 -1px var(--yw-trim);
+          background: linear-gradient(115deg, var(--yw-frame), var(--card));
+        }
+        & .settings-content-scroll {
+          background: var(--yo-page-texture), var(--card);
+        }
+        & [data-settings-group-heading] {
+          display: flex;
+          gap: 0.45rem;
+          align-items: center;
+          &::before {
+            content: '';
+            flex: none;
+            width: 0.65rem;
+            height: 0.65rem;
+            background: var(--yo-orange);
+            box-shadow: inset 0 0 0 2px var(--yang-gold);
+            rotate: 45deg;
+          }
+        }
+        & [data-settings-sidebar] {
+          background-color: var(--yw-frame);
+        }
+        & [data-settings-sidebar] [aria-current='page'] {
+          background: linear-gradient(120deg, var(--yo-lacquer), var(--yang-ink));
+          color: var(--yang-parchment);
+          box-shadow: inset 3px 0 var(--yang-gold);
+        }
+        & [data-settings-group-card] {
+          border-color: var(--yw-trim);
+          box-shadow: 0 2px var(--yw-trim);
+          background-color: var(--background);
+        }
+        & :is([data-slot='select-trigger'], [data-slot='button'][data-variant='outline']):enabled {
+          background-image: linear-gradient(transparent, var(--yw-wash));
+          box-shadow: 0 1px var(--yw-trim);
+          &:active {
+            box-shadow: inset 0 2px var(--yw-trim);
+          }
+        }
+        & [role='switch'][data-state='checked'] {
+          background: var(--yo-lacquer);
+          box-shadow: 0 0 0 1px var(--yo-brass);
+        }
+      }
+    }
+    & .app-shell-frame[data-yang-shell='office'] .yo-desk[data-office-desk='chat'] {
+      & .yo-list {
+        background: var(--yo-page-texture), var(--card);
+        border-right: 2px solid var(--yo-edge);
+      }
+      & .yo-list > div {
+        border-radius: var(--radius-md);
+        padding: 0.25rem 0.45rem;
+        color: var(--yang-parchment);
+        background: linear-gradient(115deg, var(--yo-lacquer), var(--yang-ink));
+        box-shadow: 0 2px var(--yo-brass);
+        font-family: var(--yo-title);
+        font-weight: 720;
+        font-size: var(--text-base, 1rem);
+        & button {
+          color: var(--yang-gold);
+          font-family: var(--yo-body);
+          &:is(:hover, :focus-visible) {
+            background: var(--yang-gold);
+            color: var(--yang-ink);
+          }
+        }
+      }
+      & .yo-chat-row {
+        padding: 0.46rem 0.6rem;
+        &:hover {
+          background: var(--yo-wash);
+        }
+        &[aria-pressed='true'] {
+          background: linear-gradient(105deg, var(--secondary), var(--yo-wash));
+          box-shadow:
+            inset 4px 0 var(--yo-orange),
+            inset 0 0 0 1px var(--yo-brass),
+            0 2px var(--border);
+        }
+        &:focus-visible {
+          outline-offset: -2px;
+        }
+      }
+      & .yo-chat-foot {
+        background: linear-gradient(100deg, var(--card), var(--yo-wash));
+      }
+    }
+    & body:has(.app-shell-frame[data-yang-shell='office']) [data-sonner-toast][data-styled='true'] {
+      &[data-type='success'] {
+        border-inline-start: 4px solid var(--status-success);
+      }
+      &[data-type='error'] {
+        border-inline-start: 4px solid var(--destructive);
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 import { app } from 'electron'
+import { MANAGE_SHARED_ORCA_HOOKS } from '../../shared/app-lifecycle/identity/app-identity'
+import { desktopUserDataPath } from './profile-startup/desktop-user-data-path'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
 import { quitProcess } from './quit/process-quit-request'
@@ -214,17 +216,15 @@ export function configureDevUserDataPath(isDev: boolean): void {
     return
   }
 
-  if (!isDev) {
-    return
-  }
-  const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
-  if (overrideUserDataPath) {
-    // Why: run-electron-vite-dev.mjs resolves a per-worktree (or shared orca-dev) profile here; repros also pass isolated ones.
-    app.setPath('userData', overrideUserDataPath)
-    return
-  }
-  // Why: launches that bypass the dev runner still need a dev-only path, or they overwrite the packaged app's runtime pointer under userData and break the orca CLI.
-  app.setPath('userData', join(app.getPath('appData'), 'orca-dev'))
+  const override = app.commandLine.hasSwitch('user-data-dir')
+    ? app.getPath('userData')
+    : isDev
+      ? process.env.ORCA_DEV_USER_DATA_PATH
+      : undefined
+  app.setPath(
+    'userData',
+    desktopUserDataPath(isDev, app.getPath('appData'), resolvePackagedHome(), override)
+  )
 }
 
 function areSameE2EHomePath(left: string, right: string): boolean {
@@ -253,8 +253,7 @@ export function configureOrcaUserDataPathEnv(): void {
 
 export function shouldInstallManagedHooks(isDev: boolean): boolean {
   void isDev
-  // Codex hooks now target Orca-owned homes; retain installation until every agent has its own seam.
-  return true
+  return MANAGE_SHARED_ORCA_HOOKS
 }
 
 export function installDevParentDisconnectQuit(isDev: boolean): void {

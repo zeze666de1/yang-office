@@ -10,19 +10,20 @@ describe('Windows CLI PATH registration with quoted entries', () => {
     const root = mkdtempSync(join(tmpdir(), 'orca-cli-path-'))
     try {
       const localAppData = join(root, 'John Smith', 'Local')
-      const resourcesPath = join(localAppData, 'Programs', 'orca', 'resources')
-      const binDir = join(resourcesPath, 'bin')
+      const resourcesPath = join(localAppData, 'Programs', 'Yang Office', 'resources')
+      const binDir = join(resourcesPath, 'cli')
       mkdirSync(binDir, { recursive: true })
-      writeFileSync(join(binDir, 'orca.exe'), 'stub')
+      writeFileSync(join(binDir, 'yang-office.exe'), 'stub')
 
-      let registryPath = `"%LOCALAPPDATA%\\Programs\\orca\\resources\\bin\\";C:\\Tools`
+      const upstream = '"%LOCALAPPDATA%\\Programs\\orca\\resources\\bin"'
+      let registryPath = `"%LOCALAPPDATA%\\Programs\\Yang Office\\resources\\cli\\";${upstream};C:\\Tools`
       const written: [string, boolean][] = []
       const installer = new CliInstaller({
         platform: 'win32',
         isPackaged: true,
         resourcesPath,
         userDataPath: join(root, 'userData'),
-        execPath: join(root, 'Orca.exe'),
+        execPath: join(root, 'Yang Office.exe'),
         appPath: root,
         homePath: root,
         localAppDataPath: localAppData,
@@ -36,6 +37,8 @@ describe('Windows CLI PATH registration with quoted entries', () => {
       })
 
       expect(await installer.getStatus()).toMatchObject({
+        commandName: 'yang-office',
+        commandPath: join(binDir, 'yang-office.exe'),
         state: 'installed',
         pathConfigured: true
       })
@@ -43,10 +46,12 @@ describe('Windows CLI PATH registration with quoted entries', () => {
       await installer.install()
       expect(written).toEqual([])
 
-      registryPath = `"${binDir}";"C:\\Program Files\\Tools"`
+      registryPath = `"${binDir}";${upstream};"C:\\Program Files\\Tools"`
       await installer.remove()
       // The REG_EXPAND_SZ type must survive the write, or Windows stops expanding %VAR% entries.
-      expect(written).toEqual([['"C:\\Program Files\\Tools"', true]])
+      expect(written).toEqual([[`${upstream};"C:\\Program Files\\Tools"`, true]])
+      await installer.install()
+      expect(written[1]).toEqual([`${upstream};"C:\\Program Files\\Tools";${binDir}`, true])
     } finally {
       removeTreeSync(root)
     }

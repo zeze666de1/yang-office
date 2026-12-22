@@ -1,13 +1,13 @@
 import { getMainHttpClient } from '../../network/http-client'
-import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
+import { APP_RELEASES_URL, normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { compareVersions, isValidVersion } from './updater-fallback'
 import { raceWithAbort, type DatedReleaseTag } from './updater-release-delay'
 import { FETCH_TIMEOUT_MS } from './updater-release-readiness'
 
-const ATOM_FEED_URL = 'https://github.com/stablyai/orca/releases.atom'
+const ATOM_FEED_URL = `${APP_RELEASES_URL}.atom`
 // Atom includes stable and prerelease tags without channel filtering.
 const ENTRY_RE = /<entry>([\s\S]*?)<\/entry>/g
-const TAG_HREF_RE = /href="https:\/\/github\.com\/stablyai\/orca\/releases\/tag\/([^"]+)"/
+const TAG_HREF_PREFIX = `href="${APP_RELEASES_URL}/tag/`
 const ENTRY_UPDATED_RE = /<updated>([^<]+)<\/updated>/
 // Why: the feed is ~3 MB uncompressed and GitHub can take seconds to render it, so a total 5 s
 // deadline failed slow links mid-body (#55015). Only a body stall fails fast; retries and the
@@ -91,10 +91,16 @@ async function fetchReleaseFeedOnce(deadline: AbortSignal): Promise<DatedRelease
 function parseReleaseFeed(body: string): DatedReleaseTag[] {
   const tags: DatedReleaseTag[] = []
   for (const entry of body.matchAll(ENTRY_RE)) {
-    const tag = entry[1].match(TAG_HREF_RE)?.[1]
-    if (!tag) {
+    const href = entry[1].indexOf(TAG_HREF_PREFIX)
+    if (href === -1) {
       continue
     }
+    const start = href + TAG_HREF_PREFIX.length
+    const end = entry[1].indexOf('"', start)
+    if (end <= start) {
+      continue
+    }
+    const tag = entry[1].slice(start, end)
     const version = normalizeTagToVersion(tag)
     if (isValidVersion(version)) {
       const releasedAt = Date.parse(entry[1].match(ENTRY_UPDATED_RE)?.[1] ?? '')

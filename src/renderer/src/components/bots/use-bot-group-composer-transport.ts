@@ -9,7 +9,6 @@ import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client
 import { BOTS_GROUP_ATTACHMENTS_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import type { Bot } from '../../../../shared/bot-types'
 import { botFailure, botFailureText } from '../../../../shared/bots/bot-failure-copy'
-import { botGroupQuotedReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import {
   discardBotItemPendingUpload,
@@ -23,6 +22,13 @@ import type { NativeChatStructuredComposerTransport } from '../native-chat/compo
 import { useNativeChatHostOutageTexts } from '../native-chat/host-access/use-native-chat-host-send-gate'
 import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '../native-chat/drafts/native-chat-draft-scope'
 import { botErrorText } from './bot-presentation'
+import {
+  addressedGroupDraft,
+  groupPost,
+  NO_ROOM_OPTIONS,
+  type BotGroupRoomTools,
+  type RoomRouting
+} from './bot-group-room-tools'
 import type { BotGroupSession } from './BotGroupSessionReader'
 import { useBotHostLabel } from './use-bot-host-label'
 import {
@@ -31,16 +37,13 @@ import {
   settlePendingDecision
 } from './bot-group-pending-post'
 
-const NO_OPTIONS: NativeChatStructuredComposerTransport['optionsSurface'] = {
-  getSnapshot: () => [],
-  subscribe: () => () => {},
-  setOption: async () => ({ snapshot: [] }),
-  invokeAction: async () => ({ snapshot: [] })
-}
-
 export function useBotGroupComposerTransport(props: {
   roomId: string
   threadId: string | undefined
+  followUps?: 'queue' | 'steer'
+  routing?: RoomRouting
+  room?: Pick<BotGroupRoomTools, 'messages' | 'sessions'>
+  recoverPost?: (messageId: string) => Promise<BotGroupMessage | undefined>
   group: BotGroup | undefined
   /** The room's members on its host, whom a quoted reply addresses. */
   bots: readonly Bot[]
@@ -51,9 +54,10 @@ export function useBotGroupComposerTransport(props: {
 }) {
   const { roomId, threadId, group, bots, chosen, onSent, onError, onSubmitted } = props
   const t = useTranslate()
-  const followUps = useAppStoreKey('settings', (settings) =>
+  const defaultFollowUps = useAppStoreKey('settings', (settings) =>
     settings ? (settings.botFollowUps ?? 'steer') : undefined
   )
+  const followUps = props.followUps ?? defaultFollowUps
   const [pendingPost, setPendingPost] = useState<BotGroupPendingPost | null>(null)
   const activeRef = useRef<PendingUploadControl | null>(null)
   const suppressNextSyntheticErrorRef = useRef(false)
@@ -108,27 +112,29 @@ export function useBotGroupComposerTransport(props: {
     text: string,
     images: readonly string[]
   ): Promise<boolean> => {
+    type Sent = { message: BotGroupMessage }
+    let message: BotGroupMessage | undefined
+    let sent = false
     try {
-      const { message } = await callBotRpc<{ message: BotGroupMessage }>(
-        sendGroup,
-        'bots.groups.send',
-        {
-          groupId: sendGroup.id,
-          threadId: sendThreadId,
-          revision: sendGroup.revision,
-          messageId,
-          followUps,
-          text,
-          ...(images.length > 0 ? { images } : {})
-        }
-      )
-      onSent(message)
-      onError(null)
-      return true
+      const body = props.routing ? await props.routing.prepare(sendGroup, text, props.room) : text
+      if (activeRef.current?.id !== messageId) {
+        return false
+      }
+      const post = groupPost(sendGroup, sendThreadId, messageId, body, images, followUps)
+      sent = true
+      message = (await callBotRpc<Sent>(sendGroup, 'bots.groups.send', post)).message
     } catch (error) {
-      onError(botErrorText(error))
-      return false
+      if (sent) {
+        message = await props.recoverPost?.(messageId).catch(() => undefined)
+      }
+      if (!message || activeRef.current?.id !== messageId) {
+        onError(botErrorText(error))
+        return false
+      }
     }
+    onSent(message)
+    onError(null)
+    return true
   }
 
   const target = group ? botTarget(group) : null
@@ -179,14 +185,14 @@ export function useBotGroupComposerTransport(props: {
       : {}),
     capturePresentation: chosen?.capturePresentation ?? (() => () => true),
     addressReply: (text, botId) => {
-      const sent = group && botId ? botGroupQuotedReplyDraft(botId, text, group, bots) : text
+      const sent = group ? addressedGroupDraft(group, bots, text, botId, props.routing) : text
       return sent === null
         ? { error: botFailureText(botFailure('groupMentionAmbiguous'), t) }
         : { text: sent }
     },
     acceptsImages,
     worktreeId: group && folderWorkspaceKey(group.folderWorkspaceId),
-    optionsSurface: chosen?.optionSurface ?? NO_OPTIONS,
+    optionsSurface: chosen?.optionSurface ?? NO_ROOM_OPTIONS,
     optionSnapshot: chosen?.optionSnapshot ?? [],
     sendOut,
     ...(sendBlockedReason !== null ? { sendBlockedReason } : {}),

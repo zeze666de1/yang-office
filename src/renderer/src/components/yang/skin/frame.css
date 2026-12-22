@@ -1,0 +1,120 @@
+@import '../illustration/tower.css';
+
+/* Portalled above the office. Even at minimum height the lift close button
+   must sit below the Windows close button. */
+:root.native-shell .yo-map[data-slot='dialog-content'] {
+  top: calc(50% + var(--window-controls-height, 0px) / 2);
+  max-height: calc(100dvh - var(--window-controls-height, 0px) - 1rem);
+}
+
+/* Keep Electron's 36px drag row, menu and overlay spacers. The workspace
+   uses the same colour logo, but needs its original 30px slot beside tabs. */
+@media (forced-colors: none) {
+  :root.native-shell:not([data-plugin-app-theme], [data-window-material], [data-theme-background]) {
+    &
+      .app-shell-frame:is(
+        [data-yang-shell='office'],
+        [data-yang-shell='terminal'],
+        [data-yang-shell='settings']
+      )
+      :is(.titlebar, .titlebar-left)
+      .titlebar-logo {
+      height: 22px;
+      margin: 0 2px 0 6px;
+      opacity: 1;
+      filter: none;
+
+      & + .titlebar-icon-button {
+        color: var(--yw-ink);
+        background: var(--yw-wash);
+        box-shadow: inset 0 0 0 1px var(--yw-trim);
+
+        & svg {
+          stroke-width: 3;
+        }
+        &:hover:enabled {
+          color: var(--yang-ink);
+          background: var(--yang-gold);
+        }
+        &:focus-visible {
+          outline: 2px solid var(--yw-ink);
+          outline-offset: 1px;
+        }
+      }
+    }
+
+    &.dark .app-shell-frame[data-yang-shell='office'] {
+      --yo-sky: linear-gradient(var(--yang-ink), #244f84 55%, #538dc2);
+    }
+
+    & .app-shell-frame[data-yang-shell='office'] > div > .titlebar:has(.titlebar-logo) {
+      /* The native controls take the root frame colour, not the tinted office card. */
+      --yo-sky-end: calc(100% - var(--window-controls-width, 0px));
+      position: relative;
+      background:
+        linear-gradient(
+          90deg,
+          transparent calc(var(--yo-sky-end) - 10rem),
+          var(--worktree-sidebar) var(--yo-sky-end)
+        ),
+        var(--yo-sky, linear-gradient(#65bafa, #a4e5ff 55%, #fff9d8 96%));
+      box-shadow: inset 0 -1px var(--yo-brass);
+
+      &::after {
+        --yo-sky-start: calc(var(--window-controls-leading-width, 0px) + 9.5rem);
+        content: '';
+        position: absolute;
+        inset: auto var(--window-controls-width, 0px) -1px var(--yo-sky-start);
+        margin-inline: auto;
+        width: clamp(0px, var(--yo-sky-end) - var(--yo-sky-start), 284px);
+        aspect-ratio: 8.35;
+        background: var(--ga-map-roof);
+        pointer-events: none;
+      }
+
+      & .titlebar-logo {
+        height: 30px;
+        margin: 0 5px 0 10px;
+      }
+
+      & .titlebar-logo + .titlebar-icon-button {
+        height: 26px;
+        padding: 0 7px;
+        gap: 4px;
+        font: 680 var(--text-sm)/1 var(--yo-body);
+        color: var(--yang-ink);
+        background: linear-gradient(var(--yo-marble), var(--yang-parchment) 25%, var(--yang-gold));
+        border: 1px solid var(--yo-oak);
+        border-radius: var(--radius-sm);
+        box-shadow:
+          inset 0 1px white,
+          inset 0 -2px var(--yo-orange),
+          0 1px var(--yo-oak);
+
+        &::before {
+          content: attr(aria-label);
+          max-width: clamp(4rem, 100vw - 38rem, 8rem);
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        &:hover:enabled {
+          background: linear-gradient(
+            var(--yang-parchment),
+            var(--yang-gold) 56%,
+            var(--yo-orange)
+          );
+        }
+        &:focus-visible {
+          outline: 2px solid var(--yang-ink);
+          outline-offset: 1px;
+          box-shadow: 0 0 0 4px var(--yo-aqua);
+        }
+        &:active:enabled {
+          translate: 0 1px;
+          box-shadow: inset 0 2px var(--yo-brass);
+        }
+      }
+    }
+  }
+}

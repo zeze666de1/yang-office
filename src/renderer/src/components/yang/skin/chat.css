@@ -1,0 +1,475 @@
+/* Phone conversations live in a Radix sheet outside the office container. */
+@media (forced-colors: none) {
+  [data-cube-page='chat'] [data-office-chat] {
+    container: office / inline-size;
+  }
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background])
+    :is(
+      :where(.app-shell-frame[data-yang-shell='office']) .yo-desk[data-office-desk='chat'],
+      [data-slot='sheet-content'][data-cube-page='chat']
+    ) {
+    & .yo-chat-row {
+      padding-inline: 0.36rem;
+      gap: 0.42rem;
+    }
+    & .yo-list > div button,
+    & .yo-chat-foot button {
+      font-size: var(--text-xs);
+      font-weight: 620;
+    }
+    & [data-office-chat] {
+      --yo-room-wash: color-mix(in srgb, var(--yang-ink) 18%, transparent);
+      --yo-sun: color-mix(in srgb, var(--yang-parchment) 16%, transparent);
+      --yo-rail: linear-gradient(102deg, var(--yang-ink), var(--yo-lacquer) 60%, var(--yang-ink));
+      background: var(--yo-page-texture), var(--background);
+      & > div:first-child {
+        --yo-tool-size: 1.28rem;
+        padding-block: 0.33rem;
+        color: var(--yang-parchment);
+        background: var(--yo-rail);
+        box-shadow: inset 0 -2px var(--yo-brass);
+        border: 0;
+        & button:not([role='combobox']) {
+          font-weight: 630;
+          padding-inline: 0.52rem;
+          color: inherit;
+          box-shadow: none;
+          background: transparent;
+          border-color: transparent;
+          &:is(:hover, :focus-visible, [data-state='open']):enabled {
+            color: var(--yang-ink);
+            background: var(--yang-gold);
+          }
+          &:focus-visible {
+            outline: 2px solid var(--yo-aqua);
+          }
+        }
+        & button[data-variant='outline']:enabled {
+          background: linear-gradient(var(--yang-gold), var(--yo-orange));
+          box-shadow:
+            inset 0 1px var(--yang-parchment),
+            0 2px var(--yo-oak);
+          color: var(--yang-ink);
+        }
+        & [role='combobox'] {
+          height: 2rem;
+          font-weight: 680;
+          color: var(--yang-ink);
+          border-color: var(--yo-brass);
+          background: var(--yo-page-texture), var(--yang-parchment);
+          box-shadow:
+            inset 0 1px white,
+            0 2px var(--yo-oak);
+          &:focus-visible {
+            outline-color: var(--yo-aqua);
+          }
+        }
+      }
+      /* These rows may wrap when the recipient, goal, or action changes. */
+      &
+        [data-native-chat-root]
+        > .flex.flex-wrap.border-b:has(> span:is([title], [role='status'])) {
+        gap: 0.2rem;
+        padding-block: 0.21rem;
+        border: none;
+        background: var(--yo-page-texture), var(--card);
+        font: 550 max(0.875rem, var(--text-xs))/1.4 var(--yo-body);
+        & > span {
+          color: var(--foreground);
+        }
+        & > button {
+          height: auto;
+          min-height: 1.75rem;
+          padding: 0.18rem 0.45rem;
+          gap: 0.26rem;
+          font: inherit;
+          font-weight: 620;
+          border: 1px solid transparent;
+          border-radius: var(--radius-md);
+          background: transparent;
+          box-shadow: none;
+          color: var(--foreground);
+          &:is(:hover, :focus-visible, [data-state='open']):enabled {
+            border-color: var(--yo-brass);
+            background: var(--accent);
+          }
+          &[aria-pressed='true'] {
+            box-shadow: inset 0 -2px var(--yo-orange);
+            color: var(--yang-parchment);
+            background: var(--yo-lacquer);
+          }
+          &:active:enabled {
+            box-shadow: inset 0 2px var(--yo-brass);
+          }
+          &:disabled {
+            filter: grayscale(0.85);
+            opacity: 0.68;
+          }
+        }
+        &:has(> span[role='status']) {
+          background: var(--yo-wash);
+          box-shadow: inset 0 -2px var(--yo-edge);
+          padding-block: 0.23rem;
+        }
+      }
+      @container office (width < 62rem) {
+        &
+          [data-native-chat-root]
+          > .flex.flex-wrap.border-b:has(> span:is([title], [role='status'])) {
+          --yo-tool-size: 1.04rem;
+          gap: 0.09rem;
+          font-size: max(0.8125rem, var(--text-xs));
+          padding-inline-start: 0.4rem;
+          & > button {
+            padding-inline: 0.18rem;
+            gap: 0.12rem;
+          }
+        }
+      }
+      &
+        [data-native-chat-root]:has(.pane-title-bar[data-chromeless] .pane-title-actions)
+        > .flex.flex-wrap.border-b:has(> span[title]) {
+        padding-inline-end: 5.75rem;
+      }
+      & .pane-title-bar[data-chromeless] .pane-title-actions {
+        padding-inline-end: 0.3rem;
+        translate: 0 0.3rem;
+        & button {
+          width: 1.5rem;
+          height: 1.5rem;
+          padding: 0;
+          color: var(--foreground);
+          & svg {
+            width: 0.95rem;
+            height: 0.95rem;
+          }
+        }
+      }
+      & [data-bot-group] {
+        --yo-picture: url('../../../../../../resources/yang/scene/lobby.png');
+      }
+      & .native-chat-empty-state,
+      & [data-bot-group] [data-native-chat-scroll]:has(.py-12.text-center > h2),
+      & > div:nth-child(2) > .text-center:has(> p[role='status']) {
+        background:
+          linear-gradient(160deg, var(--yo-sun), var(--yo-room-wash)),
+          var(--yo-picture) center 50% / cover;
+      }
+      & [data-bot-group] [data-native-chat-transcript-column]:has(> .py-12.text-center > h2) {
+        min-height: 100%;
+        justify-content: safe center;
+        padding-block: 1rem;
+      }
+      & .native-chat-empty-state-content,
+      & [data-bot-group] .py-12.text-center:has(> h2),
+      & > div:nth-child(2) > .text-center:has(> p[role='status']) > p {
+        width: fit-content;
+        min-width: min(19rem, 90%);
+        max-width: min(29rem, 90%);
+        margin: auto;
+        padding: 1rem 2.2rem 1.25rem;
+        gap: 0.4rem;
+        background-color: var(--yang-parchment);
+        color: var(--yang-ink);
+        border: solid transparent;
+        border-width: 0;
+        border-image: url('../../../../../../resources/yang/interface/scroll.png') 122 124 fill /
+          14px / 2px stretch;
+        box-shadow:
+          0 4px 0 -1px var(--yo-oak),
+          0 6px 18px var(--yang-ink);
+        text-wrap: pretty;
+        overflow-wrap: anywhere;
+      }
+      & .native-chat-empty-state-icon:has(.yang-portrait) {
+        line-height: 0;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 50% 85%,
+          var(--yo-aqua),
+          var(--yo-lacquer) 71%,
+          var(--yang-ink)
+        );
+        box-shadow:
+          0 0 0 2px var(--yo-oak),
+          0 0 0 4px var(--yang-gold),
+          0 2px 0 4px var(--yo-oak);
+        padding: 0.22rem;
+        margin-block: 0.25rem 0.45rem;
+      }
+      @container native-chat-empty-state (height < 12rem) {
+        & .native-chat-empty-state-content {
+          padding-block: 0.72rem;
+          gap: 0.15rem;
+        }
+      }
+      & [data-bot-group] .py-12.text-center > h2::before {
+        content: '';
+        display: block;
+        margin: 0 auto 0.25rem;
+        width: 4.6rem;
+        aspect-ratio: 1;
+        background: var(--yo-icon-group);
+        filter: drop-shadow(0 2px 0 var(--yang-gold));
+      }
+      & .native-chat-empty-state-content > p:first-of-type,
+      & [data-bot-group] .py-12.text-center > h2 {
+        font: 750 max(1.125rem, var(--text-sm))/1.45 var(--yo-title);
+        color: var(--yang-ink);
+      }
+      & .native-chat-empty-state-content > p + p,
+      & [data-bot-group] .py-12.text-center > h2 + p {
+        font: 490 max(0.9375rem, var(--text-sm))/1.57 var(--yo-body);
+        color: var(--yo-lacquer);
+      }
+      & [data-native-chat-scroll]:not(:has(.py-12.text-center > h2)) {
+        background-image:
+          linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--yo-brass) 7%, transparent),
+            transparent 15% 85%,
+            color-mix(in srgb, var(--yo-brass) 7%, transparent)
+          ),
+          var(--yo-page-texture);
+      }
+      & [data-native-chat-scroll] .bg-chat-user-surface {
+        color: var(--foreground);
+        border-color: var(--yo-edge);
+        border-radius: var(--radius-md);
+        background: linear-gradient(var(--card), var(--yo-wash));
+        box-shadow:
+          inset 3px 0 var(--yo-brass),
+          0 1px var(--yo-edge);
+      }
+      & [data-native-chat-scroll] .native-chat-markdown,
+      & [data-native-chat-prompt-editor] {
+        font-family: var(--yo-body);
+        font-size: max(0.9375rem, 1em);
+        line-height: 1.65;
+      }
+      & [data-composer-field] {
+        background: var(--yo-page-texture), linear-gradient(var(--card), var(--yo-cut));
+        box-shadow: inset 0 2px var(--yo-brass);
+      }
+      & .native-chat-composer-card:not(.native-chat-composer-glow) {
+        border-radius: 0.4rem;
+        border-color: var(--yo-brass);
+        border-image: url('../../../../../../resources/yang/interface/input.png') 182 128 / 7px
+          6px / 0 stretch;
+        background: var(--yo-page-texture), var(--card);
+        box-shadow: 0 2px var(--yo-edge);
+        &:focus-within {
+          outline: 2px solid var(--yo-lacquer);
+          outline-offset: 1px;
+          box-shadow:
+            0 0 0 1px var(--yo-aqua),
+            0 4px var(--yo-brass);
+        }
+      }
+      & [data-native-chat-prompt-editor] > p.is-editor-empty::before {
+        color: var(--muted-foreground);
+        font-family: var(--yo-body);
+        font-weight: 460;
+        font-size: max(0.9375rem, var(--text-sm));
+      }
+      & [data-composer-control] button[data-size='xs'],
+      & [data-notice-kind] > div,
+      & [data-notice-kind] button {
+        font-family: var(--yo-body);
+        font-size: max(0.8125rem, var(--text-xs));
+      }
+      & [data-notice-kind='error'] {
+        box-shadow: inset 3px 0 var(--destructive);
+      }
+      & :is([data-composer-control='art'], [data-composer-control='attach']) button {
+        border-radius: 0.45rem;
+        background: linear-gradient(var(--card), var(--yo-wash));
+        box-shadow:
+          inset 0 0 0 1px var(--yo-edge),
+          0 2px var(--yo-edge);
+        &:hover:enabled {
+          background: var(--yang-gold);
+        }
+      }
+      & :is([data-composer-control], .pane-title-actions) button:active:enabled,
+      & [data-variant='composer-primary']:active:enabled {
+        filter: brightness(0.85);
+        box-shadow: inset 0 2px var(--yo-edge);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        &
+          :is(
+            [data-composer-control],
+            .pane-title-actions,
+            [data-native-chat-root] > .flex.flex-wrap.border-b
+          )
+          button:active:enabled,
+        & [data-variant='composer-primary']:active:enabled {
+          translate: 0 2px;
+        }
+      }
+      & [data-variant='composer-primary']:has(.lucide-arrow-up) {
+        color: var(--yang-parchment);
+        background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+        box-shadow:
+          inset 0 1px var(--yo-aqua),
+          0 2px var(--yo-oak);
+        &:enabled:hover {
+          filter: brightness(1.22);
+        }
+        &:disabled {
+          filter: grayscale(0.8);
+          opacity: 0.6;
+        }
+      }
+    }
+  }
+}
+
+/* A short phone sheet keeps the real editor and message list. At the desktop
+   minimum the conversation can scroll as a whole instead of losing the timeline. */
+[data-cube-page='chat'] {
+  & :has(> [data-office-chat]) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  & [data-office-chat] {
+    min-height: 17rem;
+  }
+  & [data-native-chat-root] > div:has([data-native-chat-scroll]) {
+    min-height: 4rem;
+  }
+}
+
+@media (height < 42rem) {
+  :root .yo-paper[data-slot='sheet-content'][data-cube-page='chat'] [data-office-chat] {
+    & [data-native-chat-root] > .flex.flex-wrap.border-b:has(> span[role='status']) {
+      padding-block: 0.15rem;
+      & > .h-0.w-full[aria-hidden] {
+        width: 0;
+      }
+    }
+    & [data-bot-group] [data-native-chat-transcript-column]:has(> .py-12.text-center > h2) {
+      padding-block: 0.16rem;
+    }
+    & [data-bot-group] .py-12.text-center:has(> h2) {
+      padding: 0.42rem 1.2rem;
+      & > h2,
+      & > h2 + p {
+        display: inline;
+        font-size: 0.875rem;
+        line-height: 1.45;
+        margin: 0;
+      }
+      & > h2::before {
+        display: inline-block;
+        vertical-align: middle;
+        width: 1.45rem;
+        margin: 0 0.4rem 0 0;
+      }
+      & > h2 {
+        margin-right: 0.5rem;
+      }
+    }
+    & [data-native-chat-dock] {
+      padding-block-start: 0.22rem;
+    }
+    & .native-chat-composer-gutter {
+      padding-block: 0.36rem;
+    }
+    & [data-native-chat-prompt-editor] {
+      min-height: 2.2rem;
+    }
+  }
+}
+
+/* Radix mounts the palette outside .yo-paper. Scope the treatment to the
+   matching open conversation controls, leaving unrelated native menus alone. */
+@media (forced-colors: none) {
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background]) {
+    &
+      body:has(
+        :is(.yo-desk, [data-cube-page='chat'])
+          [data-office-chat]
+          [data-native-chat-root]
+          > .flex.flex-wrap.border-b
+          > [data-slot='popover-trigger'][data-state='open']
+      )
+      [data-slot='popover-content']:not([data-yo-portal]),
+    &
+      body:has(
+        :is(.yo-desk, [data-cube-page='chat'])
+          [data-office-chat]
+          > div:first-child
+          > [data-slot='select-trigger'][data-state='open']
+      )
+      [data-slot='select-content'] {
+      --text-sm: 0.9375rem;
+      --text-xs: 0.8125rem;
+      --accent: color-mix(in srgb, var(--yang-gold) 34%, var(--background));
+      --ring: var(--yo-lacquer);
+      text-wrap: pretty;
+      padding: 0.9rem;
+      font-family: var(--yo-body);
+      background:
+        var(--yo-page-texture), color-mix(in srgb, var(--yang-gold) 9%, var(--background));
+      border-image: url('../../../../../../resources/yang/interface/scroll.png') 122 124 / 11px / 0
+        stretch;
+      box-shadow:
+        0 2px var(--yo-oak),
+        0 6px 20px color-mix(in srgb, var(--yang-ink) 28%, transparent);
+      & [data-slot='select-item'] {
+        min-height: 2rem;
+        color: var(--foreground);
+        &[data-state='checked'] {
+          background: var(--yo-lacquer);
+          color: var(--yang-parchment);
+          & svg {
+            color: var(--yang-gold);
+          }
+        }
+        &:focus-visible {
+          outline-offset: -2px;
+          outline: 2px solid var(--yo-brass);
+        }
+      }
+      & > strong:first-child {
+        font-size: 1rem;
+        font-weight: 720;
+      }
+      & :is(textarea, input) {
+        background: var(--background);
+        border-color: var(--yo-brass);
+      }
+      & [data-slot='button'] {
+        font-weight: 600;
+        min-height: 1.6rem;
+        &:is([data-variant='default'], [data-variant='outline']) {
+          background: linear-gradient(var(--yang-gold), var(--yo-orange));
+          color: var(--yang-ink);
+          border-color: var(--yo-brass);
+          box-shadow:
+            inset 0 1px var(--yang-parchment),
+            0 2px var(--yo-oak);
+        }
+        &:hover:enabled {
+          background: var(--yo-lacquer);
+          color: var(--yang-parchment);
+        }
+        &:active:enabled {
+          filter: brightness(0.85);
+          box-shadow: inset 0 2px var(--yo-brass);
+        }
+        &:disabled {
+          opacity: 0.67;
+          filter: grayscale(0.8);
+          box-shadow: none;
+        }
+      }
+      & :is(button, input, textarea):focus-visible {
+        outline: 2px solid var(--yo-brass);
+        outline-offset: 1px;
+      }
+    }
+  }
+}

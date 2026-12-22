@@ -1,0 +1,174 @@
+import {
+  botGroupSavedTurnNoReplyKind,
+  botGroupTurnHasSavedEnd,
+  readBotGroupDisplayTurn,
+  type BotGroupMessage,
+  type BotGroupTurn
+} from '../../../../../shared/bots/bot-group'
+import { isRootAgentJournalItem } from '../../../../../shared/agent-session/journal/agent-session-journal-producer'
+import type { BotGroupSession } from '@/components/bots/BotGroupSessionReader'
+
+export function recordedPost(
+  messages: readonly BotGroupMessage[],
+  groupId: string,
+  threadId: string | undefined,
+  messageId: string
+) {
+  return messages.find(
+    (m) =>
+      m.groupId === groupId &&
+      m.threadId === threadId &&
+      m.author.kind === 'owner' &&
+      m.id === messageId
+  )
+}
+
+type Session = Pick<BotGroupSession, 'readCurrent' | 'groupTurnItems' | 'isWorking'> & {
+  prompts?: readonly unknown[]
+  queuedMessages: Pick<BotGroupSession['queuedMessages'], 'holds'>
+  submissions: readonly Pick<
+    BotGroupSession['submissions'][number],
+    | 'clientMessageId'
+    | 'queuedMessageId'
+    | 'dispatchState'
+    | 'handoverRecorded'
+    | 'handedOverAt'
+    | 'notAnswered'
+  >[]
+}
+
+const labels = {
+  revoked: '已撤回',
+  rejected: '投递失败',
+  failed: '执行失败',
+  continued: '后续消息已接入原回合',
+  stopped: '已中止',
+  answered: '已回复',
+  ended: '已结束，未见回复',
+  queued: '已排队',
+  waiting: '等你答复',
+  starting: '等待接手',
+  running: '执行中',
+  unknown: '回执待核'
+}
+
+function turnState(saved: BotGroupTurn, session?: Session): keyof typeof labels {
+  const current = session?.readCurrent ? session : undefined
+  const { turn, journalItems } = readBotGroupDisplayTurn(saved, current?.groupTurnItems)
+  const submission = current?.submissions.find(
+    (item) => item.clientMessageId === turn.operationId || item.queuedMessageId === turn.operationId
+  )
+  if (turn.revoked) {
+    return 'revoked'
+  }
+  if (turn.error !== undefined || submission?.dispatchState === 'rejected') {
+    return 'rejected'
+  }
+  const lifecycle = journalItems.find(
+    (item) => item.body.kind === 'turn' && isRootAgentJournalItem(item)
+  )?.body
+  const state = lifecycle?.kind === 'turn' ? lifecycle : undefined
+  const outcome = turn.outcome ?? state?.outcome
+  if (outcome === 'failure') {
+    return 'failed'
+  }
+  const noReply = botGroupSavedTurnNoReplyKind(turn)
+  if (noReply === 'continued') {
+    return 'continued'
+  }
+  if (
+    noReply === 'stopped' ||
+    outcome === 'cancellation' ||
+    outcome === 'interruption' ||
+    state?.state === 'interrupted' ||
+    submission?.notAnswered
+  ) {
+    return 'stopped'
+  }
+  if (turn.reply?.trim() || turn.answer?.trim()) {
+    return 'answered'
+  }
+  if (state?.state === 'unverifiable') {
+    return 'unknown'
+  }
+  if (botGroupTurnHasSavedEnd(turn) || state?.state === 'completed') {
+    return 'ended'
+  }
+  // The session can be busy while this individual post is still waiting for handover.
+  // Match BotGroupTurn's pending labels. Only its own live root lifecycle proves work.
+  if (state?.state === 'running') {
+    if (!saved.frozenItems && current?.prompts?.length) {
+      return 'waiting'
+    }
+    return current?.isWorking && !saved.frozenItems ? 'running' : 'unknown'
+  }
+  if (current?.queuedMessages.holds(turn.operationId)) {
+    return 'queued'
+  }
+  if (!current || !submission || submission.dispatchState === 'unknown') {
+    return 'unknown'
+  }
+  return submission.handoverRecorded && submission.handedOverAt === undefined
+    ? 'queued'
+    : 'starting'
+}
+
+export function receiptLabel(saved: BotGroupTurn, session?: Session) {
+  return labels[turnState(saved, session)]
+}
+
+export function requestLine(message: BotGroupMessage, turn: BotGroupTurn) {
+  const line =
+    message.text
+      .split(/\r?\n/)
+      .find((row) => row.trim() && !row.trimStart().startsWith('>'))
+      ?.trim() ?? ''
+  const prefix = `@${turn.botName} `
+  return (line.startsWith(prefix) ? line.slice(prefix.length).trimStart() : line).slice(0, 100)
+}
+
+export function roomProgress(
+  messages: readonly BotGroupMessage[],
+  sessions: ReadonlyMap<string, Session>
+) {
+  const latest = messages.findLast((m) => m.author.kind === 'owner' && m.turns.length > 0)
+  const root = latest?.rootRequestId ?? latest?.id
+  const joined = new Set<string>()
+  const running = new Map<string, { operation: string; task: string }>()
+  const recent = new Map<string, BotGroupTurn>()
+  for (const post of messages) {
+    for (const saved of post.turns) {
+      const session = sessions.get(saved.sessionId)
+      const current = session?.readCurrent ? session : undefined
+      const next = readBotGroupDisplayTurn(saved, current?.groupTurnItems).turn.continuedBy
+      if (next && !saved.revoked) {
+        joined.add(next)
+      }
+      if (
+        current?.isWorking &&
+        !next &&
+        !botGroupTurnHasSavedEnd(saved) &&
+        turnState(saved, current) === 'running'
+      ) {
+        running.set(saved.sessionId, {
+          operation: saved.operationId,
+          task: requestLine(post, saved)
+        })
+      }
+      if (root && (post.id === latest?.id || post.rootRequestId === root)) {
+        recent.set(saved.sessionId, saved)
+      }
+    }
+  }
+  const summary = [...recent.values()]
+    .map((turn) => {
+      const state = turnState(turn, sessions.get(turn.sessionId))
+      const received = joined.has(turn.operationId) && (state === 'running' || state === 'answered')
+      const label = state === 'unknown' ? '暂未确认' : labels[state]
+      return `${received ? '本轮收到 · ' : ''}${label} · ${turn.botName}`
+    })
+    .join('，')
+  return { running, joined, summary }
+}
+
+export { deliveryLinks } from '../../../../../shared/yang-delivery-links'

@@ -1,0 +1,300 @@
+.yo-desk,
+[data-cube-page='chat'] [data-office-chat] {
+  --yo-picture: url('../../../../../../resources/yang/scene/desk.png');
+  --yo-haze: color-mix(in srgb, var(--background) 53%, transparent);
+  --yo-pad: linear-gradient(
+    150deg,
+    var(--card),
+    color-mix(in srgb, var(--background) 80%, var(--card))
+  );
+  --yo-edge: color-mix(in srgb, var(--yo-oak) 35%, var(--border));
+  --yo-lip: 0 2px var(--yo-edge), 0 4px 8px color-mix(in srgb, var(--yang-ink) 9%, transparent);
+  --yo-wash: color-mix(in srgb, var(--yang-gold) 19%, var(--background));
+  --yo-cut: color-mix(in srgb, var(--yo-oak) 22%, var(--background));
+}
+.yo-desk:is(
+  [data-office-desk='company'],
+  [data-office-desk='growth'],
+  [data-office-desk='welcome']
+) {
+  --yo-picture: url('../../../../../../resources/yang/scene/hq.png');
+}
+.yo-desk:is(
+  [data-office-desk='knowledge'],
+  [data-office-desk='history'],
+  [data-office-desk='ledger']
+) {
+  --yo-picture: url('../../../../../../resources/yang/scene/library.png');
+}
+.yo-desk:is(
+  [data-office-desk='engines'],
+  [data-office-desk='gear'],
+  [data-office-desk='wiring'],
+  [data-office-desk='discovery']
+) {
+  --yo-picture: url('../../../../../../resources/yang/scene/workshop.png');
+}
+.yo-desk:is(
+  [data-office-desk='gallery'],
+  [data-office-desk='delivery'],
+  [data-office-desk='bench']
+) {
+  --yo-picture: url('../../../../../../resources/yang/scene/studio.png');
+}
+.yo-desk .yo-desk-title,
+.yo-desk [data-office-chat] > div:first-child {
+  padding-block: 0.48rem;
+  background: linear-gradient(100deg, var(--yo-wash), var(--card) 60%, var(--yo-wash));
+  border-color: var(--yo-edge);
+  box-shadow: inset 0 -2px var(--border);
+}
+.yo-desk-title > b {
+  color: var(--yang-parchment);
+  background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+  padding: 0.36rem 0.82rem;
+  border-radius: var(--radius-sm);
+  box-shadow:
+    inset 0 1px var(--yo-aqua),
+    0 2px var(--yo-brass);
+}
+.yo-desk-title > b::before {
+  content: '✦';
+  color: var(--yang-gold);
+  margin-right: 0.4rem;
+}
+.yo-desk:not([data-office-desk='chat']) .yo-desk-title + div {
+  background:
+    linear-gradient(var(--yo-haze), var(--yo-haze)),
+    var(--yo-picture) center / cover;
+}
+.yo-desk
+  .yo-desk-title
+  + div
+  > :is(.overflow-y-auto, [aria-label='知识源'], [aria-label='开张'], .yang-growth, .yw-shell) {
+  background: transparent;
+}
+.yo-desk
+  :is(
+    .yo-desk-title + div > :is(.overflow-y-auto, [aria-label='知识源']),
+    [aria-label='开张'] > .overflow-y-auto
+  )
+  > .mx-auto {
+  background: var(--yo-page-texture), var(--yo-pad);
+  border-radius: var(--radius-lg);
+  border-image: url('../../../../../../resources/yang/interface/scroll.png') 122 124 / 14px 11px /
+    1px stretch;
+  box-shadow:
+    inset 0 0 0 1px var(--yo-edge),
+    inset 0 0 0 4px var(--yo-wash),
+    var(--yo-lip);
+  padding: 1.25rem;
+  margin-block: 0.9rem 1.5rem;
+  max-inline-size: min(100% - 1.75rem, var(--yo-paper-width, 64rem));
+}
+.yo-desk :where(.max-w-2xl) {
+  --yo-paper-width: var(--container-2xl, 42rem);
+}
+.yo-desk :where(.max-w-3xl) {
+  --yo-paper-width: var(--container-3xl, 48rem);
+}
+.yo-desk :where(.max-w-4xl) {
+  --yo-paper-width: var(--container-4xl, 56rem);
+}
+.yo-desk :where(.max-w-6xl) {
+  --yo-paper-width: var(--container-6xl, 72rem);
+}
+.yo-desk [aria-label='组织与项目'] .sticky {
+  background: linear-gradient(var(--card), var(--background));
+}
+.yo-desk [aria-label='开张'] footer {
+  background: var(--card);
+}
+.yo-desk :is(.yang-growth, [aria-label='开张']) h2 {
+  color: var(--foreground);
+  font: 720 var(--text-base, 1rem)/1.4 var(--yo-title);
+}
+.yo-desk
+  :where(.yo-desk-title, .yo-list, [data-office-chat] > div:first-child, .yo-desk-title + div),
+.yo-paper[data-slot='dialog-content']:has(> [data-slot='dialog-header']),
+[data-yo-portal]:is([data-slot='popover-content'], [data-slot='sheet-content']) {
+  &
+    [data-slot='button']:where(
+      [data-variant='default'],
+      [data-variant='secondary'],
+      [data-variant='outline']
+    ) {
+    box-shadow:
+      inset 0 1px color-mix(in srgb, white 42%, transparent),
+      0 2px var(--border);
+    border-radius: var(--radius-md);
+  }
+  & [data-slot='button'][data-variant='outline'] {
+    color: var(--foreground);
+    background: linear-gradient(var(--card), var(--yo-wash));
+    border-color: var(--input);
+  }
+  &
+    [data-slot='button'][data-variant='outline']:hover:enabled:where(
+      :not([aria-pressed='true'], [aria-disabled='true'])
+    ) {
+    background: var(--accent);
+    border-color: var(--yo-brass);
+  }
+  &
+    [data-slot='button'][data-variant='default']:where(
+      :not(.ga-button, [aria-pressed='true'], [aria-disabled='true'])
+    ):enabled {
+    color: var(--yang-ink);
+    background: linear-gradient(var(--yang-gold), var(--yo-orange));
+    box-shadow:
+      inset 0 2px color-mix(in srgb, var(--yang-parchment) 64%, transparent),
+      inset 0 0 0 1px var(--yo-brass),
+      0 2px var(--yo-oak);
+  }
+  & [data-slot='button'][aria-pressed='true'],
+  & [data-slot='tabs-trigger'][data-state='active'] {
+    color: var(--yang-parchment);
+    background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+    box-shadow: inset 0 -3px var(--yang-gold);
+  }
+  & [data-slot='button'][aria-pressed='true'] .text-muted-foreground {
+    color: var(--yang-gold);
+  }
+  &
+    :is(
+      input:not([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']),
+      textarea,
+      select,
+      [data-slot='select-trigger']
+    ):not([aria-invalid='true']) {
+    color: var(--foreground);
+    background-color: var(--card);
+    border-color: var(--input);
+    box-shadow: inset 0 2px var(--muted);
+    caret-color: var(--foreground);
+  }
+  & :is(input, textarea, select, [data-slot='select-trigger'])[aria-invalid='true'] {
+    border-color: var(--destructive);
+    box-shadow: inset 3px 0 var(--destructive);
+  }
+  & :is(input, textarea, select, [data-slot='select-trigger']):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  & :is(button, [data-slot='button']):is(:disabled, [aria-disabled='true']) {
+    opacity: 0.68;
+    filter: grayscale(0.82);
+    box-shadow: none;
+  }
+  & :is(button, [data-slot='button']):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+  &
+    :is([data-slot='button'], [data-slot='tabs-trigger']):active:enabled:where(
+      :not([aria-disabled='true'])
+    ) {
+    filter: brightness(0.87);
+    box-shadow: inset 0 2px color-mix(in srgb, var(--yang-ink) 28%, transparent);
+  }
+  &
+    :is(
+      [data-slot='button'][data-variant='default'],
+      [data-slot='button'][data-variant='secondary']
+    ):enabled:hover:not(:active, [aria-disabled='true']) {
+    filter: brightness(1.06) saturate(1.12);
+  }
+}
+.yo-desk .yang-badge,
+.yo-desk .yw-cabinet {
+  box-shadow: var(--yo-lip);
+  border-color: var(--yo-edge);
+}
+.yo-desk [aria-label='同事合照'] {
+  background: linear-gradient(var(--yo-cut), var(--yo-wash));
+  padding: 0.36rem 0.4rem 0.5rem;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 2px var(--border);
+}
+.yo-desk .yw-shelf [data-current='true'] {
+  box-shadow: inset 3px 0 var(--yo-brass);
+}
+.yo-desk .yw-bench,
+.yo-desk [data-slot='tabs-list'] {
+  background-color: var(--yo-wash);
+}
+.yo-desk
+  [aria-label='开张']
+  :is(div, section).border:has(> div > label > [role='checkbox'][data-state='checked']) {
+  background: linear-gradient(135deg, var(--yo-wash), var(--card));
+  box-shadow: var(--yo-lip);
+}
+.yo-desk[data-office-desk='delivery'] article {
+  background: var(--yo-pad);
+  border-left: 4px solid var(--yo-brass);
+  box-shadow: 0 2px var(--border);
+}
+.yo-desk [role='alert'].text-destructive {
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 0.6rem;
+  overflow-wrap: anywhere;
+}
+.yo-paper[data-slot='dialog-content']:has(> [data-slot='dialog-header']) {
+  max-height: 85dvh;
+  overflow-y: auto;
+  border: 2px solid var(--yo-brass);
+  background: var(--yo-page-texture), var(--card);
+}
+.yo-paper [data-slot='dialog-title']:not(.yo-cap) {
+  font: 720 var(--text-base, 1rem)/1.4 var(--yo-title);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yo-desk
+    :is(.yo-desk-title, .yo-list, .yo-desk-title + div, [data-office-chat] > div:first-child)
+    :is([data-slot='button'], [data-slot='tabs-trigger'], .yo-chat-row),
+  .yo-arrival button {
+    transition:
+      translate 95ms ease-out,
+      filter 110ms ease-out,
+      box-shadow 110ms ease-out,
+      background-color 110ms ease-out;
+    &:active:enabled:where(:not([aria-disabled='true'])) {
+      translate: 0 2px;
+      transition-duration: 35ms;
+    }
+  }
+  .yo-desk .yang-growth [aria-label='同事合照'] button:hover > :first-child {
+    translate: 0 -2px;
+  }
+}
+@container office (width < 45rem) {
+  .yo-desk
+    :is(
+      .yo-desk-title + div > :is(.overflow-y-auto, [aria-label='知识源']),
+      [aria-label='开张'] > .overflow-y-auto
+    )
+    > .mx-auto {
+    max-inline-size: none;
+    border-image: none;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+    padding: 0.75rem;
+    min-height: 100%;
+  }
+  .yo-desk .yo-desk-title {
+    gap: 0.35rem;
+  }
+  .yo-desk-title select {
+    max-width: 39%;
+  }
+  .yo-desk [aria-label='用量账本'] > .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .yo-desk:not([data-office-desk='chat']) .yo-desk-title + div {
+    background: Canvas;
+  }
+}

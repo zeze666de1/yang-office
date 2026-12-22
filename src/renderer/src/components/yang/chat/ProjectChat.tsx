@@ -1,0 +1,385 @@
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useIsNarrowerThan } from '@/components/rail-page/use-is-narrower-than'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { BotGroupChat, type BotGroupRoomTools } from '@/components/bots/BotGroupChat'
+import { addressedGroupDraft, type RoomRouting } from '@/components/bots/bot-group-room-tools'
+import { ChatLanguage } from './ChatLanguage'
+import { GroupPaper } from './GroupPaper'
+import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '@/components/native-chat/drafts/native-chat-draft-scope'
+import {
+  readNativeChatDraftCache,
+  writeNativeChatDraftCache
+} from '@/components/native-chat/drafts/native-chat-draft-views'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import type { Bot } from '../../../../../shared/bot-types'
+import type { BotGroup } from '../../../../../shared/bots/bot-group'
+import {
+  botGroupQuotedReplyDraft,
+  botGroupSingleRecipient
+} from '../../../../../shared/bots/bot-group-mentions'
+import { isReleased, projectOf } from '../../../../../shared/yang-company/directory'
+import { useDirectory } from '../company/directory-store'
+import { officeRouting } from './room-routing'
+import { roomProgress, recordedPost } from './room-receipts'
+import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { Receipts } from './Receipts'
+import { callBotGroupRpc } from '@/lib/bot-group-rpc'
+import type { BotGroupTranscript } from '../../../../../shared/bots/bot-group-transcript'
+import { GroupDeliveries } from '../GroupDeliveries'
+import { RoomTools } from './RoomTools'
+import { roomRecipient } from './session-controls'
+import { useRoomSignals, markRoomSeen } from './room-signals'
+
+type ProjectProps = {
+  roomId: string
+  group: BotGroup
+  roster: BotGroup
+  people: readonly Bot[]
+  onPerson: (id: string) => void
+}
+
+export default function ProjectChat(props: ProjectProps) {
+  const { roomId, group } = props
+  const worktreeId = folderWorkspaceKey(group.folderWorkspaceId)
+  const tab = useAppStoreEntry('unifiedTabsByWorktree', worktreeId, (tabs) =>
+    tabs?.find(
+      (t) =>
+        t.contentType === 'room' &&
+        t.entityId === roomId &&
+        (!t.executionHostId || t.executionHostId === group.hostId)
+    )
+  )
+  const viewTab = useMemo(
+    () =>
+      tab
+        ? {
+            tabId: tab.id,
+            worktreeId,
+            conversation: `room:${roomId}`
+          }
+        : null,
+    [tab, worktreeId, roomId]
+  )
+  const { directory } = useDirectory()
+  const routing = useMemo(
+    () => officeRouting(directory, props.roster, roomId, props.people),
+    [directory, props.roster, roomId, props.people]
+  )
+  const project = projectOf(directory, props.roster)
+  const defaultId = routing.leadId ?? botGroupSingleRecipient('', group, props.people)
+  const lead = props.people.find(
+    (person) =>
+      person.id === defaultId &&
+      person.hostId === group.hostId &&
+      !person.paused &&
+      group.members.some((member) => member.botId === person.id) &&
+      !isReleased(project, props.roster, person.id) &&
+      (!routing.leadId || botGroupQuotedReplyDraft(person.id, '', group, props.people) !== null)
+  )
+  const [followUps, setMode] = useState<'queue' | 'steer'>('steer')
+  const recoverPost = async (messageId: string) => {
+    const threadId = roomId === group.id ? undefined : roomId
+    const page = await callBotGroupRpc<BotGroupTranscript>(group, 'bots.groups.read', {
+      groupId: group.id,
+      threadId
+    })
+    return recordedPost(page.messages, group.id, threadId, messageId)
+  }
+  return (
+    <ChatLanguage tab={viewTab} lead={lead?.name} archived={Boolean(project.archivedAt)}>
+      <BotGroupChat
+        roomId={roomId}
+        hostId={group.hostId}
+        tabId={tab?.id ?? `office-room:${roomId}`}
+        isVisible
+        isFocusedGroup
+        followUps={followUps}
+        routing={routing}
+        recoverPost={recoverPost}
+        renderRoomTools={(tools) => (
+          <RoomBar
+            {...props}
+            routing={routing}
+            tools={tools}
+            followUps={followUps}
+            toggle={() => setMode(followUps === 'queue' ? 'steer' : 'queue')}
+          />
+        )}
+      />
+    </ChatLanguage>
+  )
+}
+
+function RoomBar({
+  roomId,
+  people,
+  group,
+  roster,
+  onPerson,
+  routing,
+  tools,
+  followUps,
+  toggle
+}: ProjectProps & {
+  tools: BotGroupRoomTools
+  routing: RoomRouting
+  followUps: 'queue' | 'steer'
+  toggle: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const { directory } = useDirectory()
+  const project = projectOf(directory, roster)
+  const { sessions, sending, loading } = tools
+  const notice = useRoomSignals().find((row) => row.room === roomId)
+  useEffect(() => {
+    if (
+      !loading &&
+      notice?.unread &&
+      tools.messages.some((m) => (m.threadId ?? m.groupId) === roomId)
+    ) {
+      markRoomSeen(roomId)
+    }
+  }, [roomId, loading, notice, tools.messages])
+  const refresh = useEffectEvent(() => tools.refresh())
+  useEffect(() => {
+    const recheck = () => {
+      if (document.visibilityState === 'visible') {
+        refresh()
+      }
+    }
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('online', recheck)
+    return () => {
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('online', recheck)
+    }
+  }, [])
+  const bar = useRef<HTMLDivElement>(null)
+  const narrow = useIsNarrowerThan(bar, 790)
+  const compact = useIsNarrowerThan(bar, 465)
+  const progress = useMemo(() => roomProgress(tools.messages, sessions), [tools.messages, sessions])
+  const members = group.members.map((m) => {
+    const person = people.find((b) => b.id === m.botId)
+    const session = sessions.get(m.sessionId)
+    return {
+      id: m.botId,
+      person,
+      released: isReleased(project, roster, m.botId),
+      work: progress.running.get(m.sessionId),
+      working: progress.running.has(m.sessionId),
+      interrupts: session?.steerInterrupts,
+      waiting: session?.readCurrent ? session.prompts.length : 0
+    }
+  })
+  const waiting = members.filter((m) => m.waiting)
+  const active = members.filter((m) => m.working && !m.waiting)
+  const guide = (id: string) => {
+    const scope = BOT_GROUP_DRAFT_SCOPE_PREFIX + roomId
+    const draft = readNativeChatDraftCache(scope)
+    const addressed = addressedGroupDraft(group, people, draft, id, routing)
+    if (addressed === null || botGroupSingleRecipient(addressed, group, people) !== id) {
+      toast.error('草稿已有其他收件人，请先核对点名。')
+      return
+    }
+    if (addressed !== draft) {
+      writeNativeChatDraftCache(scope, addressed)
+    }
+    if (followUps !== 'steer') {
+      toggle()
+    }
+    setOpen(false)
+    tools.composerRef.current?.focus({ caretAtEnd: true })
+    toast.info('直接说要改哪儿，发出后看回执。')
+  }
+  const recipient = roomRecipient(group, people, tools)
+  const queuedOnly =
+    recipient?.session?.readCurrent &&
+    recipient.session.isWorking &&
+    !recipient.session.prompts.length &&
+    recipient.session.steerInterrupts &&
+    followUps === 'steer'
+  const ready = !loading && !sending && !tools.blocked
+  const unavailable = !recipient
+    ? '请用「找同事」点名一位同事。多位收件人时不会批量更改。'
+    : project.archivedAt || isReleased(project, roster, recipient.person.id)
+      ? '项目已归档或工位已交接。'
+      : recipient.person.paused
+        ? '该同事已暂停。'
+        : !ready || !recipient.session?.readCurrent || recipient.session.sendOut
+          ? '正在等待该同事的群会话就绪。'
+          : undefined
+  const selected = active.find((m) => m.id === recipient?.person.id)
+  const speaker = selected ?? (active.length === 1 ? active[0] : undefined)
+  const canGuide =
+    speaker?.person &&
+    !speaker.interrupts &&
+    !speaker.released &&
+    !speaker.person.paused &&
+    !project.archivedAt
+  const activeName = speaker?.person?.name ?? '同事'
+  const idle = !recipient
+    ? '群聊'
+    : recipient.person.paused || isReleased(project, roster, recipient.person.id)
+      ? '请换位同事'
+      : `交给${recipient.person.name}`
+  const work = speaker?.work
+  const action = work && progress.joined.has(work.operation) ? '本轮收到' : '在做'
+  const status = waiting.length
+    ? `等你答复 · ${waiting.map((m) => m.person?.name ?? '同事').join('、')}`
+    : sending
+      ? '正在发送…'
+      : loading
+        ? '正在读消息…'
+        : project.archivedAt
+          ? '项目已归档'
+          : active.length > 1
+            ? `${active.length} 人在做 · ${active.map((m) => m.person?.name).join('、')}`
+            : speaker
+              ? [action, activeName, work?.task].filter(Boolean).join(' · ')
+              : progress.summary || idle
+  return (
+    <>
+      <div
+        ref={bar}
+        className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs"
+      >
+        <span
+          role="status"
+          className="min-w-28 flex-1 truncate text-muted-foreground"
+          title={status}
+        >
+          {status}
+        </span>
+        <Receipts tools={tools} />
+        <GroupDeliveries key={roomId} room={roomId} tools={tools} agent={recipient?.person.agent} />
+        {narrow && <div className="h-0 w-full" aria-hidden />}
+        <RoomTools
+          key={recipient?.id ?? 'unaddressed'}
+          compact={compact}
+          label={recipient ? `${recipient.person.name} · 群聊` : '请点名一位同事'}
+          agent={recipient?.person.agent}
+          session={recipient?.session}
+          composerRef={tools.composerRef}
+          openDirect={recipient ? () => onPerson(recipient.person.id) : undefined}
+          choose={() => setOpen(true)}
+          attach={ready}
+          unavailable={unavailable}
+        />
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button variant="outline" size="xs">
+              找同事
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            className="scrollbar-sleek max-h-80 w-72 max-w-[90vw] overflow-y-auto p-2"
+          >
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              点名后在群里写，想私下聊就选「单聊」。
+            </p>
+            {members.map(
+              ({ id, person, working, waiting, released, interrupts }) =>
+                person && (
+                  <div key={id} className="flex items-center gap-1 p-1">
+                    <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {waiting
+                        ? '待答'
+                        : released
+                          ? '已交接'
+                          : working
+                            ? '执行中'
+                            : person.paused
+                              ? '暂停'
+                              : ''}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={person.paused || released || Boolean(project.archivedAt) || sending}
+                      onClick={() => {
+                        if (working && !interrupts && !waiting) {
+                          guide(id)
+                          return
+                        }
+                        setOpen(false)
+                        tools.reply(id)
+                      }}
+                    >
+                      {working && !interrupts && !waiting ? '插话' : '点名'}
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={() => onPerson(id)}>
+                      单聊
+                    </Button>
+                  </div>
+                )
+            )}
+          </PopoverContent>
+        </Popover>
+        {canGuide && speaker && !queuedOnly && followUps === 'steer' && (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={sending}
+            title={`向${activeName}插话`}
+            aria-label={`向${activeName}插话`}
+            onClick={() => guide(speaker.id)}
+          >
+            插话
+          </Button>
+        )}
+        {queuedOnly && (
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={sending}
+            onClick={toggle}
+            aria-label="改为排队"
+          >
+            {narrow ? '排队' : '改为排队'}
+          </Button>
+        )}
+        {(active.length > 0 || queuedOnly || followUps === 'queue') && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button size="xs" variant="ghost" aria-label="发送方式与停止" title="发送方式与停止">
+                {followUps === 'queue' && '下轮发'}
+                <ChevronDown />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="grid w-64 max-w-[90vw] gap-2 p-3 text-xs">
+              <p>
+                {queuedOnly
+                  ? '这位同事不能中途接话，可以排到下一轮。'
+                  : followUps === 'steer'
+                    ? '直接发送会尝试插话，收到后回执会更新。'
+                    : '接下来的消息会排到下一轮。'}
+              </p>
+              {!queuedOnly && (
+                <Button size="xs" variant="outline" disabled={sending} onClick={toggle}>
+                  {followUps === 'steer' ? '改为排队' : '恢复同轮插话'}
+                </Button>
+              )}
+              {active.map((member) => (
+                <Button
+                  key={member.id}
+                  size="xs"
+                  variant="ghost"
+                  disabled={sending}
+                  onClick={() => tools.stop(member.id)}
+                >
+                  <span className="truncate">停止{member.person?.name ?? '这位同事'}</span>
+                </Button>
+              ))}
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+      {roomId === group.id && <GroupPaper group={group} messages={tools.messages} />}
+    </>
+  )
+}

@@ -15,6 +15,8 @@ import { botOwnsChatSession } from '../../../../shared/bots/bot-chat-identity'
 import { selectFolderWorkspaceOnHost } from '../../store/folder-workspaces/folder-workspace-record-index'
 
 export type BotChatIdentity = {
+  id?: string
+  hostId?: string
   showName?: boolean
   name: string
   src: string | null
@@ -65,9 +67,11 @@ export function useBotChatOwner(
   // would re-render every mounted row of the chat.
   const name = turnBot?.name ?? null
   const fallback = turnBot ? botFallback(turnBot) : null
+  const id = turnBot?.id
+  const hostId = turnBot?.hostId
   const identity = useMemo<BotChatIdentity | null>(
-    () => (name !== null && fallback !== null ? { name, src, outfit, fallback } : null),
-    [name, src, outfit, fallback]
+    () => (name !== null && fallback !== null ? { id, hostId, name, src, outfit, fallback } : null),
+    [id, hostId, name, src, outfit, fallback]
   )
   return { ownerWorktreeId, turnBot: identity, bot: turnBot }
 }

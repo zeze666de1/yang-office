@@ -8,7 +8,7 @@ vi.mock('../../network/http-client', () => ({
 import { fetchReleaseFeedTags } from './updater-release-feed-fetch'
 
 const ENTRY =
-  '<entry><updated>2026-12-01T10:00:00Z</updated><link href="https://github.com/stablyai/orca/releases/tag/v1.4.300"/></entry>'
+  '<entry><updated>2026-12-01T10:00:00Z</updated><link href="https://github.com/zeze666de1/yang-office/releases/tag/v1.4.300"/></entry>'
 const encoder = new TextEncoder()
 
 const FEED = ['<feed>', ENTRY, '</feed>']
@@ -60,6 +60,15 @@ describe('fetchReleaseFeedTags', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('ignores unrelated release links even when a newer version appears first', async () => {
+    const other = ENTRY.replace('zeze666de1/yang-office', 'other/office').replace(
+      '1.4.300',
+      '9.0.0'
+    )
+    mainHttpFetchMock.mockResolvedValue(new Response(`<feed>${other}${ENTRY}</feed>`))
+    await expect(fetchReleaseFeedTags()).resolves.toEqual(PARSED)
   })
 
   it('reads a feed that keeps arriving after the per-request timeout', async () => {

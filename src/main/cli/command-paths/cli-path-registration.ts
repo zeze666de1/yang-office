@@ -45,7 +45,7 @@ export class CliPathRegistration extends CliCommandInstallation {
         pathConfigured,
         state: 'not_installed',
         currentTarget: null,
-        detail: `Register ${status.commandPath} to use Orca from Command Prompt or PowerShell.`
+        detail: `Register ${status.commandPath} to use ${status.commandName} from Command Prompt or PowerShell.`
       }
     }
 
@@ -55,8 +55,7 @@ export class CliPathRegistration extends CliCommandInstallation {
         pathDirectory,
         pathConfigured,
         detail:
-          pathProbe.detail ??
-          'The Orca launcher exists, but Orca could not check your Windows user PATH.'
+          pathProbe.detail ?? 'The launcher exists, but the Windows user PATH could not be checked.'
       }
     }
 

@@ -1,0 +1,28 @@
+Yang Office | Expressions and costume pins
+
+Original artwork made for Yang Office with OpenAI ImageGen. The source cast
+and uniforms are the project's own scene/cast.png, scene/directors.png,
+scene/leaders.png, scene/specialists.png and rooms/crew.png. The project's
+interface/travel.png and interface/keepsakes.png informed the enamel pins.
+These assets use the repository's MIT license (see the root LICENSE).
+No outside character packs, personal photographs, staff records, user
+screenshots, game sprites or third-party UI screenshots are distributed here.
+
+action-*.png       Full-body actions. Columns show preparation, action, finish.
+portrait-*.png     Busts. Columns show concentration, joy, puzzlement.
+Rows in each corresponding pair of 1254 x 1254 RGBA sheets:
+  service          ops / design / qa
+  team             production / gm / hr
+  specialists      km / eng / fin
+  crew             boss / fairy / maintenance
+
+dialogue-*.png     Listening and speaking pairs in 368 px square cells.
+  service          service cast on the left, team on the right
+  crew             specialists on the left, additional crew on the right
+Each 1472 x 1104 atlas was packed from the generated busts with transparent
+spacing. The pixels within each cut were copied without scaling or recoloring.
+pins.png           Enamel star, sprout, crescent and crown in reading order.
+
+Use the pixel rectangles in src/renderer/src/components/yang/expressions/
+and the accessory rectangles in the adjacent growth/Portrait.tsx.
+Supporting room and UI art retains its original project notices.

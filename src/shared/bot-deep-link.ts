@@ -1,4 +1,5 @@
 import { ACCESS_REQUEST_TOKEN_PATTERN } from './connector-bot-access-contract'
+import { DESKTOP_PROTOCOL, isDesktopProtocol } from './app-lifecycle/identity/app-identity'
 import {
   CONNECTOR_LINK_TOKEN_PATTERN,
   parseConnectorLinkUrl,
@@ -57,7 +58,7 @@ export function parseBotDeepLink(value: string): BotDeepLink | null {
   } catch {
     return null
   }
-  if (url.protocol !== 'orca:' || url.host !== 'bot') {
+  if (!isDesktopProtocol(url.protocol) || url.host !== 'bot') {
     return null
   }
   const botId = url.pathname.match(/^\/([^/]+)\/?$/)?.[1]
@@ -103,7 +104,7 @@ export function formatBotDeepLink({
   itemId,
   botItem
 }: BotDeepLink): string {
-  const url = new URL(`orca://bot/${botId}`)
+  const url = new URL(`${DESKTOP_PROTOCOL}://bot/${botId}`)
   if (conversation) {
     url.searchParams.set('conversation', `${conversation.source}:${conversation.externalId}`)
     if (sessionId) {
@@ -127,7 +128,7 @@ export function parseBotAccessRequestDeepLink(value: string): BotAccessRequestDe
     return null
   }
   if (
-    url.protocol !== 'orca:' ||
+    !isDesktopProtocol(url.protocol) ||
     url.host !== 'bot' ||
     url.pathname !== `/${ACCESS_REQUEST_PATH}`
   ) {
@@ -138,5 +139,5 @@ export function parseBotAccessRequestDeepLink(value: string): BotAccessRequestDe
 }
 
 export function formatBotAccessRequestDeepLink({ token }: BotAccessRequestDeepLink): string {
-  return `orca://bot/${ACCESS_REQUEST_PATH}?t=${encodeURIComponent(token)}`
+  return `${DESKTOP_PROTOCOL}://bot/${ACCESS_REQUEST_PATH}?t=${encodeURIComponent(token)}`
 }

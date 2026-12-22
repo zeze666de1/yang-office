@@ -1,0 +1,17 @@
+Yang Office | Roadster collection
+
+Original artwork made for Yang Office with OpenAI ImageGen. The base images
+were made from text descriptions. The ant graphic was developed on the
+project's own helmet artwork. These assets use the repository's MIT license
+(root LICENSE). No manufacturer marks, sponsor graphics or external sprite
+packs are included. This art is not affiliated with a vehicle or gear maker.
+
+roadster.png    1648 x 520 RGBA. Parked roadster, overhead map view, jacket.
+                The three cuts were packed without rescaling or recoloring.
+helmet-ant.png  1254 x 1254 RGBA. Racing ant motif and four-pointed star.
+helmet.png      1254 x 1254 RGBA. Original design retained for comparison.
+
+Use the pixel rectangles in src/renderer/src/components/yang/motor/atlas.ts.
+The office display uses the same bike and helmet. The display cases reuse
+the project's interface/input.png, panel.png and travel.png. Those images
+and the surrounding room and scene art retain their own project notices.

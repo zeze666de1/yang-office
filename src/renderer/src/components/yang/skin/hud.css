@@ -1,0 +1,308 @@
+.yo-top,
+.yo-footer {
+  --yo-grain: repeating-linear-gradient(
+    2deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--yo-oak) 13%, transparent) 4px 5px,
+    transparent 5px 8px
+  );
+  --yo-wood: linear-gradient(
+    to bottom,
+    var(--yang-gold),
+    var(--yo-orange) 4%,
+    var(--yo-oak) 10%,
+    color-mix(in srgb, var(--yo-oak) 42%, var(--yang-gold)) 15%,
+    color-mix(in srgb, var(--yo-oak) 62%, var(--yang-gold)) 77%,
+    var(--yo-oak) 92%,
+    var(--yang-gold) 95%,
+    var(--yo-oak) 97%
+  );
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.75rem 0.5rem;
+  color: var(--yang-parchment);
+  background: var(--yo-grain), var(--yo-wood);
+  font-size: var(--text-sm);
+}
+.yo-top {
+  min-width: 0;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--yang-ink);
+}
+.yo-signboard,
+.yo-kit,
+.yo-time,
+.yo-top button,
+.yo-footer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+}
+.yo-signboard,
+.yo-kit {
+  background-color: var(--yang-ink);
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-lg);
+  min-height: 2.9rem;
+}
+.yo-signboard {
+  min-width: 0;
+}
+.yo-top button {
+  border-radius: var(--radius-sm);
+  min-height: 2.2rem;
+  padding-inline: 0.35rem;
+}
+.yo-brand,
+.yo-stop {
+  min-width: 0;
+  max-width: min(12rem, 15cqw);
+}
+.yo-brand,
+.yo-time,
+.yo-level {
+  color: var(--yang-gold);
+}
+.yo-stop b {
+  font-weight: 650;
+}
+.yo-level {
+  white-space: nowrap;
+}
+.yo-kit {
+  flex-shrink: 0;
+}
+.yo-kit .yo-inbox {
+  position: relative;
+  width: 2.5rem;
+}
+.yo-inbox .yo-number {
+  position: absolute;
+  top: -0.32rem;
+  right: -0.36rem;
+  background: var(--yo-orange);
+  box-shadow: 0 0 0 1px var(--yang-parchment);
+}
+.yo-time {
+  margin-right: 0.32rem;
+}
+.yo-top .yo-return {
+  color: var(--yang-ink);
+  padding: 0.4rem 0.85rem;
+}
+.yo-shortcuts:not([hidden]) {
+  padding: 0.18rem 0.56rem;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.32rem;
+  flex: 1;
+  /* Leave room for four Han characters even beside long location names. */
+  max-width: 43rem;
+  min-width: 34rem;
+  margin-inline: auto;
+}
+.yo-shortcuts button {
+  border-radius: var(--radius-md);
+  position: relative;
+  flex-direction: column;
+  gap: 0.06rem;
+  padding: 0.32rem 0.1rem 0.45rem;
+  height: 3.8rem;
+  color: var(--yang-parchment);
+}
+.yo-shortcuts button:hover {
+  color: var(--yang-gold);
+  background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+  box-shadow: inset 0 -2px var(--yo-aqua);
+}
+.yo-shortcuts button[aria-pressed='true'] {
+  color: var(--yang-ink);
+  background: linear-gradient(var(--yang-gold), var(--yo-orange));
+  box-shadow:
+    inset 0 2px var(--yo-oak),
+    inset 0 -2px var(--yang-gold);
+}
+.yo-top :is(.yo-kit, .yo-signboard) button:is(:hover, :focus-visible) {
+  color: var(--yang-gold);
+  background: var(--yo-lacquer);
+}
+.yang-office :is(.yo-top, .yo-footer, .yo-compass, .yo-page) button:focus-visible,
+.yo-map .yo-cap button:focus-visible {
+  outline: 2px solid var(--yo-aqua);
+  outline-offset: -3px;
+  box-shadow: 0 0 0 1px var(--yang-ink);
+}
+
+.yo-footer {
+  background:
+    linear-gradient(var(--yo-oak) 0 2px, var(--yang-gold) 2px 4px, transparent 4px),
+    linear-gradient(105deg, var(--yang-ink), var(--yo-lacquer) 76%, var(--yang-ink));
+  padding: 0.62rem 0.8rem 0.48rem;
+}
+.yo-footer button {
+  background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+  box-shadow:
+    inset 0 1px color-mix(in srgb, var(--yo-aqua) 55%, transparent),
+    0 2px var(--yang-ink);
+  padding: 0.36rem 0.68rem;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 2rem;
+}
+.yo-footer button:first-child {
+  color: var(--yang-ink);
+  background: linear-gradient(var(--yang-gold), var(--yo-orange));
+  box-shadow:
+    inset 0 2px var(--yang-parchment),
+    0 2px var(--yo-oak);
+}
+.yo-footer button:hover:enabled {
+  color: var(--yang-ink);
+  background: var(--yang-gold);
+}
+.yo-footer > span {
+  margin-left: 0.35rem;
+}
+.yang-office :is(.yo-compass, .yo-page, .yo-empty-room) {
+  background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
+  border-color: var(--yang-gold);
+}
+.yang-office .yo-arrival {
+  border-color: var(--yo-oak);
+  background: linear-gradient(120deg, var(--yo-marble), var(--yang-parchment));
+  box-shadow:
+    inset 0 0 0 2px var(--yang-gold),
+    0 3px var(--yo-oak);
+}
+:is(.yo-top, .yo-footer, .yo-compass, .yo-page) button:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.65;
+  filter: grayscale(0.9);
+  cursor: not-allowed;
+}
+:is(.yo-footer, .yo-compass, .yo-page, .yo-signboard, .yo-kit) button:active:enabled {
+  filter: brightness(0.87);
+  box-shadow: inset 0 2px var(--yang-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yo-top .yo-item,
+  .yo-top .yo-kit .ga-art,
+  .yo-footer button,
+  .yo-compass button,
+  .yo-page button,
+  .yo-top button:not(.ga-press, .ga-button) {
+    transition:
+      translate 110ms ease-out,
+      filter 110ms ease-out;
+  }
+  .yo-top button:is(:hover, :focus-visible) .yo-item,
+  .yo-kit button:hover .ga-art {
+    translate: 0 -2px;
+    filter: drop-shadow(0 2px 2px var(--yo-lacquer));
+  }
+  :is(.yo-footer, .yo-compass, .yo-page, .yo-signboard, .yo-kit) button:active:enabled {
+    translate: 0 2px;
+    transition-duration: 35ms;
+  }
+}
+@container office (width < 81rem) {
+  .yo-time,
+  .yo-terminal span:not(.ga-art),
+  .yo-return span:not(.ga-art) {
+    display: none;
+  }
+  .yo-top {
+    gap: 0.35rem;
+    padding-inline: 0.4rem;
+  }
+  .yo-top .yo-return {
+    padding-inline: 0.6rem;
+  }
+}
+@container office (width < 71rem) {
+  .yo-shortcuts .yo-key-label {
+    display: none;
+  }
+  .yo-shortcuts button {
+    height: 2.9rem;
+  }
+  .yo-shortcuts:not([hidden]) {
+    min-width: 0;
+    max-width: 26rem;
+  }
+}
+@container office (width < 54rem) {
+  .yo-brand .truncate,
+  .yo-level {
+    display: none;
+  }
+  .yo-signboard,
+  .yo-kit {
+    gap: 0.06rem;
+  }
+  .yo-top button {
+    padding-inline: 0.15rem;
+  }
+}
+@container office (width < 45rem) {
+  .yo-top {
+    flex-wrap: wrap;
+  }
+  .yo-shortcuts:not([hidden]) {
+    order: 5;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .yo-shortcuts button {
+    height: 2.55rem;
+  }
+  .yo-signboard {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .yo-stop {
+    max-width: none;
+  }
+  .yo-footer {
+    padding-inline: 0.35rem;
+    gap: 0.35rem;
+  }
+  .yo-footer button {
+    padding-inline: 0.45rem;
+  }
+}
+@container office (width < 33rem) {
+  .yo-footer {
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+  .yo-footer > span {
+    display: none;
+  }
+  .yo-footer button {
+    padding-inline: 0.32rem;
+    gap: 0.18rem;
+  }
+  .yo-signboard,
+  .yo-kit {
+    padding-inline: 0.45rem;
+  }
+  .yo-top .yo-kit button {
+    width: 2rem;
+  }
+}
+@container office (width < 26rem) {
+  .yo-footer button:not(:first-child) :is(.ga-art, svg) {
+    display: none;
+  }
+  .yo-footer {
+    font-size: var(--text-xs);
+  }
+  .yo-footer button:first-child {
+    font-size: var(--text-sm);
+    font-family: var(--yo-body);
+  }
+}

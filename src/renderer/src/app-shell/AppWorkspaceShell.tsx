@@ -1,4 +1,5 @@
 import { memo, Suspense, useCallback, useRef, useState } from 'react'
+import '../components/yang/office.css'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -42,6 +43,8 @@ const Settings = lazy(() => import('../components/settings/Settings'))
 const SkillsPage = lazy(() => import('../components/skills/SkillsPage'))
 const ArtifactsPage = lazy(() => import('../components/artifacts/ArtifactsPage'))
 const WorkspaceSpacePage = lazy(() => import('../components/workspace-space/WorkspaceSpacePage'))
+const YangOffice = lazy(() => import('../components/yang/YangOffice'))
+const OfficeSignals = lazy(() => import('../components/yang/building/OfficeSignals'))
 const MobilePage = lazy(() => import('../components/mobile/MobilePage'))
 const PluginsPage = lazy(() => import('../components/plugins/PluginsPage'))
 const Terminal = lazy(() => import('../components/terminal/workbench/Terminal'))
@@ -108,6 +111,7 @@ function ActivePage({ layout }: { layout: AppChromeLayout }): React.JSX.Element 
       {activeView === 'automations' ? <AutomationsPage /> : null}
       {activeView === 'activity' ? <ActivityPrototypePage /> : null}
       {activeView === 'space' ? <WorkspaceSpacePage /> : null}
+      {activeView === 'office' ? <YangOffice /> : null}
       {activeView === 'mobile' ? <MobilePage /> : null}
       {activeView === 'plugins' ? <PluginsPage /> : null}
       <BotDialogMounts />
@@ -184,11 +188,19 @@ export function AppWorkspaceShell(props: {
           and sidebar look the same either way; the content column paints nothing of its own. */}
       <div
         className="app-shell-frame flex flex-row flex-1 min-h-0 overflow-hidden"
+        data-yang-shell={
+          !layout.workspaceWindowMode && !layout.botWindowMode ? layout.activeView : undefined
+        }
         data-shell-card=""
         data-shell-card-no-status-bar={layout.statusBarShown === false ? '' : undefined}
         data-workspace-window={layout.workspaceWindowMode ? '' : undefined}
         data-bot-window={layout.botWindowMode ? '' : undefined}
       >
+        {!layout.workspaceWindowMode && !layout.botWindowMode && (
+          <Suspense fallback={null}>
+            <OfficeSignals />
+          </Suspense>
+        )}
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { Terminal } from '@xterm/xterm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubCanvasMeasureText } from '@/test-support/monaco/canvas-measure-text-stub'
 import { TerminalKittyKeyboardModeTracker } from '../../../../shared/terminal/protocol/input-modes/terminal-kitty-keyboard-mode-tracker'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { openStandaloneTerminal } from './open-standalone-terminal'
@@ -15,10 +16,7 @@ describe('openStandaloneTerminal promptLabel localization', () => {
   let container: HTMLDivElement
 
   beforeEach(async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: happy-dom lacks canvas 2D; xterm only calls measureText during open().
-      { measureText: () => ({ width: 10 }) } as unknown as CanvasRenderingContext2D
-    )
+    stubCanvasMeasureText(() => 10)
     await setRendererUiLanguage('en')
     container = document.createElement('div')
     document.body.appendChild(container)

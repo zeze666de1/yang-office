@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   resolveCompatibilityCliCommand,
-  resolvePackagedWindowsCompatibilityCommand
+  resolvePackagedWindowsCompatibilityCommand,
+  withInvokedCliCommandInNextStep
 } from './runtime-compatibility'
 
 afterEach(() => {
@@ -9,6 +10,16 @@ afterEach(() => {
 })
 
 describe('resolvePackagedWindowsCompatibilityCommand', () => {
+  it('keeps the private RPC command for the public Yang Office launcher', () => {
+    vi.stubEnv('ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER', '1')
+    vi.stubEnv('ORCA_CLI_COMMAND', 'yang-office')
+    expect(resolvePackagedWindowsCompatibilityCommand()).toBe('orca')
+    expect(resolveCompatibilityCliCommand()).toBe('orca')
+    expect(withInvokedCliCommandInNextStep('orca orchestration ask --resume name:orca')).toBe(
+      'yang-office orchestration ask --resume name:orca'
+    )
+  })
+
   it('accepts the packaged launcher path a shared tool process publishes', () => {
     vi.stubEnv('ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER', '1')
     vi.stubEnv(

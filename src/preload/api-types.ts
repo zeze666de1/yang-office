@@ -1,3 +1,8 @@
+import type { Directory } from '../shared/yang-company/directory'
+import type { DiscoveryBridge } from '../shared/yang-discovery'
+import type { HistoryBridge } from '../shared/yang-history'
+import type { DeliveryBridge } from '../shared/yang-deliveries'
+import type { KnowledgeBridge } from '../shared/yang-knowledge'
 import type {
   AntigravityAccountsApi,
   ClaudeAccountsApi,
@@ -106,6 +111,11 @@ import type {
 type Merged<T> = { [K in keyof T]: T[K] }
 
 export type PreloadApi = {
+  yangDirectory?: () => Promise<Directory | null>
+  yangDiscovery?: DiscoveryBridge
+  yangHistory?: HistoryBridge
+  yangDeliveries?: DeliveryBridge
+  yangKnowledge?: KnowledgeBridge
   app: AppApi
   orcaProfiles: OrcaProfileApi
   platform: PlatformApi

@@ -1,5 +1,6 @@
-// Lightweight pure-scalar connector return-link contract (zero runtime dependencies) so WebView
+// Lightweight pure-scalar connector return-link contract so WebView
 // boot code can validate and parse `orca://<source>/link?t=<token>` without pulling cloud schemas.
+import { isDesktopProtocol } from '../app-lifecycle/identity/app-identity'
 
 /** The services a person connects in one browser trip (checked against the cloud contract by connector-mirrored-constants.test.ts). */
 export const CONNECTOR_CONNECT_SOURCES = ['linear', 'github', 'slack', 'discord'] as const
@@ -28,7 +29,7 @@ export function parseConnectorLinkUrl(value: string): ConnectorLinkDeepLink | nu
   }
   const source = CONNECTOR_CONNECT_SOURCES.find((known) => known === url.host)
   const token = url.searchParams.get('t')
-  return url.protocol === 'orca:' &&
+  return isDesktopProtocol(url.protocol) &&
     source !== undefined &&
     /^\/link\/?$/.test(url.pathname) &&
     token !== null &&

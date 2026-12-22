@@ -133,6 +133,7 @@ export type NewWorkspaceDraft = {
 }
 
 export type UiViewHistory =
+  | 'office'
   | 'terminal'
   | 'settings'
   | 'tasks'
@@ -232,6 +233,7 @@ export type UISliceCore = {
   setAutomationsPageBotFilterRequest: (bot: AutomationListBotFilter | null) => void
   closeAutomationsPage: () => void
   openSpacePage: () => void
+  closeOfficePage: () => void
   closeSpacePage: () => void
   openSkillsPage: () => void
   closeSkillsPage: () => void

@@ -1,0 +1,178 @@
+import pins from '../../../../../../resources/yang/expressions/pins.png'
+import { cn } from '@/lib/class-names'
+import type { OfficePerson } from '../company/roster'
+import { expressionKey, portraitArt, type PortraitMood, type ExpressionArt } from '../expressions'
+import { GameArt, type GameArtName } from '../illustration'
+import { makeActor } from '../play/cast'
+import { identityFor, sheetStyle } from '../play/performance'
+import { stateOf } from '../scene/layout'
+import { avatarFor, type Growth } from './profile'
+import '../expressions/portrait.css'
+
+// Native image downsampling keeps eyes and thin outlines legible in small roster photos.
+function Cutout({ art }: { art: ExpressionArt }) {
+  const {
+    url,
+    width,
+    height,
+    rect: [x, y, w, h]
+  } = art
+  return (
+    <img
+      alt=""
+      draggable={false}
+      src={url}
+      className="absolute max-w-none"
+      style={{
+        width: `${(width / w) * 100}%`,
+        height: `${(height / h) * 100}%`,
+        left: `${(-x / w) * 100}%`,
+        top: `${(-y / h) * 100}%`
+      }}
+    />
+  )
+}
+
+function brooch(rect: ExpressionArt['rect']) {
+  const art = { url: pins, width: 1254, height: 1254, rect }
+  return function Pin({ className }: { className?: string }) {
+    return (
+      <span
+        aria-hidden
+        className={cn('relative inline-block size-4 shrink-0 overflow-hidden', className)}
+      >
+        <Cutout art={art} />
+      </span>
+    )
+  }
+}
+
+export const accessories = [
+  ['none', '不戴', null],
+  ['star', '黄铜星', brooch([61, 43, 534, 534])],
+  ['leaf', '新芽', brooch([657, 58, 552, 552])],
+  ['moon', '弯月', brooch([59, 684, 500, 500])],
+  ['crown', '小王冠', brooch([657, 655, 540, 540])]
+] as const
+
+type Appearance = Partial<
+  Pick<Growth, 'temporary' | 'accessory' | 'avatar' | 'mood' | 'status' | 'bubble'>
+>
+
+export type GrowthPortraitProps = {
+  person: OfficePerson &
+    Appearance & {
+      nativeName?: string
+      profile?: Pick<OfficePerson, 'employment' | 'departmentId'>
+      visitor?: boolean
+      fairy?: boolean
+      handoff?: { kind: 'request' | 'delivery' }
+    }
+  growth?: Appearance
+  mood?: PortraitMood
+  visitor?: boolean
+  className?: string
+  large?: boolean
+}
+
+const ornaments: Record<PortraitMood, GameArtName> = {
+  listen: 'spark',
+  speak: 'chat',
+  work: 'pen',
+  happy: 'heart',
+  puzzled: 'mail'
+}
+
+function expression({ person, growth, visitor }: GrowthPortraitProps): PortraitMood {
+  const status = growth?.status ?? person.status
+  const mood = growth?.mood ?? person.mood
+  if (
+    ['paused', 'unknown', 'offline', 'disabled', 'inactive'].includes(status ?? '') ||
+    mood === '暂别工位'
+  ) {
+    return 'listen'
+  }
+  if (
+    person.handoff?.kind === 'request' ||
+    growth?.bubble ||
+    (person.bubble && !person.handoff) ||
+    stateOf(status) === 'blocked' ||
+    status === 'unverifiable' ||
+    status === 'interrupted'
+  ) {
+    return 'puzzled'
+  }
+  if (visitor || person.visitor || person.handoff?.kind === 'delivery') {
+    return 'speak'
+  }
+  if (stateOf(status) === 'busy' || status === 'monitoring' || (!status && mood === '正专心')) {
+    return 'work'
+  }
+  if (mood && /喜上眉梢|碰见搭档|松了口气|开心|雀跃|兴奋/.test(mood)) {
+    return 'happy'
+  }
+  return 'listen'
+}
+
+export function growthPortraitArt(props: GrowthPortraitProps) {
+  const { person, growth, large } = props
+  const avatar =
+    growth?.avatar ??
+    person.avatar ??
+    avatarFor({ ...person, name: person.nativeName ?? person.name })
+  const departmentId = person.departmentId ?? person.profile?.departmentId
+  const temporary =
+    growth?.temporary ??
+    person.temporary ??
+    person.fairy ??
+    (person.employment ?? person.profile?.employment) === 'temporary'
+  // The locker passes the actual card and a separate copy with the proposed outfit.
+  const preview =
+    large && person.avatar != null && growth && person !== growth && growth.temporary === false
+  const key = preview
+    ? expressionKey(avatar)
+    : identityFor(
+        makeActor([0, 0], {
+          id: person.id,
+          name: person.nativeName ?? person.name,
+          avatar,
+          fairy: temporary,
+          department: departmentId === 'works' ? '工务' : person.department
+        })
+      )
+  const mood = props.mood ?? (preview ? 'listen' : expression(props))
+  const art = portraitArt(key, mood)
+  const decoration =
+    mood === 'puzzled' &&
+    !growth?.bubble &&
+    !person.bubble &&
+    person.handoff?.kind !== 'request' &&
+    !['waiting', 'permission', 'pending'].includes(growth?.status ?? person.status ?? '')
+      ? 'search'
+      : ornaments[mood]
+  return { key, mood, art, decoration, style: sheetStyle(art) }
+}
+
+export default function GrowthPortrait(props: GrowthPortraitProps) {
+  const { person, growth, className, large } = props
+  const { key, mood, decoration, art } = growthPortraitArt(props)
+  const accessory = growth?.accessory ?? person.accessory
+  const Icon = accessories.find(([id]) => id === accessory)?.[2]
+  return (
+    <span
+      aria-hidden
+      data-form={key === 'fairy' ? 'sprite' : 'colleague'}
+      data-portrait={key}
+      data-emotion={mood}
+      className={cn('yang-portrait relative inline-block shrink-0', className ?? 'size-9')}
+    >
+      <span className="absolute inset-0 overflow-hidden">
+        <span className="yang-portrait-art absolute inset-0 overflow-hidden">
+          <Cutout art={art} />
+        </span>
+      </span>
+      {Icon && <Icon className="yang-portrait-pin absolute top-0 right-0" />}
+      {!large && mood !== 'listen' && <GameArt name={decoration} className="yang-portrait-mark" />}
+    </span>
+  )
+}

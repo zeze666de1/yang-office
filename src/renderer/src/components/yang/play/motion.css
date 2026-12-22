@@ -1,0 +1,281 @@
+/* The same camera follows the room, its foreground, the cutouts and every tap target. */
+.yp-room:not([data-quiet='true'])[data-enter='true'] .yp-aperture {
+  transform-origin: center bottom;
+  animation: yp-enter 340ms cubic-bezier(0.22, 0.65, 0.28, 1) both;
+}
+.yp-room[data-leave='true'] .yp-aperture {
+  opacity: 0;
+  transition-duration: 230ms;
+}
+.yp-room[data-hold='true'][data-activity='item'] .yp-stage {
+  transition-duration: 270ms;
+}
+.yp-room[data-marks='true'] .yp-things {
+  z-index: 4;
+}
+.yp-room[data-talking='true'] .yp-object:not(:focus-visible) > .yp-tag,
+.yp-room[data-talking='true'] .yp-pawn[data-aimed='true'] .yp-name,
+.yp-room[data-talking='true'] .yp-door:not(:focus-visible) > span:not(.ga-art) {
+  visibility: hidden;
+}
+.yp-room .yp-who strong {
+  overflow-wrap: anywhere;
+}
+.yp-room[data-marks='true']
+  .yp-pawn:not(:focus-within)
+  :is(.yp-caption, .yp-name, .yp-speech, .yp-state) {
+  visibility: hidden;
+}
+.yp-room:is([data-hold='true'], [data-activity='handoff'])
+  .yp-pawn[data-aimed='true']
+  :is(.yp-letter, .yp-banter, .yp-envelope, .yp-tool, .yp-caption) {
+  visibility: hidden;
+}
+.yp-room[data-hold='true']
+  .yp-pawn:not([data-aimed='true'])
+  :is(.yp-speech, .yp-state, .yp-name, .yp-caption) {
+  opacity: 0.45;
+}
+.yp-room .yp-pawn[data-cue='act'] .yp-tool {
+  visibility: hidden;
+}
+.yp-room .yp-pawn[data-cue='team'] .yp-state {
+  opacity: 0.25;
+}
+.yp-pass-object {
+  position: absolute;
+  width: clamp(15px, 4cqw, 50px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  z-index: 6;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: yp-handover 730ms ease-in-out both;
+  color: var(--yang-ink);
+}
+.yp-pass-object .ga-art {
+  filter: drop-shadow(0 0 0.15rem var(--yang-parchment));
+}
+.yp-room .yp-portrait {
+  background-repeat: no-repeat;
+  image-rendering: auto;
+}
+.yp-room .yp-portrait[data-face-art='boss'] {
+  transform: scaleX(-1);
+}
+.yp-room .ga-art {
+  image-rendering: auto;
+}
+.yp-chat > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.yp-chat.ga-bar {
+  border-radius: var(--radius-md);
+  border-width: 0;
+  padding: 0.95rem 1rem;
+  overflow-y: auto;
+  max-height: calc(100% - 1rem);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.yp-room .yp-replies .ga-button {
+  padding: 0.33rem 0.92rem;
+  height: auto;
+}
+.yp-encounter {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  bottom: max(2%, 0.6rem);
+  translate: -50%;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.36rem 0.75rem;
+  min-width: 0;
+  max-width: 52%;
+  transition: transform 190ms ease-out;
+}
+.yp-encounter .yp-portrait {
+  display: inline-block;
+  flex: none;
+  width: clamp(38px, 8cqw, 80px);
+  aspect-ratio: 1;
+}
+.yp-encounter strong {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.yp-encounter[data-met='true'] {
+  transform: translateY(-3%);
+}
+.yp-room .yp-state:has(.ga-art) {
+  padding: 2px;
+  line-height: 0;
+}
+.yp-room .yp-state .ga-art {
+  width: clamp(14px, 1.65cqw, 20px);
+  height: clamp(14px, 1.65cqw, 20px);
+}
+.yp-room .yp-speech.ga-scroll {
+  border-width: 0;
+  padding: 0.45rem 0.95rem;
+  color: var(--yang-ink);
+}
+.yp-room .yp-speech .ga-art {
+  width: 1.12rem;
+  height: 1.12rem;
+}
+.yp-room .yp-object[data-binding] .ga-art {
+  width: 96%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.yp-room button.yp-envelope {
+  aspect-ratio: 1;
+  background: transparent;
+  border: 0;
+  filter: drop-shadow(0 0 0.06rem var(--yang-parchment));
+}
+.yp-room .yp-pawn .yp-tool {
+  width: 38%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.yp-room .yp-pawn .yp-dust {
+  position: absolute;
+  left: -3%;
+  top: 42%;
+  width: 16%;
+  height: 16%;
+  animation: yp-dust 2.5s ease-in-out infinite;
+}
+.yp-room .yp-pawn[data-kind='fairy'] .yp-envelope {
+  top: 60%;
+}
+.yp-room .yp-pawn[data-kind='fairy'][data-face='left'] .yp-envelope {
+  left: 5%;
+}
+.yp-room .yp-pawn[data-kind='fairy'][data-face='right'] .yp-envelope {
+  left: 57%;
+}
+@container play-room (max-width: 860px) {
+  :where(.yang-office:has(.yo-handset)) .yp-chat.ga-bar {
+    left: calc(50% - 3rem);
+    width: min(40rem, calc(100% - 7.3rem));
+  }
+}
+@container play-room (max-width: 570px) and (min-height: 490px) {
+  :where(.yang-office:has(.yo-handset)) .yp-chat.ga-bar {
+    left: 50%;
+    bottom: calc(clamp(56px, 9vh, 88px) + 3.25rem);
+    width: 96%;
+    max-height: calc(100% - 10rem);
+  }
+}
+@container play-room (max-width: 570px) {
+  .yp-chat[data-speaker='staff'] .yp-portrait[data-face-art='boss'],
+  .yp-chat[data-speaker='boss'] .yp-portrait:not([data-face-art='boss']) {
+    display: none;
+  }
+  .yp-chat[data-speaker='boss'] .yp-portrait[data-face-art='boss'] {
+    order: -1;
+    transform: none;
+  }
+  .yp-chat.ga-bar {
+    gap: 0.45rem;
+    padding: 0.7rem 0.78rem;
+  }
+  .yp-encounter {
+    max-width: 46%;
+    left: 54%;
+    gap: 0.2rem;
+  }
+  .yp-encounter .yp-portrait[data-face-art='boss'] {
+    display: none;
+  }
+}
+@container play-room (max-height: 380px) {
+  .yp-encounter {
+    bottom: 2%;
+  }
+  .yp-encounter .yp-portrait {
+    width: 32px;
+  }
+}
+.yp-room button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter, .yp-hit, .yp-object) {
+  transition: scale 110ms ease-out;
+}
+.yp-room
+  button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter, .yp-hit, .yp-object):active {
+  scale: 0.94;
+}
+.yp-room .yp-object:is(:active, [data-active='true']) .yp-icon {
+  animation: none;
+  scale: 1.15;
+  filter: drop-shadow(0 0 0.22rem var(--yang-gold));
+}
+.yp-room .yp-object:active .yp-icon {
+  scale: 0.92;
+}
+.yp-room .yp-hit:active {
+  outline: 1px solid var(--yang-gold);
+  background: color-mix(in srgb, var(--yang-gold) 12%, transparent);
+}
+.yp-room .yp-pawn:is([data-aimed='true'], [data-cue='team']) .yp-name {
+  border-color: var(--yang-gold);
+  filter: drop-shadow(0 0 2px var(--yang-gold));
+}
+
+@keyframes yp-enter {
+  from {
+    opacity: 0.3;
+    transform: scale(1.07);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes yp-dust {
+  from {
+    transform: translate(0, 65%) scale(0.75);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-45%, -210%) rotate(35deg);
+    opacity: 0;
+  }
+}
+@keyframes yp-handover {
+  0% {
+    opacity: 0;
+    scale: 0.64;
+  }
+  20% {
+    opacity: 1;
+    scale: 1;
+  }
+  48% {
+    left: var(--mid-x);
+    top: var(--mid-y);
+    rotate: -8deg;
+  }
+  82%,
+  100% {
+    left: var(--to-x);
+    top: var(--to-y);
+    rotate: 6deg;
+  }
+  100% {
+    scale: 0.78;
+  }
+}

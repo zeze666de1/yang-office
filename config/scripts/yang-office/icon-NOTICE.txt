@@ -1,0 +1,9 @@
+Yang Office | Windows application icon
+
+Golden four-point star and blue-roofed headquarters. Original pixel artwork
+created for Yang Office with OpenAI ImageGen using the project's department
+sprite as a reference. The source SVG embeds the transparent PNG.
+
+Source: resources/build/yang-office.svg
+Windows installer and executable: resources/build/icon.ico
+Application images: resources/build/icon.png and resources/icon.png

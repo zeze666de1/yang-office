@@ -9,6 +9,7 @@ const {
 } = require('node:fs')
 const { execFileSync } = require('node:child_process')
 const { join, resolve } = require('node:path')
+const officeAssets = require('./scripts/yang-office/asset-notices.cjs')
 const {
   MACOS_FOLDER_USAGE_DESCRIPTIONS,
   applyMacHelperFolderUsageDescriptions
@@ -106,8 +107,7 @@ const {
 const { assertNotDarkBuild } = require('./dark-build-switches.cjs')
 const {
   applyWindowsInstallerArchiveFilter,
-  getWindowsInstallerArtifactName,
-  getWindowsUpdateChannelPublishOptions
+  getWindowsInstallerArtifactName
 } = require('./windows-package-architecture.cjs')
 
 applyWindowsInstallerArchiveFilter()
@@ -123,9 +123,6 @@ const {
   placeAppImageNodeRuntime,
   verifyAppImageNodeRuntimeServesPty
 } = require('./scripts/desktop-distribution/linux/appimage-node-runtime.cjs')
-const {
-  signWindowsUninstallerViaSignPath
-} = require('./scripts/desktop-distribution/windows/windows-uninstaller-signing.cjs')
 const {
   buildElectronBuilderExtraMetadata,
   isWindowsElectronBuilderTarget
@@ -148,27 +145,18 @@ const {
 } = require('./scripts/desktop-distribution/macos/thin-macos-fat-binaries.cjs')
 const { generateNodeCompileCache } = require('./scripts/generate-node-compile-cache.cjs')
 
-// Accept both the current SignPath certificate and Azure Artifact Signing so every release is a valid bridge.
-const WINDOWS_RELEASE_PUBLISHER_NAMES = ['SignPath Foundation', 'Lovecast Inc. d/b/a Stably AI']
-
 // Dev channels need release bundle ID/signature/notarization so Squirrel.Mac accepts updates and macOS retains app identity.
 const isMacHourly = process.env.ORCA_MAC_HOURLY === '1'
 const isMacAdhoc = process.env.ORCA_MAC_ADHOC === '1'
-// Keep Windows/Linux dev flags separate: mac flags enable hardened runtime/notarization/global signing, which would demand an unavailable cert.
-const isWinHourly = process.env.ORCA_WIN_HOURLY === '1'
-const isWinAdhoc = process.env.ORCA_WIN_ADHOC === '1'
-const isWinDevChannel = isWinHourly || isWinAdhoc
 const isLinuxHourly = process.env.ORCA_LINUX_HOURLY === '1'
 const isLinuxAdhoc = process.env.ORCA_LINUX_ADHOC === '1'
 const isLinuxDevChannel = isLinuxHourly || isLinuxAdhoc
 const isMacRelease = process.env.ORCA_MAC_RELEASE === '1' || isMacHourly || isMacAdhoc
 const isLinuxArm64Release = process.env.ORCA_LINUX_ARM64_RELEASE === '1'
 const localBuildVersion =
-  isMacRelease || isWinDevChannel || isLinuxDevChannel
-    ? undefined
-    : process.env.ORCA_LOCAL_BUILD_VERSION
-const isHourlyChannel = isMacHourly || isWinHourly || isLinuxHourly
-const isAdhocChannel = isMacAdhoc || isWinAdhoc || isLinuxAdhoc
+  isMacRelease || isLinuxDevChannel ? undefined : process.env.ORCA_LOCAL_BUILD_VERSION
+const isHourlyChannel = isMacHourly || isLinuxHourly
+const isAdhocChannel = isMacAdhoc || isLinuxAdhoc
 const devChannelBuildVersion = isHourlyChannel
   ? process.env.ORCA_HOURLY_BUILD_VERSION
   : isAdhocChannel
@@ -178,15 +166,15 @@ const rootPackageVersion = JSON.parse(
   readFileSync(join(__dirname, '..', 'package.json'), 'utf8')
 ).version
 const isWindowsBuild = isWindowsElectronBuilderTarget()
-const extraMetadata = buildElectronBuilderExtraMetadata({
-  versionOverride: devChannelBuildVersion ?? localBuildVersion,
-  packageVersion: rootPackageVersion,
-  isWindowsBuild,
-  windowsSigningProvider: process.env.ORCA_WINDOWS_SIGNING_PROVIDER
-})
-// Separate dev-channel repos: 24 hourly tags/day would evict stable/RC from the ten-entry release feed; isolate adhoc from hourly subscribers too.
-const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
-const appId = 'com.stablyai.orca'
+// Local Windows builds retain the patch version in PE metadata, independent of Orca release channels.
+const extraMetadata = isWindowsBuild
+  ? { orcaSigningProvider: 'unsigned' }
+  : buildElectronBuilderExtraMetadata({
+      versionOverride: devChannelBuildVersion ?? localBuildVersion,
+      packageVersion: rootPackageVersion
+    })
+const appId = 'com.yanggroup.office'
+const productName = 'Yang Office'
 const featureWallResources = {
   from: 'resources/onboarding/feature-wall',
   to: 'onboarding/feature-wall'
@@ -345,15 +333,13 @@ const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId,
-  productName: 'Orca',
-  protocols: [{ name: 'Orca', schemes: ['orca'] }],
-  releaseInfo: createUpdateManifestReleaseInfo(),
+  productName,
+  protocols: [{ name: productName, schemes: ['yang-office'] }],
+  ...(process.env.electron_config_cache
+    ? { electronDownload: { cache: process.env.electron_config_cache } }
+    : {}),
+  ...(!isWindowsBuild ? { releaseInfo: createUpdateManifestReleaseInfo() } : {}),
   toolsets: { appimage: '1.0.3' },
-  // Temporary while on SignPath quota: omit the INTEGRITY/ELECTRONASAR resource from Orca.exe
-  // so Orca.exe stays byte-identical across patch releases and hits the signed PE cache.
-  // Re-enable once Windows signing moves to Azure Artifact Signing.
-  // electron-builder only accepts disableAsarIntegrity at top level, so scope it to Windows builds.
-  ...(isWindowsBuild ? { disableAsarIntegrity: true } : {}),
   ...(Object.keys(extraMetadata).length > 0 ? { extraMetadata } : {}),
   directories: {
     buildResources: 'resources/build'
@@ -370,6 +356,7 @@ module.exports = {
     '!out/runtimes{,/**/*}',
     '!out/node-runtime-cache{,/**/*}',
     '!config{,/**/*}',
+    '!.yang-source-commit',
     // Cloud services deploy separately; their sources are not desktop runtime resources.
     '!cloud{,/**/*}',
     // Release archives and other build staging are not runtime resources.
@@ -429,6 +416,9 @@ module.exports = {
     '!resources/darwin{,/**/*}',
     '!resources/linux{,/**/*}',
     '!resources/licenses/ripgrep{,/**/*}',
+    // Vite bundles the images. Windows extraResources carries the attribution text.
+    `!resources/yang/${officeAssets.directories}/**/*.{png,woff2}`,
+    ...(process.platform === 'win32' ? [`!resources/yang/${officeAssets.noticeFilter}`] : []),
     // Renderer-only assets bundled into out/renderer/assets by Vite (?url) and icon source scripts.
     '!resources/{gremlin,opencode,claude}.webp',
     '!resources/ghostty.svg',
@@ -863,19 +853,21 @@ module.exports = {
     })
   },
   win: {
-    executableName: 'Orca',
-    // SignPath signs Windows installers after packaging, so set release publisherName explicitly.
-    // Unsigned dev channels omit it or updater signature checks reject dev updates and return to stable.
-    // Sign hook signs nothing: it relays transient NSIS uninstaller files to CI SignPath; unset relay env leaves local/dev builds inert.
-    signtoolOptions: {
-      sign: signWindowsUninstallerViaSignPath,
-      ...(isWinDevChannel ? {} : { publisherName: WINDOWS_RELEASE_PUBLISHER_NAMES })
-    },
-    ...(isWinDevChannel ? { verifyUpdateCodeSignature: false } : {}),
+    executableName: productName,
+    icon: 'resources/build/icon.ico',
+    // Keep PE resource editing, but never use a developer's certificate or the upstream relay.
+    signtoolOptions: { sign: async () => {} },
     extraResources: [
       ...commonExtraResources,
       ...createPlatformRustHelperResources('win32'),
       ...windowsRuntimeResources,
+      { from: 'LICENSE', to: 'licenses/yang-office/LICENSE' },
+      {
+        from: 'docs/readme/yang-office-renderer-licenses.txt',
+        to: 'licenses/yang-office/renderer-licenses.txt'
+      },
+      { from: 'docs/readme/yang-office-windows.md', to: 'licenses/yang-office/README.md' },
+      ...officeAssets.noticeResources,
       {
         from: 'resources/win32/bin/orca.cmd',
         to: 'bin/orca.cmd'
@@ -883,6 +875,10 @@ module.exports = {
       {
         from: 'native/windows-cli-launcher/.build/orca.exe',
         to: 'bin/orca.exe'
+      },
+      {
+        from: 'native/windows-cli-launcher/.build/orca.exe',
+        to: 'cli/yang-office.exe'
       },
       {
         from: 'native/windows-cli-launcher/.build/orca-administrator-restart.exe',
@@ -910,8 +906,9 @@ module.exports = {
     shortcutName: '${productName}',
     uninstallDisplayName: '${productName}',
     createDesktopShortcut: 'always',
-    // One NSIS include hosts update-guarded daemon cleanup and additive markdown Open With registration.
-    // Avoid fileAssociations: it would steal default .md ownership; see the include’s header.
+    perMachine: false,
+    deleteAppDataOnUninstall: false,
+    runAfterFinish: false,
     include: resolve(__dirname, 'nsis', 'orca-installer-hooks.nsh')
   },
   mac: {
@@ -1128,14 +1125,7 @@ module.exports = {
   // Dual-arch builds need target node-pty rebuilds or Intel Macs get arm64 binaries and posix_spawnp failure.
   // beforeBuild performs targeted rebuild then returns false to skip optional cpu-features.
   npmRebuild: true,
-  publish: {
-    provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
-    // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
-    releaseType: devChannelRepo ? 'prerelease' : 'draft',
-    ...getWindowsUpdateChannelPublishOptions()
-  }
+  publish: null
 }
 
 // Stamp the effective channel version where node-mode CLI code can read it.

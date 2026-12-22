@@ -46,9 +46,11 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 export function BotGroupMembersDialog({
   group,
   availableBots,
+  onCreated = openCreatedBotGroup,
   onClose
 }: {
   group?: BotGroup
+  onCreated?: (group: BotGroup) => void
   /** Scopes selectable bots to one window when creating a group inside a popped-out bot window. */
   availableBots?: readonly Bot[]
   onClose: () => void
@@ -166,7 +168,7 @@ export function BotGroupMembersDialog({
       await refreshBotGroups()
       onClose()
       if (!group) {
-        openCreatedBotGroup(saved)
+        onCreated(saved)
       }
     } catch (error) {
       setError(botErrorText(error))

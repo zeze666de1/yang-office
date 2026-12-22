@@ -56,10 +56,12 @@ export function useAppChromeLayout() {
       leftSidebarTintOpacity: s.settings?.leftSidebarTintOpacity
     }))
   )
-  const appRailVisible = useAppStore(selectAppRailVisible) && !workspaceWindowMode
+  // The game supplies its own rail. Leave the saved workspace layout unchanged.
+  const appRailVisible =
+    useAppStore(selectAppRailVisible) && !workspaceWindowMode && activeView !== 'office'
   // Zero while the rail auto-hides: it floats over the content instead of taking a column.
   const rawAppRailWidth = useAppStore(selectAppRailWidth)
-  const appRailWidth = workspaceWindowMode ? 0 : rawAppRailWidth
+  const appRailWidth = appRailVisible ? rawAppRailWidth : 0
   const activePendingCreationId = useAppStoreKey('activePendingCreationId')
   // Booleans only: App owns this hook, and raw active ids would re-render the whole app on every workspace switch.
   const { hasActiveWorktree, hasTabBar, activeTabCanExpand, effectiveActiveTabExpanded } =
@@ -167,7 +169,7 @@ export function useAppChromeLayout() {
   )
   const showRightSidebarControls = canShowRightSidebarForView(activeView)
   const showTitlebarExpandButton = workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded
-  const statusBarShown = statusBarVisible && !workspaceWindowMode
+  const statusBarShown = statusBarVisible && !workspaceWindowMode && activeView !== 'office'
 
   return useMemo(
     () => ({

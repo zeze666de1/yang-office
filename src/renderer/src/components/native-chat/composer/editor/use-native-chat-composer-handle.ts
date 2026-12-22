@@ -3,6 +3,7 @@ import type { ClipboardEventLike } from '../../paste/native-chat-clipboard-paylo
 import type { NativeChatComposerHandle } from '../native-chat-composer-types'
 import { useNativeChatComposerPaste } from '../../paste/use-native-chat-composer-paste'
 import { useNativeChatGeneratedImageAttach } from '../../paste/use-native-chat-generated-image-attach'
+import { useNativeChatFileAttachmentActions } from '../../attachments/intake/use-native-chat-file-attachment-actions'
 import type { UseNativeChatComposerPasteArgs } from '../../paste/native-chat-composer-paste-options'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
 import { useNativeChatPastedTextFile } from '../../paste/use-native-chat-pasted-text-file'
@@ -87,9 +88,22 @@ export function useNativeChatComposerHandle(
     editorInput
   )
 
+  const { pickAttachments } = useNativeChatFileAttachmentActions(args.captureExternalPaths)
   useImperativeHandle(
     ref,
     () => ({
+      draftText: () => textareaRef.current?.value,
+      pickAttachments: args.captureExternalPaths && !args.disabled ? pickAttachments : undefined,
+      openSkillPicker: (prefix) => {
+        const input = textareaRef.current
+        if (!input || isComposing() || !focus({ caretAtEnd: true })) {
+          return false
+        }
+        const text = input.value
+        return text.endsWith(prefix) && (text.length === 1 || /\s/.test(text.at(-2) ?? ''))
+          ? true
+          : insertTypedText((/\S$/.test(text) ? ' ' : '') + prefix)
+      },
       insertAgentReferences: (references) => {
         const input = textareaRef.current
         if (!input || input.disabled || !input.insertAgentReferences || isComposing()) {
@@ -116,6 +130,9 @@ export function useNativeChatComposerHandle(
       isComposing,
       focus,
       args.resend,
+      args.captureExternalPaths,
+      args.disabled,
+      pickAttachments,
       insertTypedText,
       insertPastedTextOrFile,
       acceptsText,

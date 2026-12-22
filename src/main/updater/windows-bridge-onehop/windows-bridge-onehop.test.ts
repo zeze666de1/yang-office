@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { UpdateInfo } from 'electron-updater'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadElectronAutoUpdater } from '../electron-updater-loader'
 import {
   isWindowsBridgeOneHopEnabled,
   readPreBridgeUpdateOrigin,
@@ -160,7 +161,7 @@ function makeRunnerHarness(overrides: Partial<OneHopRunnerDeps<FakeToken>> = {})
     prepareProxy: async () => {},
     resolveFeed: async () => ({
       kind: 'ready',
-      url: 'https://github.com/stablyai/orca/releases/download/v1.4.308',
+      url: 'https://github.com/zeze666de1/yang-office/releases/download/v1.4.308',
       tags: ['v1.4.308'],
       includePrerelease: false,
       delayedUpdate: null,
@@ -588,16 +589,12 @@ describe('runWindowsBridgeOneHop', () => {
 })
 
 describe('NSIS installer hook contract', () => {
-  it('deletes stale origin file unconditionally before writing on --updated installs', async () => {
+  it('isolates manual Yang Office installs from the upstream signing bridge', async () => {
     const nshPath = resolve(import.meta.dirname, '../../../../config/nsis/orca-installer-hooks.nsh')
     const nsh = await readFile(nshPath, 'utf8')
-    expect(nsh).toContain('!macro customInit')
-    expect(nsh).toContain('"DisplayVersion"')
-    const deleteIdx = nsh.indexOf(`Delete "$INSTDIR\\resources\\${WINDOWS_UPDATE_ORIGIN_FILENAME}"`)
-    const writeIdx = nsh.indexOf(
-      `FileOpen $R0 "$INSTDIR\\resources\\${WINDOWS_UPDATE_ORIGIN_FILENAME}" w`
-    )
-    expect(deleteIdx).toBeGreaterThan(-1)
-    expect(writeIdx).toBeGreaterThan(deleteIdx)
+    expect(nsh).toContain('!macro customInstall')
+    expect(nsh).not.toContain(WINDOWS_UPDATE_ORIGIN_FILENAME)
+    expect(nsh).not.toContain('"DisplayVersion"')
+    expect(loadElectronAutoUpdater).toThrow(/native app updates are disabled/i)
   })
 })

@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, LogIn, MoreHorizontal } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, LogIn, MoreHorizontal } from 'lucide-react'
+import { isWebClientLocation } from '../platform/web-client-location'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
-import logo from '../../../../../resources/logo.svg'
+import logo from '../../../../../resources/icon.png'
 import { useTranslate } from '@/i18n/use-translate'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
@@ -188,8 +189,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && !isSecondaryWindow && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
-              <div className="titlebar-app-name" aria-label={t('auto.App.5096cbbc86', 'Orca')}>
-                <span className="titlebar-app-name-main">{t('auto.App.5096cbbc86', 'Orca')}</span>
+              <div className="titlebar-app-name" aria-label="Yang Office">
+                <span className="titlebar-app-name-main">Yang Office</span>
               </div>
             </ContextMenuTrigger>
             {hasOpenedAppNameMenu ? (
@@ -228,6 +229,17 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
               })}
             </TooltipContent>
           </Tooltip>
+        )}
+        {activeView !== 'office' && !isSecondaryWindow && !isWebClientLocation() && (
+          <button
+            className="titlebar-icon-button"
+            type="button"
+            aria-label="回办公楼"
+            title="回办公楼"
+            onClick={() => appStoreActions.setActiveView('office')}
+          >
+            <Building2 size={16} aria-hidden />
+          </button>
         )}
         {isSecondaryWindow && (
           <Tooltip>

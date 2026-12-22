@@ -26,10 +26,14 @@ import {
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
+import {
+  APP_RELEASES_URL,
+  MAIN_RELEASE_REPO,
+  NATIVE_APP_UPDATES_ENABLED
+} from '../../../../../shared/updater/release-channel'
 
 const DOCS_URL = 'https://orca.dev/docs'
-const CHANGELOG_URL = 'https://orca.dev/changelog'
-const GITHUB_URL = 'https://github.com/stablyai/orca'
+const GITHUB_URL = `https://github.com/${MAIN_RELEASE_REPO}`
 const DISCORD_URL = 'https://discord.gg/fzjDKHxv8Q'
 const X_URL = 'https://x.com/orca_build'
 const NO_UPDATE_CHECK_MODIFIERS = {
@@ -183,8 +187,12 @@ export function HelpMenuItems({
         icon={<BookOpen className="size-3.5" />}
       />
       <ExternalMenuItem
-        label={t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')}
-        url={CHANGELOG_URL}
+        label={
+          NATIVE_APP_UPDATES_ENABLED
+            ? t('auto.components.sidebar.SidebarSettingsHelpMenu.5f83d86d92', 'Changelog')
+            : t('yangOffice.updates.title', '版本与更新')
+        }
+        url={APP_RELEASES_URL}
         icon={<ScrollText className="size-3.5" />}
       />
       {innerSeparator}
@@ -204,23 +212,25 @@ export function HelpMenuItems({
         <ExternalLink className="ml-auto size-3 text-muted-foreground" />
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
-        onPointerDown={handleCheckForUpdatesPointerDown}
-        onSelect={handleCheckForUpdates}
-        title={updateCheckHint}
-      >
-        {updateStatus.state === 'checking' ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <RefreshCw className="size-3.5" />
-        )}
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
-      </DropdownMenuItem>
-      {innerSeparator}
+      {NATIVE_APP_UPDATES_ENABLED ? (
+        <DropdownMenuItem
+          disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
+          onPointerDown={handleCheckForUpdatesPointerDown}
+          onSelect={handleCheckForUpdates}
+          title={updateCheckHint}
+        >
+          {updateStatus.state === 'checking' ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="size-3.5" />
+          )}
+          {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
+        </DropdownMenuItem>
+      ) : null}
+      {NATIVE_APP_UPDATES_ENABLED ? innerSeparator : null}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
+        {t('yangOffice.updates.restart', '重启杨氏集团')}
       </DropdownMenuItem>
     </>
   )

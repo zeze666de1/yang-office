@@ -1,0 +1,35 @@
+PlayRoom • Yang Office
+
+Adapted from Pixel Agents, core/src/layout/tileMap.ts and visitSpot.ts
+https://github.com/pixel-agents-hq/pixel-agents/tree/746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc
+The walkable mask comes from room polygons. Visits use feet, clearances and a line-of-sight pass.
+
+Adapted from Pixel Office, web/office.js and web/layout.js
+https://github.com/basriayaz/pixel-office/tree/b7b84f29a15ac2dd4090ae1b62ac18c6170a85ae
+Nearest open position, walking and movement states use the local scene and employee data.
+
+MIT License
+
+Copyright (c) 2026 Pablo De Lucca (Pixel Agents)
+Copyright (c) 2026 Basri Ayaz (Pixel Office)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Actor drawing uses the project's original sprite sheets and reuses the OfficeScene renderer.
+See resources/yang/scene/NOTICE.txt for PixiJS and Claw-Empire notices.

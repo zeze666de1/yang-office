@@ -1,12 +1,16 @@
 import { access, readdir, readFile } from 'node:fs/promises'
 import { basename, dirname, join, posix, win32 } from 'node:path'
+import {
+  DESKTOP_APP_ID,
+  DESKTOP_PRODUCT_NAME
+} from '../../shared/app-lifecycle/identity/app-identity'
 import type { OrcaUninstallInstallKind } from '../../shared/uninstall/orca-uninstall-types'
 
 export type OrcaInstallIdentity = {
   installKind: OrcaUninstallInstallKind
   appPath: string | null
   removeAppCommand: string | null
-  /** Another Orca build that runs the same ~/.orca hook scripts. */
+  /** A second installation of this product. */
   otherOrcaBuildName: string | null
 }
 
@@ -24,12 +28,11 @@ export type OrcaInstallIdentityInput = {
 }
 
 // Every channel (stable, RC, dev builds) ships this bundle id; see config/electron-builder.config.cjs.
-const ORCA_BUNDLE_ID = 'com.stablyai.orca'
-// Cask tokens from Casks/orca.rb and Casks/orca@rc.rb.
-const ORCA_CASKS = ['orca', 'orca@rc']
+const ORCA_BUNDLE_ID = DESKTOP_APP_ID
+const ORCA_CASKS = ['yang-office', 'yang-office@rc']
 const CASKROOMS = ['/opt/homebrew/Caskroom', '/usr/local/Caskroom']
-const LINUX_PACKAGE_NAME = 'orca-ide'
-const LINUX_PACKAGE_EXECUTABLE = '/opt/Orca/orca-ide'
+const LINUX_PACKAGE_NAME = 'yang-office'
+const LINUX_PACKAGE_EXECUTABLE = '/opt/Yang Office/yang-office'
 
 function pathExists(path: string): Promise<boolean> {
   return access(path).then(
@@ -72,8 +75,8 @@ async function otherMacBuild(
 
 function windowsInstallDirs(env: NodeJS.ProcessEnv): string[] {
   return [
-    env.LOCALAPPDATA ? win32.join(env.LOCALAPPDATA, 'Programs', 'Orca') : null,
-    env.ProgramFiles ? win32.join(env.ProgramFiles, 'Orca') : null
+    env.LOCALAPPDATA ? win32.join(env.LOCALAPPDATA, 'Programs', DESKTOP_PRODUCT_NAME) : null,
+    env.ProgramFiles ? win32.join(env.ProgramFiles, DESKTOP_PRODUCT_NAME) : null
   ].filter((dir): dir is string => dir !== null)
 }
 
@@ -85,9 +88,9 @@ async function otherWindowsBuild(
   for (const dir of windowsInstallDirs(input.env)) {
     if (
       dir.toLowerCase() !== own?.toLowerCase() &&
-      (await input.exists(win32.join(dir, 'Orca.exe')))
+      (await input.exists(win32.join(dir, `${DESKTOP_PRODUCT_NAME}.exe`)))
     ) {
-      return `Orca in ${dir}`
+      return `${DESKTOP_PRODUCT_NAME} in ${dir}`
     }
   }
   return null
@@ -105,7 +108,9 @@ async function homebrewCask(input: Required<OrcaInstallIdentityInput>): Promise<
 }
 
 async function hasLinuxPackage(input: Required<OrcaInstallIdentityInput>): Promise<string | null> {
-  return (await input.exists(LINUX_PACKAGE_EXECUTABLE)) ? 'Orca (system package)' : null
+  return (await input.exists(LINUX_PACKAGE_EXECUTABLE))
+    ? `${DESKTOP_PRODUCT_NAME} (system package)`
+    : null
 }
 
 export async function resolveOrcaInstallIdentity(
@@ -154,7 +159,7 @@ export async function resolveOrcaInstallIdentity(
         otherOrcaBuildName: await hasLinuxPackage(input)
       }
     }
-    if (input.isPackaged && input.linuxPackageType) {
+    if (input.isPackaged && input.linuxPackageType && input.exePath === LINUX_PACKAGE_EXECUTABLE) {
       const manager = input.linuxPackageType === 'deb' ? 'apt' : 'dnf'
       return {
         installKind: 'linux-package',
@@ -178,6 +183,7 @@ export async function findWindowsUninstaller(
   installDir: string,
   listDir: (path: string) => Promise<string[]> = listDirOrEmpty
 ): Promise<string | null> {
-  const file = (await listDir(installDir)).find((name) => /^Uninstall .+\.exe$/i.test(name))
+  const expected = `Uninstall ${DESKTOP_PRODUCT_NAME}.exe`.toLowerCase()
+  const file = (await listDir(installDir)).find((name) => name.toLowerCase() === expected)
   return file ? win32.join(installDir, file) : null
 }

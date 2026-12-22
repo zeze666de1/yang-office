@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { MANAGE_SHARED_ORCA_HOOKS } from '../../../shared/app-lifecycle/identity/app-identity'
 import type { AgentHookInstallStatus } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
 import { setAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from '../../host/electron-app-environment'
@@ -50,6 +51,10 @@ export async function removeAgentHooksForUninstall(
 export function runAgentHooksUninstallPreflight(argv: readonly string[] = process.argv): boolean {
   if (!argv.includes(AGENT_HOOKS_UNINSTALL_FLAG)) {
     return false
+  }
+  if (!MANAGE_SHARED_ORCA_HOOKS) {
+    app.exit(0)
+    return true
   }
   // Armed first: nothing below may leave the uninstaller waiting on an error box.
   const timeout = setTimeout(() => app.exit(1), UNINSTALL_HOOK_REMOVAL_TIMEOUT_MS)

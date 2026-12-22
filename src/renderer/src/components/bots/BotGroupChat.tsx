@@ -1,4 +1,5 @@
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { botGroupReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import { BotGroupTranscriptOwner, useBotGroupFileContexts } from './BotGroupTranscriptOwner'
 import { translate } from '@/i18n/i18n'
@@ -35,6 +36,7 @@ import { NativeChatSurface, NativeChatSurfaceFindBar } from '../native-chat/Nati
 import { useBotGroupLinkContextFor, type BotGroupRoomLinks } from './use-bot-group-room-links'
 import { MessageRow } from '../native-chat/messages/rows/NativeChatMessageRow'
 import { BotGroupSessionReader, useBotGroupSessions } from './BotGroupSessionReader'
+import { roomSkillCatalog, type BotGroupRoomTools, type RoomRouting } from './bot-group-room-tools'
 import { useBotGroupReaders } from './use-bot-group-readers'
 import { BotGroupMessageList } from './BotGroupMessageList'
 import { botErrorText } from './bot-presentation'
@@ -53,21 +55,36 @@ import type { NativeChatComposerHandle } from '../native-chat/composer/native-ch
 const GroupComposer = memo(NativeChatComposer)
 const EMPTY_MESSAGES: BotGroupMessage[] = []
 
+export type { BotGroupRoomTools }
+
 export function BotGroupChat({
   roomId,
+  hostId,
   tabId,
   isVisible,
-  isFocusedGroup
+  isFocusedGroup,
+  followUps,
+  recoverPost,
+  routing,
+  renderRoomTools
 }: {
   /** The room tab's entity: the group's id, or one of its threads'. */
   roomId: string
+  hostId?: ExecutionHostId
   tabId: string
   isVisible: boolean
   isFocusedGroup: boolean
+  followUps?: 'queue' | 'steer'
+  routing?: RoomRouting
+  recoverPost?: (messageId: string) => Promise<BotGroupMessage | undefined>
+  renderRoomTools?: (tools: BotGroupRoomTools) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const groups = useBotGroups()
-  const place = findBotGroupRoom(groups, roomId)
+  const place = findBotGroupRoom(
+    hostId ? groups.filter((g) => g.hostId === hostId) : groups,
+    roomId
+  )
   const placeGroup = place?.group
   const threadId = place?.threadId
   // Thread rooms derive a `{ ...group, members }` view; memoize so `readers` stays stable while transcript data is loading.
@@ -81,17 +98,23 @@ export function BotGroupChat({
       useAppStore.getState().setTabLabel(tabId, roomName)
     }
   }, [tabId, roomName])
-  const bots = useBots()
+  const listedBots = useBots()
+  const bots = useMemo(
+    () => (hostId ? listedBots.filter((bot) => bot.hostId === hostId) : listedBots),
+    [hostId, listedBots]
+  )
 
   const { notices, setError } = useBotGroupRoomNotices(placeGroup)
   const { sessions, report } = useBotGroupSessions()
-  const { data, apply, loadEarlier } = useBotGroupTranscript(
+  const { data, apply, loadEarlier, refresh } = useBotGroupTranscript(
     place?.group,
     threadId,
     isVisible,
     setError
   )
   const group = data?.group ?? found
+  // A sent action cannot populate a null transcript. Wait for a page before enabling post recovery.
+  const sendGroup = recoverPost ? data?.group : group
   const fileContexts = useBotGroupFileContexts(bots, group, tabId)
   const roomContext = (group && fileContexts.get(group.id)) ?? null
   useBotGroupRoomRead(group?.folderWorkspaceId, isVisible)
@@ -106,7 +129,8 @@ export function BotGroupChat({
     roomScope,
     group,
     bots,
-    (group) => apply({ kind: 'group', group: botGroupRoom(group, threadId) })
+    (group) => apply({ kind: 'group', group: botGroupRoom(group, threadId) }),
+    routing
   )
   const chosenId = group?.members.find((member) => member.botId === recipientId)?.sessionId
   const chosen = chosenId ? sessions.get(chosenId) : undefined
@@ -163,7 +187,7 @@ export function BotGroupChat({
     composerRef,
     transcriptRef: follow.transcriptRef,
     fileLinkContext: roomLinkContext,
-    composerReady: Boolean(group),
+    composerReady: Boolean(sendGroup),
     conversationShown: messages.length > 0,
     menu: {
       showTerminalPaneActions: false,
@@ -227,7 +251,11 @@ export function BotGroupChat({
     useBotGroupComposerTransport({
       roomId,
       threadId,
-      group,
+      followUps,
+      recoverPost,
+      routing,
+      room: { messages, sessions },
+      group: sendGroup,
       bots: localBots,
       chosen,
       onSent,
@@ -238,6 +266,20 @@ export function BotGroupChat({
   return (
     <NativeChatPaneFileDropSurface className="relative flex h-full min-h-0 min-w-0 w-full">
       <NativeChatSurface surface={surface} working={working} data-bot-group={group?.id}>
+        {renderRoomTools?.({
+          stop,
+          composerRef,
+          recipientSessionId: chosenId,
+          blocked: Boolean(transport.sendBlockedReason) || Boolean(transport.sessionPending),
+          messages,
+          sessions,
+          files: fileContexts,
+          reply,
+          recipientId,
+          loading: !data,
+          sending: pendingPost !== null,
+          refresh
+        })}
         {group
           ? readers.map((turn) => (
               <BotGroupSessionReader
@@ -347,10 +389,12 @@ export function BotGroupChat({
             draftScopeKey={roomScope}
             targetPtyId={null}
             agent={readers.find((reader) => reader.sessionId === chosenId)?.agent ?? 'claude'}
-            structuredTransport={transport}
+            structuredTransport={
+              renderRoomTools ? roomSkillCatalog(transport, chosen, followUps) : transport
+            }
             room={room}
             isWorking={working}
-            canSend={Boolean(group)}
+            canSend={Boolean(sendGroup)}
             onStop={stopAll}
             notices={notices}
           />

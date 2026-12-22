@@ -1,5 +1,4 @@
 import { botErrorText } from './bot-presentation'
-import { translate } from '@/i18n/i18n'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { useTranslate } from '@/i18n/use-translate'
 import { useState } from 'react'
@@ -17,11 +16,13 @@ import { BotAvatar } from './BotAvatar'
 
 export function BotGroupReplyPicker({
   group,
+  audience = group,
   bots,
   draft,
   onChange
 }: {
   group: BotGroup
+  audience?: BotGroup
   bots: readonly Bot[]
   draft: string | null
   onChange: (group: BotGroup) => void
@@ -30,10 +31,10 @@ export function BotGroupReplyPicker({
   const [open, setOpen] = useState(false)
   const mode = group.replyMode
   const label = formatBotGroupAudience(
-    draft === null ? 'invalid' : botGroupDraftAudience(draft, group, bots),
-    group,
+    draft === null ? 'invalid' : botGroupDraftAudience(draft, audience, bots),
+    audience,
     bots,
-    translate
+    t
   )
   const choose = async (replyMode: BotGroupReplyMode) => {
     try {

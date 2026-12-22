@@ -24,12 +24,12 @@ fn main() {
     let (major, minor, patch) = numeric_version_parts(&version);
 
     let mut resource = winresource::WindowsResource::new();
-    resource.set("ProductName", "Orca");
-    resource.set("FileDescription", "Orca CLI Launcher");
-    resource.set("CompanyName", "Stably AI");
+    resource.set("ProductName", "Yang Office");
+    resource.set("FileDescription", "Yang Office CLI Launcher");
+    resource.set("CompanyName", "Yang Office contributors");
     resource.set(
         "LegalCopyright",
-        "Copyright (C) Stably AI. All rights reserved.",
+        "Copyright (c) 2026 Lovecast Inc. and Yang Office contributors. MIT License.",
     );
     let filename = env::var("ORCA_LAUNCHER_FILENAME").unwrap_or_else(|_| "orca.exe".into());
     resource.set("InternalName", &filename);

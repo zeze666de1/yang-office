@@ -1,0 +1,20 @@
+export const statusNames: Record<string, string> = {
+  active: '活跃',
+  done: '回合结束',
+  interrupted: '已中断',
+  waiting: '等候中',
+  unverifiable: '状态待核',
+  working: '工作中',
+  busy: '忙碌',
+  running: '执行中',
+  failed: '执行失败',
+  idle: '空闲',
+  unknown: '状态未知',
+  permission: '待授权',
+  blocked: '受阻',
+  paused: '已暂停',
+  unconfirmed: '待核实',
+  monitoring: '监看中',
+  inactive: '暂无活动',
+  pending: '待处理'
+}

@@ -9,6 +9,7 @@ import { NativeChatComposerActions } from '../controls/NativeChatComposerActions
 import { NativeChatComposerNotices } from '../controls/NativeChatComposerNotices'
 import { NativeChatReplyStrip } from '../reply/NativeChatReplyStrip'
 import { NativeChatImageAttachmentPreview } from '../../attachments/chips/NativeChatImageAttachmentPreview'
+import { isArtReference } from '@/components/yang/art/art-draft'
 
 import { useNativeChatComposerDraftUnsaved } from '../../drafts/use-native-chat-draft-unsaved'
 import { useNativeChatComposerGlow } from '../../native-chat-composer-glow'
@@ -45,6 +46,7 @@ export function NativeChatComposerField({
   activeSuggestion,
   notices,
   imageAttachments,
+  acceptsImages = true,
   numberImages = false,
   attachmentEnvironmentId,
   sendButtonDisabled,
@@ -388,8 +390,10 @@ export function NativeChatComposerField({
             >
               <NativeChatComposerActions
                 editSession={editSession}
-                attachDisabled={attachDisabled}
-                dictationDisabled={dictationDisabled}
+                artScope={docked && !goalMode?.active ? draftScopeKey : undefined}
+                acceptsImages={acceptsImages}
+                hasImage={imageAttachments.some(isArtReference)}
+                {...{ attachDisabled, dictationDisabled }}
                 sendDisabled={sendButtonDisabled}
                 saveReasonId={saveReasonId}
                 sendBlockedReason={sendBlockedReason}

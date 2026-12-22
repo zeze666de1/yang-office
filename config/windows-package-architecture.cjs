@@ -18,12 +18,9 @@ function validateWindowsPackageArchitecture(platform, architecture, env = proces
 }
 
 function getWindowsInstallerArtifactName(env = process.env) {
-  return isWindowsArm64Build(env) ? 'orca-windows-setup-arm64.${ext}' : 'orca-windows-setup.${ext}'
-}
-
-// Why: electron-updater reads latest.yml on every Windows arch; arm64 installs need their own manifest.
-function getWindowsUpdateChannelPublishOptions(env = process.env) {
-  return isWindowsArm64Build(env) ? { channel: 'latest-arm64' } : {}
+  return isWindowsArm64Build(env)
+    ? 'yang-office-${version}-arm64-setup.${ext}'
+    : 'yang-office-${version}-x64-setup.${ext}'
 }
 
 // Why: 7-Zip 24 auto-applies ARM64 to arm64 .exe/.dll/.so/.dylib files that nsis-resources 3.4.1's nsis7z skips; BCJ2 preserves x64 ratio.
@@ -37,7 +34,6 @@ module.exports = {
   WINDOWS_ARM64_BUILD_ENV,
   applyWindowsInstallerArchiveFilter,
   getWindowsInstallerArtifactName,
-  getWindowsUpdateChannelPublishOptions,
   isWindowsArm64Build,
   validateWindowsPackageArchitecture
 }

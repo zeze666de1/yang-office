@@ -58,7 +58,10 @@ export function rollUpBotStatus(
   if (all.includes('permission')) {
     return 'permission'
   }
-  return all.find((status) => status === 'working' || status === 'monitoring') ?? own
+  if (all.includes('working')) {
+    return 'working'
+  }
+  return all.includes('monitoring') ? 'monitoring' : own
 }
 
 /** Agent kinds a bot worker line shows by logo before "+N". */

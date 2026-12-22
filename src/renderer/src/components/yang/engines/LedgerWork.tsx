@@ -1,0 +1,211 @@
+import { useState } from 'react'
+import { useNow } from '@/lib/window-activity/use-now'
+import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
+import { Button } from '@/components/ui/button'
+import { findBotGroupRoom, type BotGroup } from '../../../../../shared/bots/bot-group'
+import type { OfficeSession, UsageLine } from '../../../../../shared/yang-engines/ledger'
+import { useOfficeInbox } from '../chat/inbox-store'
+import { DeliveryUse } from '../DeliveryUse'
+import { Reveal } from '../building/stations/editions'
+import { roomRows, trialRows } from '../workshop/history'
+import { openSource } from './use-office-sessions'
+
+type Scope = {
+  person?: string
+  project?: string
+  groups: readonly BotGroup[]
+  since: number
+}
+
+export function useLedgerScope(
+  groups: Scope['groups'],
+  person: string,
+  project: string,
+  range: 'all' | '7d' | '30d' | '90d'
+) {
+  const cutoff = new Date(useNow(60_000))
+  cutoff.setHours(0, 0, 0, 0)
+  if (range !== 'all') {
+    cutoff.setDate(cutoff.getDate() - Number.parseInt(range, 10) + 1)
+  }
+  return { person, project, groups, since: range === 'all' ? 0 : cutoff.getTime() }
+}
+
+export function projectChoices(groups: Scope['groups']) {
+  return groups.flatMap((g) => [
+    { id: g.id, name: `${g.name} · ${g.id.slice(-5)}` },
+    ...(g.threads ?? []).map((t) => ({
+      id: t.id,
+      name: `${g.name} / ${t.title || '话题'} · ${t.id.slice(-5)}`
+    }))
+  ])
+}
+
+export function UsedVersions({ person, project, groups, since }: Scope) {
+  const { deliveries, deskLoaded } = useOfficeInbox()
+  const [all, showAll] = useState(false)
+  const used = deliveries
+    .filter(
+      (row) =>
+        row.adopted != null &&
+        row.adopted >= since &&
+        (!person || row.person === person) &&
+        (!project ||
+          row.room === project ||
+          findBotGroupRoom(groups, row.room)?.group.id === project)
+    )
+    .sort((a, b) => (b.adopted ?? 0) - (a.adopted ?? 0))
+  return (
+    <section className="rounded-md border p-2" aria-label="实际采用的版本">
+      <h4 className="font-medium">实际采用{deskLoaded ? ` · ${used.length} 份` : ''}</h4>
+      <p className="text-muted-foreground">按采用日期、员工和项目查询。交付件不按模型分摊费用。</p>
+      {!deskLoaded ? <p>正在核对交付柜…</p> : !used.length && <p>当前范围没有采用记录。</p>}
+      {used.slice(0, all ? undefined : 3).map((row) => {
+        const room = findBotGroupRoom(groups, row.room)
+        return (
+          <article key={row.id} className="mt-1 border-t pt-1 break-all">
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <b>
+                {row.filename} · 留版 {row.id.slice(-8)}
+              </b>
+              <Reveal row={row} />
+            </div>
+            <p>
+              {row.author} · {room?.group.name || '原项目'} ·{' '}
+              {new Date(row.recorded).toLocaleString()} 收件
+            </p>
+            {row.adopted != null && <p>{new Date(row.adopted).toLocaleString()} 采用</p>}
+            <DeliveryUse row={row} />
+          </article>
+        )
+      })}
+      {used.length > 3 && (
+        <Button type="button" variant="ghost" size="xs" onClick={() => showAll(!all)}>
+          {all ? '收起' : '查看所有采用版本'}
+        </Button>
+      )}
+    </section>
+  )
+}
+
+// Use explicit sent requests. File names, repeated delivery and non-adoption don't identify rework.
+export function ActivityCosts({
+  groups,
+  person,
+  project,
+  since,
+  selected,
+  model
+}: Scope & {
+  selected: readonly { session: OfficeSession; line: UsageLine }[]
+  model: string
+}) {
+  const [expanded, expand] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const room = project ? findBotGroupRoom(groups, project) : null
+  const transcript = useBotGroupTranscript(
+    room?.group,
+    room?.threadId,
+    expanded && !!room,
+    setError
+  )
+  const rows = roomRows(transcript.data, project).filter(
+    (r) => (!person || r.turn.botId === person) && r.post.createdAt >= since
+  )
+  const trials = new Set(trialRows(rows))
+  const sessions = new Map<
+    string,
+    { id: string; botId: string; name: string; work: number; trial: number }
+  >()
+  for (const row of rows) {
+    const { turn, post } = row
+    const text = post.text
+    const rework =
+      post.author.kind === 'owner' &&
+      !post.automationRun &&
+      (text.includes('请用绘图工具修改附图') ||
+        text.includes('Edit the attached image with the image tool.') ||
+        text.includes('修改后把配套版交回原话题'))
+    if (!rework && !trials.has(row)) {
+      continue
+    }
+    const key = JSON.stringify([turn.sessionId, turn.botId])
+    const item = sessions.get(key) ?? {
+      id: turn.sessionId,
+      botId: turn.botId,
+      name: turn.botName,
+      work: 0,
+      trial: 0
+    }
+    if (rework) {
+      item.work++
+    }
+    if (trials.has(row)) {
+      item.trial++
+    }
+    sessions.set(key, item)
+  }
+  const lines = new Map(selected.map((item) => [item.session.summary.sessionId, item]))
+  return (
+    <details className="rounded-md border p-2" onToggle={(e) => expand(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-medium">返工、探索与生活用量</summary>
+      <p>生活 · 茶水间的本地演出不调用模型，另开的聊天按原会话统计。</p>
+      {!room ? (
+        <p>选择项目或话题，可核对返工和探索记录。</p>
+      ) : error ? (
+        <p role="alert">
+          暂时读不到原话题。
+          <Button type="button" size="xs" variant="ghost" onClick={transcript.refresh}>
+            重试
+          </Button>
+        </p>
+      ) : !transcript.data ? (
+        <p>正在核对原话题…</p>
+      ) : (
+        <>
+          <p className="text-muted-foreground">
+            按已发消息中的附图修改、配套修订和试用单文字识别，可能漏记或误认。按发起日期列出，词元沿用当前筛选的整段会话总量，不重复相加。
+          </p>
+          {!sessions.size && <p>已读记录中未找到对应的返工或探索。</p>}
+          {[...sessions].map(([key, item]) => {
+            const { id } = item
+            const candidate = lines.get(id)
+            const matched =
+              candidate &&
+              candidate.session.bot.id === item.botId &&
+              (candidate.session.threadId ?? candidate.session.group?.id) === project
+                ? candidate
+                : undefined
+            return (
+              <div key={key} className="border-t pt-1">
+                <p>
+                  {item.name} · 返工 {item.work} 次 · 探索 {item.trial} 次 · 会话 {id.slice(-8)}
+                </p>
+                {matched ? (
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span>会话总量 {matched.line.tokens.toLocaleString()} 个词元</span>
+                    <Button
+                      size="xs"
+                      type="button"
+                      variant="outline"
+                      onClick={() => openSource(matched.session)}
+                    >
+                      查看会话
+                    </Button>
+                  </div>
+                ) : (
+                  <p>{model ? '当前模型筛选下无对应会话用量。' : '会话用量未知'}</p>
+                )}
+              </div>
+            )
+          })}
+          {transcript.data.hasEarlier && (
+            <Button type="button" variant="ghost" size="xs" onClick={transcript.loadEarlier}>
+              核对更早记录
+            </Button>
+          )}
+        </>
+      )}
+    </details>
+  )
+}

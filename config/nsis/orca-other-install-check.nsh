@@ -1,6 +1,4 @@
-; Another Orca install for this Windows user still runs the shared ~/.orca/agent-hooks scripts, so
-; its agents' hook entries must stay. Every channel shares one app GUID, so the other install can
-; only be the other registration: per-user (HKCU) beside per-machine (HKLM), or the reverse.
+; Leave Yang Office daemon mirrors in place when another installation shares this app GUID.
 
 !define ORCA_OTHER_INSTALL_HKCU 0x80000001
 !define ORCA_OTHER_INSTALL_HKLM 0x80000002
@@ -18,7 +16,7 @@
       ReadRegStr $R5 ${HIVE} "${INSTALL_REGISTRY_KEY}" InstallLocation
       ; Our own registration names $INSTDIR; LogicLib == compares case-insensitively.
       ${if} $R5 == ""
-        ; A registration with no readable location could be another install: keep the hooks.
+        ; An unreadable registration could belong to another installation.
         StrCpy ${OUT} "unknown"
       ${elseIf} $R5 != $INSTDIR
       ${andIf} $R5 != "$INSTDIR\"

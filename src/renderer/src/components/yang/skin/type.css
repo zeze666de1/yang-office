@@ -1,0 +1,109 @@
+@font-face {
+  font-family: 'Yang Pixel';
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../../../../../resources/yang/fonts/FusionPixel10.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Yang Sans UI';
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+3000-303F, U+3400-9FFF, U+FF00-FFEF;
+  src: url('../../../../../../resources/yang/fonts/YangSansUI.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Yang Sans Reading';
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+4E00-9FFF;
+  src: url('../../../../../../resources/yang/fonts/YangSansReading.woff2') format('woff2');
+}
+
+.yo-paper,
+.app-shell-frame[data-yang-shell],
+body:has(.app-shell-frame[data-yang-shell='office'])
+  :is([data-radix-popper-content-wrapper], [data-slot='select-content']) {
+  --yo-body:
+    'Geist', 'Yang Sans UI', 'Yang Sans Reading', 'PingFang SC', 'Microsoft YaHei UI',
+    var(--app-font-family, sans-serif);
+  --yo-title: var(--yo-body);
+  /* Two device-independent pixels per cell at the default UI scale. */
+  --yo-sign: 400 1.25rem/1.2 'Yang Pixel', var(--yo-body);
+}
+
+.yo-paper {
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-xs--line-height: 1.45;
+  --text-sm--line-height: 1.5;
+  font-family: var(--yo-body);
+  font-weight: 450;
+  letter-spacing: normal;
+}
+
+.yo-paper
+  :where(.yo-level, .yo-return, .yo-terminal, .yo-key-label, .yo-footer button:first-child) {
+  font: 720 1rem/1.375 var(--yo-title);
+  letter-spacing: 0.03em;
+  text-rendering: geometricPrecision;
+}
+
+.yo-paper
+  :where(
+    .yo-brand,
+    .yo-time,
+    .yo-desk-title > b,
+    .yo-cap > span:first-child,
+    .ga-device > header .yo-key-label,
+    .yo-pixel
+  ) {
+  font: var(--yo-sign);
+  font-synthesis: none;
+  letter-spacing: normal;
+  text-shadow: none;
+}
+
+.yo-paper
+  :where(
+    .yo-footer button:not(:first-child),
+    .yo-compass button,
+    .yo-page button,
+    .yo-desk-title button,
+    .yo-list button,
+    .ga-button:not(.yo-return),
+    .yo-desk:not([data-office-desk='chat']) [data-slot='button'],
+    [data-slot='tabs-trigger'],
+    [data-office-chat] > div:first-child button
+  ) {
+  font-weight: 640;
+}
+
+.yo-paper :where(pre, code, kbd, samp, .font-mono) {
+  font-family: var(--font-mono, monospace);
+}
+
+@media (width < 45rem) {
+  .yo-paper {
+    --text-sm: 0.875rem;
+  }
+}
+
+/* Painted nine-slice centres can conceal the OS contrast palette. */
+@media (forced-colors: active) {
+  .yo-paper :is(.ga-bar, .ga-button, .ga-panel, .ga-input, .ga-slot, .ga-device, .ga-scroll) {
+    border-image: none;
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .yo-paper button:is([aria-pressed='true'], [data-state='active']) {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.16em;
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .yo-paper button:focus-visible {
+    outline: 3px dashed Highlight;
+    outline-offset: -3px;
+  }
+}
