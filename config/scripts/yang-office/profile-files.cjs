@@ -179,13 +179,95 @@ function offlineDatabase(file, fn) {
   }
 }
 
-function inventory(dir) {
+// syncSystemCodexResourcesIntoManagedHome relinks these resources on launch.
+// Keep local fallback copies and sessions. Never follow a link into the host home.
+function mirroredResource(root, item, relative) {
+  const [top, account, ...parts] = relative.split(path.sep)
+  const target = path.resolve(path.dirname(item), fs.readlinkSync(item))
+  // linkBotOwnSkills recreates these aliases on the next run. The bot's
+  // skills directory and real per-provider files are backed up normally.
+  if (
+    top === 'bots' &&
+    account &&
+    /^\.(?:agents|claude)\/skills(?:\/[^/]+)?$/.test(parts.join('/'))
+  ) {
+    const skill = path.join('bots', account, ...parts.slice(1))
+    const expected = path.join(root, skill)
+    if (path.relative(expected, target) === '') {
+      return true
+    }
+    // The app can have a junction as userData and be backed up at its real path.
+    const appData = process.env.APPDATA
+    return (
+      !!appData &&
+      path.relative(path.join(appData, 'Yang Office', skill), target) === '' &&
+      path.relative(expected, fs.realpathSync(target)) === ''
+    )
+  }
+  if (top === 'codex-accounts') {
+    if (!account || parts.shift() !== 'home') {
+      return false
+    }
+  } else if (top !== 'codex-runtime-home' || account !== 'home') {
+    return false
+  }
+  const entry = parts.join('/')
+  if (
+    !/^(?:skills|hooks|plugins|plugin-state|profile-v2|themes|prompts|AGENTS\.md|\.tmp\/bundled-marketplaces)$/.test(
+      entry
+    )
+  ) {
+    return false
+  }
+  return path.relative(path.join(os.homedir(), '.codex', entry), target) === ''
+}
+
+// The native session bridge hardlinks mutable Codex rollouts. An independent
+// session with the same name is still part of this profile's backup.
+function sharedSession(item, relative, stat) {
+  if (!stat.isFile() || stat.nlink < 2 || !relative.endsWith('.jsonl')) {
+    return false
+  }
+  const sessions = path.join('codex-runtime-home', 'home', 'sessions') + path.sep
+  if (!relative.startsWith(sessions)) {
+    return false
+  }
+  const file = relative.slice(sessions.length)
+  const local = fs.lstatSync(item, { bigint: true })
+  const homes = [path.join(os.homedir(), '.codex'), process.env.CODEX_HOME]
+  return homes.some((home) => {
+    if (!home || !path.isAbsolute(home)) {
+      return false
+    }
+    const original = fs.lstatSync(path.join(home, 'sessions', file), {
+      bigint: true,
+      throwIfNoEntry: false
+    })
+    return (
+      original?.isFile() &&
+      local.ino !== 0n &&
+      local.ino === original.ino &&
+      local.dev === original.dev
+    )
+  })
+}
+
+function inventory(dir, mirrors) {
   const files = []
   function visit(folder) {
     for (const name of fs.readdirSync(folder).sort()) {
       const item = path.join(folder, name)
       const rel = path.relative(dir, item)
-      if (fs.lstatSync(item).isDirectory()) {
+      const stat = fs.lstatSync(item)
+      if (
+        mirrors &&
+        ((stat.isSymbolicLink() && mirroredResource(dir, item, rel)) ||
+          sharedSession(item, rel, stat))
+      ) {
+        mirrors.add(rel)
+        continue
+      }
+      if (stat.isDirectory()) {
         files.push([rel, null])
         visit(directory(item))
       } else {
@@ -215,7 +297,8 @@ async function saveOrRestore(source, target, restore) {
       'close the application first'
     )
     regular(path.join(input, 'orca-profile-index.json'))
-    const entries = inventory(input)
+    const mirrors = restore ? undefined : new Set()
+    const entries = inventory(input, mirrors)
     const signature = JSON.stringify(entries)
     if (restore) {
       check(signature === JSON.stringify(meta.entries), 'backup integrity mismatch')
@@ -233,6 +316,9 @@ async function saveOrRestore(source, target, restore) {
         verbatimSymlinks: true,
         filter: (file) => {
           const stat = fs.lstatSync(file)
+          if (mirrors?.has(path.relative(input, file))) {
+            return false
+          }
           check(
             !stat.isSymbolicLink() && (stat.isFile() || stat.isDirectory()),
             'backup link refused'
@@ -243,7 +329,7 @@ async function saveOrRestore(source, target, restore) {
     }
     check(
       signature === JSON.stringify(inventory(output)) &&
-        signature === JSON.stringify(inventory(input)),
+        signature === JSON.stringify(inventory(input, mirrors)),
       'backup changed during copy'
     )
     if (!restore) {
@@ -253,8 +339,13 @@ async function saveOrRestore(source, target, restore) {
         entries
       })
     }
+    const skillLinks = [...(mirrors ?? [])].filter((name) =>
+      name.startsWith(`bots${path.sep}`)
+    ).length
     return {
       action: restore ? 'restore' : 'backup',
+      ...(mirrors?.size ? { externalCodexLinks: mirrors.size - skillLinks } : {}),
+      ...(skillLinks ? { botSkillLinks: skillLinks } : {}),
       files: entries.filter(([, hash]) => hash).length,
       verified: true
     }

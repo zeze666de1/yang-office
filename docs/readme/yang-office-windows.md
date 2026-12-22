@@ -36,6 +36,8 @@ node $tool verify --target $newProfile
 - history 生成私有 history.json。群历史排除被撤销的回复。对提供 agent-session-domain.db 且员工仍指向该会话的副本，使用原生阅读器导出当前可见私聊文本。隐藏、清空范围以前、已遗忘和工具内容不导出。未识别的会话仍保留在原离线资料中。历史链接默认不访问。
 - -Preflight 仅回显版本和资料参数。确认路径后去掉此开关，从同一脚本打开和重开迁移后的公司。已有其他公司运行时先正常退出。首次接续前核对员工、岗位、群历史、项目和引擎权限，按需手动恢复员工。
 - 冷备使用 node $tool backup --source $newProfile --target $newBackup。恢复使用 node $tool restore --source $newBackup --target $newProfile。仅允许恢复到原路径且该路径尚不存在。对照备份清单逐文件校验 SHA256 后才交付恢复目录。备份不随安装和源码分发。
+- 冷备会跳过指向本机 `.codex` 的技能、插件、全局说明等资源链接，以及与系统 Codex 或当前 `CODEX_HOME` 中同路径、同文件身份的会话硬链接。`externalCodexLinks` 是跳过的总数。外部资源和这些共享会话仍由原生引擎接回，**请另行保留原来的 Codex 目录**。本地副本、独立会话和同名但不同内容的独立文件照常备份。默认资料目录本身是目录联接时，冷备和恢复均使用联接对应的实际路径。
+- 员工自己写的技能保存在员工目录下的 `skills`，备份会保留。员工的 `.agents`、`.claude` 指向本人同一份技能的链接计入 `botSkillLinks`，下次执行时由原生会话重建。
 
 ### 可选迁入员工本人的记忆
 
