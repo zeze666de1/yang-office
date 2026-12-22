@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, ZoomIn } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useNow } from '@/lib/window-activity/use-now'
@@ -12,6 +12,7 @@ import { useBuilding } from './preferences'
 import { levels, type Place } from './places'
 import { GameWings } from '../illustration/GameWings'
 import { BuildingControls } from './tower/BuildingControls'
+import { FloorStrip } from './tower/FloorStrip'
 import { areas, floorsOf } from './tower/floors'
 import { Residents, Visitor } from './tower/Residents'
 import type { RoomView, TowerView } from './tower-state'
@@ -86,10 +87,10 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
     mail && '有待答',
     showCount && view?.busy && `${view.busy} 位忙碌`,
     ...people.map(({ person, status, growth }) =>
-      [person.name, status, growth?.mood].filter(Boolean).join(' · ')
+      [person.name, status, growth?.mood !== status && growth?.mood].filter(Boolean).join(' · ')
     ),
     view?.fairies && `${view.fairies} 只精灵`,
-    view?.headline,
+    view?.headline !== room.note && view?.headline,
     room.note
   ]
     .filter(Boolean)
@@ -114,7 +115,7 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
         <RoomTile room={room.key} />
       </span>
       <span aria-hidden className="ga-map-post yt-pillar" />
-      <span className="absolute inset-x-2 top-0.5 flex items-start justify-between gap-1">
+      <span data-room-header>
         <span className="yt-sign">
           {here && <GameArt name="pin" size={19} />}
           {room.projectId && !here && <GameArt name="flag" size={17} />}
@@ -245,31 +246,25 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
           data-single={floors.length === 1 || undefined}
           aria-label="楼层剖面"
         >
-          {floors.map(({ label, code, area, doors }) => (
-            <section className="yt-floor" data-floor={code} key={label} aria-label={label}>
+          {floors.map((floor) => (
+            <section
+              className="yt-floor"
+              data-floor={floor.code}
+              key={floor.label}
+              aria-label={floor.label}
+            >
               <span className="ga-map-beam yt-beam" aria-hidden />
-              {code === 'B1' && !detail && <span className="ga-map-street yt-street" aria-hidden />}
-              <Button
-                type="button"
-                variant="ghost"
-                surface="office-lift"
-                title={`${label} · ${area} · ${level === label ? '看全楼' : '放大这层'}`}
-                aria-pressed={level === label}
-                aria-label={level === label ? '返回全楼' : `放大${label}`}
-                data-here={location === label || undefined}
-                onClick={() => choose(level === label ? '' : label)}
+              {floor.code === 'B1' && !detail && (
+                <span className="ga-map-street yt-street" aria-hidden />
+              )}
+              <FloorStrip
+                floor={floor}
+                here={location === floor.label}
+                selected={level === floor.label}
+                detail={detail}
+                choose={choose}
               >
-                <span aria-hidden className="ga-map-shaft yt-shaft" />
-                <b>{code}</b>
-                {location === label ? (
-                  <span aria-hidden className="yt-cabin ga-map-cabin" />
-                ) : (
-                  <ZoomIn />
-                )}
-                <span className="yt-level">{label}</span>
-              </Button>
-              <div className="yt-cut scrollbar-sleek" data-doors={doors.length}>
-                {doors.map(({ room, number, view }) => (
+                {floor.doors.map(({ room, number, view }) => (
                   <Door
                     key={room.id}
                     room={room}
@@ -283,8 +278,8 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
                     unread={room.seats.some((id) => unread.has(id))}
                   />
                 ))}
-              </div>
-              {label === street && !detail && motorDisplay && office && (
+              </FloorStrip>
+              {floor.label === street && !detail && motorDisplay && office && (
                 <Button
                   type="button"
                   variant="ghost"

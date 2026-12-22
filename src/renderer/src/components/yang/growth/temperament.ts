@@ -113,6 +113,9 @@ export function feeling(
     return '等核实'
   }
   if (stateOf(person.status) === 'blocked') {
+    if (person.status === 'failed' && adopted.length) {
+      return '挂念中'
+    }
     return person.status === 'failed' || person.status === 'error' ? '有点泄气' : '挂念中'
   }
   if (stateOf(person.status) === 'busy' || person.status === 'monitoring') {
@@ -134,14 +137,38 @@ export function feeling(
   return idleMood(person, now)
 }
 
-export function flavor(person: OfficePerson, mood: string, interests: string[], partner?: Partner) {
+export function flavor(
+  person: OfficePerson,
+  mood: string,
+  interests: string[],
+  partner?: Partner,
+  trait?: string
+) {
   if (!canBanter(person)) {
     return ''
   }
   if (mood === '喜上眉梢') {
-    return `这版${interests[0] ?? '作品'}用上了！嘿，嘴角压不住。`
+    const [craft = '作品', other] = interests
+    if (trait === '爱钻研') {
+      return `又有${craft}用上啦。把上回那份也翻出来比比？`
+    }
+    if (other) {
+      return `${craft}用上啦！下回想把${other}也搭进去试试。`
+    }
+    if (partner) {
+      return trait === '爱张罗'
+        ? `${craft}用上了！下回想请${partner.name}先挑挑毛病。`
+        : `${craft}用上啦！真想和${partner.name}击个掌。`
+    }
+    return `这版${craft}用上了！嘿，嘴角压不住。`
   }
   if (mood === '松了口气') {
+    if (partner) {
+      return `交完啦。要不去问问${partner.name}想喝什么？`
+    }
+    if (interests[0]) {
+      return `稿子收好了。正好有空再瞧瞧以前用上的${interests[0]}。`
+    }
     return '稿子进柜，伸个懒腰。键盘都要长我手上了。'
   }
   if (mood === '碰见搭档' && partner) {

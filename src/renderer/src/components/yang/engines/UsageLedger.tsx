@@ -1,4 +1,5 @@
 import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { appStoreActions } from '@/store/actions'
 import type { AutomationRunsPage } from '../../../../../shared/automations/history/automation-run'
@@ -11,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { findBotGroupRoom } from '../../../../../shared/bots/bot-group'
 import { usageApiForHost } from '@/store/slices/usage/usage-host'
 import {
   attributeUsage,
@@ -23,13 +23,15 @@ import {
   type UsageLine,
   type UsageSource
 } from '../../../../../shared/yang-engines/ledger'
-import { ActivityCosts, UsedVersions, useLedgerScope, projectChoices } from './LedgerWork'
+import { GameArt } from '../illustration'
+import { ActivityCosts, UsedVersions, useLedgerScope } from './LedgerWork'
 import { engineName, openSource, useOfficeSessions } from './use-office-sessions'
 
 type Range = '7d' | '30d' | '90d' | 'all'
 type Book = {
   source: UsageSource
   lines: UsageLine[]
+  status: 'off' | 'error' | 'ready'
   note: string
   summary?: { cost: number | null; partial: boolean; count: number }
 }
@@ -41,14 +43,14 @@ async function loadBook(source: UsageSource, range: Range): Promise<Book> {
     const api = usageApiForHost({ kind: 'local' }, sources[source])
     const scan = await api.getScanState()
     if (!scan.enabled) {
-      return { source, lines: [], note: '尚未启用用量统计' }
+      return { source, lines: [], status: 'off', note: '尚未启用用量统计' }
     }
     // Folder homes may have no Git worktree. Only exact provider session ids enter the ledger.
     // getRecentSessions already requests a throttled refresh. Read the summary from that cache.
     const recentSessions = await api.getRecentSessions({ scope: 'all', range, limit })
     const { summary, scanState } = await api.getSnapshot({ scope: 'orca', range, limit: 0 })
     if (!scanState.enabled) {
-      return { source, lines: [], note: '统计已关闭' }
+      return { source, lines: [], status: 'off', note: '统计已关闭' }
     }
     const lines = recentSessions.map((row) => {
       const cache =
@@ -76,6 +78,7 @@ async function loadBook(source: UsageSource, range: Range): Promise<Book> {
     return {
       source,
       lines,
+      status: 'ready',
       note: state + (recentSessions.length === limit ? ` · 仅最近 ${limit} 个会话` : ''),
       summary: {
         cost: summary.estimatedCostUsd,
@@ -84,36 +87,24 @@ async function loadBook(source: UsageSource, range: Range): Promise<Book> {
       }
     }
   } catch {
-    return { source, lines: [], note: '读取失败，请稍后刷新' }
+    return { source, lines: [], status: 'error', note: '读取失败，请稍后刷新' }
   }
 }
 
-function Filter({
-  label,
-  value,
-  options,
-  onChange
-}: {
-  label: string
-  value: string
-  options: { id: string; name: string }[]
-  onChange: (id: string) => void
-}) {
-  return (
-    <Select value={value || '*'} onValueChange={(id) => onChange(id === '*' ? '' : id)}>
-      <SelectTrigger aria-label={label} density="compact" className="max-w-full flex-1">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="*">{label}</SelectItem>
-        {options.map(({ id, name }) => (
-          <SelectItem key={id} value={id}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
+function usageSummary(books: Book[] | undefined, matched: number, count: number, total: number) {
+  if (!books) {
+    return '正在核对用量…'
+  }
+  if (matched) {
+    return `${amount(count)} 个词元 · ${matched} 个会话`
+  }
+  if (books.every((b) => b.status === 'off')) {
+    return '用量统计尚未开启'
+  }
+  if (!books.some((b) => b.status === 'ready')) {
+    return '暂时读不到用量，请稍后刷新'
+  }
+  return total ? `${total} 个会话查不到这段时间的用量，合计未知` : '当前范围没有会话'
 }
 
 const amount = (n: number) => n.toLocaleString('zh-CN')
@@ -132,6 +123,7 @@ function RunCosts({
   model: string
   since: number
 }) {
+  const locale = useIntlLocale()
   const [receipts, setReceipts] = useState<RunReceipt[]>([])
   const [cursor, setCursor] = useState<string | null>()
   const [phase, setPhase] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -200,7 +192,7 @@ function RunCosts({
             {session.bot.name} · {session.title} · {run.model || engineName(session.summary.agent)}
           </p>
           <p>
-            {new Date(run.at).toLocaleString(getIntlLocale())} · 任务尾号 {run.id.slice(-8)} ·{' '}
+            {new Date(run.at).toLocaleString(locale)} · 任务尾号 {run.id.slice(-8)} ·{' '}
             {run.tokens == null ? '词元未知' : `${amount(run.tokens)} 个词元`} ·{' '}
             {run.estimate === null ? '费用未知' : `估算 ${money(run.estimate)}`}
           </p>
@@ -215,15 +207,10 @@ function RunCosts({
 
 export type UsageLedgerProps = { personId?: string; projectId?: string }
 
-export function UsageLedger(props: UsageLedgerProps = {}) {
-  return <LedgerView key={JSON.stringify([props.personId, props.projectId])} {...props} />
-}
-
-function LedgerView({ personId, projectId }: UsageLedgerProps) {
-  const { sessions, people, groups } = useOfficeSessions()
-  const [person, setPerson] = useState('')
-  const [project, setProject] = useState('')
-  const [model, setModel] = useState('')
+export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
+  const locale = useIntlLocale()
+  const { sessions, groups } = useOfficeSessions()
+  const [chosenModel, setModel] = useState('')
   const [range, setRange] = useState<Range>('30d')
   const [revision, reload] = useState(0)
   const [data, setData] = useState<{ books: Book[]; range: Range; revision: number }>()
@@ -245,27 +232,23 @@ function LedgerView({ personId, projectId }: UsageLedgerProps) {
     () => attributeUsage(sessions, books?.flatMap((b) => b.lines) ?? []),
     [sessions, books]
   )
-  const scope = (row: (typeof sessions)[number]) =>
-    inScope(row, personId || person, projectId || project)
+  const scope = (row: OfficeSession) => inScope(row, personId, projectId)
   const localGroups = groups.filter((g) => g.hostId === 'local')
+  const scopedSessions = sessions.filter(scope)
   const scoped = rows.filter((r) => scope(r.session))
   const models = Array.from(new Set(scoped.flatMap(({ line }) => (line.model ? [line.model] : []))))
+  const model = models.includes(chosenModel) ? chosenModel : ''
   const selected = scoped.filter(({ line }) => !model || line.model === model)
-  const unreported = sessions.filter(scope).length - scoped.length
+  const unreported = scopedSessions.length - scoped.length
   const count = selected.reduce((n, r) => n + r.line.tokens, 0)
-  const name = people.find((p) => p.id === personId)?.name
-  const room = projectId ? findBotGroupRoom(localGroups, projectId)?.group : null
-  const work = useLedgerScope(localGroups, personId || person, projectId || project, range)
+  const work = useLedgerScope(localGroups, personId, projectId, range)
   return (
     <section
       aria-label="用量账本"
-      className="scrollbar-sleek min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-xs leading-5 text-foreground"
+      className="min-w-0 space-y-3 text-xs leading-5 wrap-anywhere text-foreground"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">
-          用量账本{personId ? ` · ${name || '员工已离开'}` : ''}
-          {projectId ? ` · ${room?.name || '原项目'}` : ''}
-        </h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto text-base font-semibold">用量账本</h3>
         <Button
           type="button"
           size="xs"
@@ -308,52 +291,45 @@ function LedgerView({ personId, projectId }: UsageLedgerProps) {
           </Button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {!personId && (
-          <Filter
-            label="全部员工"
-            options={people.map((p) => ({ id: p.id, name: `${p.name} · ${p.id.slice(-5)}` }))}
-            value={person}
-            onChange={(id) => {
-              setPerson(id)
-              setModel('')
-            }}
-          />
-        )}
-        {!projectId && (
-          <Filter
-            label="全部项目和单聊"
-            options={projectChoices(localGroups)}
-            value={project}
-            onChange={(id) => {
-              setProject(id)
-              setModel('')
-            }}
-          />
-        )}
-        <Filter
-          label="全部会话模型"
-          options={models.map((id) => ({ id, name: id }))}
-          value={model}
-          onChange={setModel}
-        />
+      <div data-yo-ledger="pages" className="grid gap-3">
+        <section className="min-w-0 space-y-2 rounded-md border p-3" aria-label="会话用量">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-2 text-sm font-semibold">
+              <GameArt name="cost" size={23} />
+              会话用量
+            </h4>
+            {models.length > 0 && (
+              <Select value={model || '*'} onValueChange={(id) => setModel(id === '*' ? '' : id)}>
+                <SelectTrigger aria-label="全部会话模型" density="compact" className="max-w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent data-yo-palette="chat">
+                  <SelectItem value="*">全部会话模型</SelectItem>
+                  {models.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+          <div role="status" className="space-y-1">
+            <b className="text-sm tabular-nums">
+              {usageSummary(books, selected.length, count, scopedSessions.length)}
+            </b>
+            {selected.length > 0 && unreported > 0 && (
+              <p>另有 {unreported} 个会话查不到这段时间的用量，未计入。</p>
+            )}
+          </div>
+          <p className="text-muted-foreground">
+            按最后活跃时间筛选。词元（Token）按整段会话统计，换过模型的会话只列代表模型。
+          </p>
+        </section>
+        <UsedVersions {...work} />
       </div>
-      <div className="space-y-1 rounded-md bg-muted/50 p-3" role="status">
-        <div className="text-sm font-medium tabular-nums">
-          {!books
-            ? '正在核对用量…'
-            : selected.length
-              ? `${amount(count)} 个词元 · ${selected.length} 个会话`
-              : '暂无可归属用量'}
-        </div>
-        {books && unreported > 0 && <p>当前范围另有 {unreported} 个会话在所选期间未能匹配用量。</p>}
-        <p className="text-muted-foreground">
-          按最后活跃时间筛选会话。多轮或换过模型的会话按整段统计，模型是记录中的代表模型。词元是模型读写的计量单位。
-        </p>
-      </div>
-      <UsedVersions {...work} />
       <ActivityCosts key={work.project} {...work} selected={selected} model={model} />
-      <RunCosts key={revision} sessions={sessions.filter(scope)} since={work.since} model={model} />
+      <RunCosts key={revision} sessions={scopedSessions} since={work.since} model={model} />
       {books && (
         <details className="rounded-md border p-2" open={!selected.length}>
           <summary className="cursor-pointer font-medium">费用与数据来源</summary>
@@ -392,7 +368,7 @@ function LedgerView({ personId, projectId }: UsageLedgerProps) {
             </p>
             <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
               <span>
-                {new Date(line.lastActiveAt).toLocaleString(getIntlLocale())} · 会话尾号{' '}
+                {new Date(line.lastActiveAt).toLocaleString(locale)} · 会话尾号{' '}
                 {session.summary.sessionId.slice(-8)}
               </span>
               <Button type="button" size="xs" variant="outline" onClick={() => openSource(session)}>

@@ -640,7 +640,7 @@
     min-height: 1rem;
   }
 }
-@container room-art (max-width: 780px) {
+@container room-art (max-width: 1120px) {
   .yp-people[data-shared='true'] .yp-name {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

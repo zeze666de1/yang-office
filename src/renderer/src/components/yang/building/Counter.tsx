@@ -47,7 +47,8 @@ export default function Counter({
   if (!desk) {
     return null
   }
-  const actor = people.find((p) => p.id === personId)
+  const roster = desk === 'ledger' ? company.people : people
+  const actor = roster.find((p) => p.id === personId)
   const { groups } = company
   const room = projectId ? findBotGroupRoom(groups, projectId) : undefined
   const choosePerson = (id: string) => update({ ...target, personId: id || undefined })
@@ -93,7 +94,7 @@ export default function Counter({
                   onChange={(e) => choosePerson(e.target.value)}
                 >
                   <option value="">{desk === 'ledger' ? '全部员工' : '选择员工'}</option>
-                  {people.map((p) => (
+                  {roster.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                       {!p.name.includes(p.department) && ` · ${p.department}`}
@@ -106,7 +107,7 @@ export default function Counter({
                   aria-label="选择项目群"
                   onChange={(e) => update({ ...target, projectId: e.target.value || undefined })}
                 >
-                  <option value="">选择项目群</option>
+                  <option value="">{desk === 'ledger' ? '全部项目和单聊' : '选择项目群'}</option>
                   {groups.flatMap((g) => [
                     <option key={g.id} value={g.id}>
                       {g.name}
@@ -155,7 +156,7 @@ export default function Counter({
             {desk === 'ledger' && (
               <Button variant="ghost" size="xs" onClick={() => go('delivery')}>
                 <GameArt name="trophy" size={19} />
-                实际采用
+                去成品柜
               </Button>
             )}
             {desk === 'discovery' && (
@@ -222,7 +223,9 @@ export default function Counter({
           {desk === 'engines' && <Engine {...scope} />}
           {desk === 'ledger' && (
             <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-4">
-              <Ledger {...scope} />
+              <div className="mx-auto max-w-4xl">
+                <Ledger {...scope} />
+              </div>
             </div>
           )}
           {desk === 'delivery' && <Delivery onProject={group} onPerson={person} />}

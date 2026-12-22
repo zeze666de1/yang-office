@@ -3,6 +3,10 @@ import foundry from '../../../../../../resources/yang/rooms/foundry.png'
 import archive from '../../../../../../resources/yang/rooms/archive.png'
 import systems from '../../../../../../resources/yang/rooms/systems.png'
 import atrium from '../../../../../../resources/yang/rooms/atrium.png'
+import directors from '../../../../../../resources/yang/rooms/directors.png'
+import craft from '../../../../../../resources/yang/rooms/directors-craft.png'
+import library from '../../../../../../resources/yang/rooms/directors-library.png'
+import { directorRooms } from './directors'
 import { harborRooms } from './harbor'
 import { foundryRooms } from './foundry'
 import { archiveRooms } from './archive'
@@ -32,7 +36,19 @@ const frames = {
   lobby: [atrium, 0, 0],
   wiring: [atrium, 1, 0],
   drawing: [atrium, 0, 1],
-  delivery: [atrium, 1, 1]
+  delivery: [atrium, 1, 1],
+  'director-design': [directors, 0, 0],
+  'director-service': [directors, 1, 0],
+  'director-discovery': [directors, 0, 1],
+  'director-manager': [directors, 1, 1],
+  'director-production': [craft, 0, 0],
+  'director-hr': [craft, 1, 0],
+  'director-quality': [craft, 0, 1],
+  'director-finance': [craft, 1, 1],
+  'director-knowledge': [library, 0, 0],
+  'director-external': [library, 1, 0],
+  'director-maintenance': [library, 0, 1],
+  'director-common': [library, 1, 1]
 } as const
 
 export type RoomKey = keyof typeof frames
@@ -48,7 +64,8 @@ const layouts: Record<RoomKey, RoomLayout> = {
   ...foundryRooms,
   ...archiveRooms,
   ...systemsRooms,
-  ...atriumRooms
+  ...atriumRooms,
+  ...directorRooms
 }
 
 function resolveRoom(key: string): RoomKey {

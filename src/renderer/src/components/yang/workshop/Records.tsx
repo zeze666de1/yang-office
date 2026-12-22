@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { FileCheck2, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
@@ -6,10 +6,15 @@ import { Button } from '@/components/ui/button'
 import { receiptLabel } from '../chat/room-receipts'
 import { updateDesk } from '../chat/inbox-store'
 import { hint, row } from '../company/elements'
+import { GameArt } from '../illustration'
 import type { Destinations } from './Workpad'
 import type { WorkshopItem } from './use-workshop'
 
+const recordText =
+  'scrollbar-sleek max-h-52 overflow-auto whitespace-pre-wrap leading-relaxed wrap-anywhere select-text'
+
 export function Records({ item, onPerson, onProject }: Destinations & { item: WorkshopItem }) {
+  const locale = useIntlLocale()
   const entries = (item.history ?? []).filter(
     (entry) => entry.turn.operationId !== item.report?.turn.operationId
   )
@@ -26,20 +31,45 @@ export function Records({ item, onPerson, onProject }: Destinations & { item: Wo
       <h4 className="text-sm font-semibold">试过以后 · {entries.length} 条</h4>
       {entries.slice(0, limit).map((entry) => (
         <details
-          className="rounded-lg border bg-background p-2 text-xs"
+          className="@container rounded-lg border bg-background p-2 text-xs"
           key={entry.turn.operationId}
         >
-          <summary className="cursor-pointer leading-relaxed">
-            {entry.turn.botName} ·{' '}
-            {new Date(entry.post.createdAt).toLocaleDateString(getIntlLocale())} ·{' '}
-            {receiptLabel(entry.turn)}
+          <summary className="cursor-pointer leading-relaxed wrap-anywhere">
+            {entry.trial && (
+              <strong className="mr-2 inline-flex items-center gap-1 align-middle text-sm">
+                <GameArt name="book" size={21} />
+                对照样件
+              </strong>
+            )}
+            {entry.turn.botName} · 第 {entry.post.sequence} 条{' '}
+            <span className="inline-block text-muted-foreground">
+              {new Date(entry.post.createdAt).toLocaleDateString(locale)} ·{' '}
+              {receiptLabel(entry.turn)}
+            </span>
             {entry.files.some((f) => f.adopted !== null) && ' · 同轮有成品被采用'}
           </summary>
           <div className="mt-2 space-y-2">
-            {entry.answer && (
-              <p className="scrollbar-sleek max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere leading-relaxed">
-                {entry.answer}
-              </p>
+            {entry.trial ? (
+              <>
+                <div className="grid gap-2 @lg:grid-cols-2">
+                  <div className="min-w-0 space-y-1 rounded-md border bg-card p-2">
+                    <h5 className="font-semibold">原始输入</h5>
+                    <p className={recordText}>{entry.post.text}</p>
+                  </div>
+                  <div className="min-w-0 space-y-1 rounded-md border bg-card p-2">
+                    <h5 className="font-semibold">员工回帖</h5>
+                    <p className={recordText}>{entry.answer || '还没读到本轮回帖。'}</p>
+                  </div>
+                </div>
+                <p className={hint}>
+                  {entry.files.length
+                    ? `本轮收到 ${entry.files.length} 份文件。`
+                    : '本轮未查到收件文件。'}
+                  文件数只算收件，试用结果看回帖和原件。
+                </p>
+              </>
+            ) : (
+              entry.answer && <p className={recordText}>{entry.answer}</p>
             )}
             <p className={hint}>{entry.calls.length ? '本轮调用记录' : '未读到本轮调用明细。'}</p>
             {!!entry.calls.length && (

@@ -1,6 +1,7 @@
 import { useRoomSeats } from './use-room-seats'
 import { useArchive } from './stations/Archive'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { GameArt } from '../illustration'
 import { Button } from '@/components/ui/button'
 import { useOfficeInbox } from '../chat/inbox'
@@ -16,6 +17,10 @@ import { type Navigate, type Place, onObject } from './places'
 import { useBuilding } from './preferences'
 
 import { imageFile, usePicture } from './use-picture'
+import type { projectOnBoard } from './directors'
+
+const DirectorJournal = lazy(() => import('./DirectorJournal'))
+
 type Props = {
   place: Place
   people: OfficePerson[]
@@ -26,6 +31,9 @@ type Props = {
   projectId?: string
   go: Navigate
   onAnswer: (id: string) => void
+  onExit: () => void
+  onRow: (id: string) => void
+  board?: ReturnType<typeof projectOnBoard>
 }
 
 type ObjectProps = Props & { participants: string[] }
@@ -45,13 +53,17 @@ function Scene({
   projectId,
   go,
   onAnswer,
+  onExit,
+  board,
   gear = noGear
 }: ObjectProps & { gear?: WorkshopItem[] }) {
   const { requests, deliveries } = useOfficeInbox()
   const { quick, seen, opened } = useBuilding()
   const muted = useLifeMute()
   const isBoss = place.key === 'boss'
-  const facility = useFacility(place, participants, projectId, gear, deliveries)
+  const owner = place.parent && growth.get(place.seats[0])
+  const [journal, browse] = useState<'board' | 'files' | 'frame'>()
+  const facility = useFacility(place, participants, projectId, gear, deliveries, company)
   const isTools = ['equipment', 'wiring', 'discovery'].includes(place.key)
   const staff = useMemo(() => {
     const list: PlayPerson[] = []
@@ -77,6 +89,7 @@ function Scene({
       list.push({
         ...p,
         avatar: g?.avatar,
+        uniform: g?.uniform,
         accessory: g?.accessory,
         fairy: g?.temporary,
         mood: g?.mood,
@@ -87,7 +100,7 @@ function Scene({
           : fresh
             ? { kind: 'delivery', id: fresh.id }
             : undefined,
-        collaboration: place.projectId,
+        collaboration: board?.working ? board.id : place.projectId,
         activity: state || undefined,
         aside: muted(id) ? '' : g?.aside,
         equipment: g?.interests[0]
@@ -104,6 +117,7 @@ function Scene({
     opened,
     muted,
     isBoss,
+    board,
     place.projectId
   ])
   const project = company.groups.find((g) => g.id === place.projectId)
@@ -116,9 +130,12 @@ function Scene({
   )
   const archive = useArchive(place.key === 'knowledge', company, personId, projectId, rows, go)
   const wall =
-    rows.find((d) => d.adopted && imageFile.test(d.filename)) ?? rows.find((d) => d.adopted)
+    (owner?.keepsake && rows.find((d) => d.id === owner.keepsake?.id)) ??
+    rows.find((d) => d.adopted && imageFile.test(d.filename)) ??
+    rows.find((d) => d.adopted)
   const display =
-    !!wall && ['boss', 'drawing', 'design', 'delivery', 'project', 'common'].includes(place.key)
+    !!wall &&
+    (!!owner || ['boss', 'drawing', 'design', 'delivery', 'project', 'common'].includes(place.key))
   const picture = usePicture(display ? wall : undefined)
   const actions = roomLayout(place.key).interactions
   const station =
@@ -164,7 +181,8 @@ function Scene({
     }
     if (
       files[0] &&
-      ['delivery', 'service', 'quality', 'production', 'finance', 'manager'].includes(place.key)
+      (owner ||
+        ['delivery', 'service', 'quality', 'production', 'finance', 'manager'].includes(place.key))
     ) {
       objects.push({
         id: `file/${files[0].id}`,
@@ -172,11 +190,19 @@ function Scene({
         label: files[0].filename,
         count: files.length,
         anchor: actions.find((a) =>
-          ['version', 'receipt', 'cart', 'samples', 'lens', 'flags'].includes(a.id)
+          ['version', 'receipt', 'cart', 'samples', 'lens', 'flags', 'files'].includes(a.id)
         )?.id
       })
     }
     objects.push(...archive.items)
+    if (board) {
+      objects.push({
+        kind: 'project',
+        id: `site/${board.id}`,
+        label: board.working ? `正在忙 · ${board.name}` : board.name,
+        anchor: 'board'
+      })
+    }
     if (place.key === 'project' || place.key === 'manager') {
       const group = project ?? company.groups[0]
       if (group) {
@@ -195,6 +221,8 @@ function Scene({
     picture,
     actions,
     isBoss,
+    owner,
+    board,
     requests.length,
     isTools,
     facility,
@@ -206,6 +234,9 @@ function Scene({
     company.groups
   ])
   function handle(id: string) {
+    if (owner && (id === 'board' || id === 'files' || id === 'frame')) {
+      return browse(id)
+    }
     if (archive.open(id)) {
       return
     }
@@ -255,17 +286,29 @@ function Scene({
       <PlayRoom
         roomKey={place.key}
         roomId={place.id}
-        paused={paused}
+        paused={paused || !!journal}
         quiet={quick}
         people={staff}
         items={items}
         onPerson={talk}
         onBubble={bubble}
         onAction={handle}
-        onExit={() => go('elevator')}
+        onExit={onExit}
         onProfile={(id) => go('growth', { personId: id })}
       />
       {archive.dialog}
+      {owner && journal && (
+        <Suspense fallback={null}>
+          <DirectorJournal
+            card={owner}
+            journal={journal}
+            company={company}
+            growth={growth}
+            go={go}
+            close={() => browse(undefined)}
+          />
+        </Suspense>
+      )}
     </>
   )
 }
@@ -273,9 +316,9 @@ function Scene({
 export default function Room(props: Props) {
   const { place, people, company, go } = props
   const seats = useRoomSeats(place, people, company)
-  const [page, change] = useState(0)
   const count = Math.max(1, Math.ceil(seats.length / 5))
-  const active = Math.min(page, count - 1)
+  const active = Math.max(0, Math.floor(seats.indexOf(props.personId ?? '') / 5))
+  const change = (page: number) => props.onRow(seats[page * 5])
   const participants = useMemo(() => seats.slice(active * 5, active * 5 + 5), [seats, active])
   const activeRoom = place.projectId ?? props.projectId
   const selected =

@@ -5,6 +5,7 @@ import type { SessionRow, WorkshopItem, WorkRecord } from './history'
 
 export type Suggestion = {
   title: string
+  tagTitle?: string
   reason: string
   action: string
   record?: SessionRow | WorkRecord
@@ -101,20 +102,23 @@ export function improvement(item: WorkshopItem, personId?: string): Suggestion |
   }
   if (sample) {
     return {
-      title: '给试用台加个样件对照',
+      title: '先对照这轮样件',
+      // Existing applications use this title in their receipt tag.
+      tagTitle: '给试用台加个样件对照',
       reason: '已有试用回帖，效果待核',
-      action: '先比现成办法与这份样件，确认哪一步真能省。没省事就回传限制，暂不接入。',
+      action:
+        '先到「试过以后」展开「对照样件」，核对原始输入、员工回帖和留版。现成办法够用就沿用，仍有重复操作再提工位改动。',
       record: sample
     }
   }
   return undefined
 }
 
-function clean(value: string) {
+function clean(value: string, limit = 76) {
   return value
-    .replace(/[\r\n\t@＠「」【】]/gu, ' ')
+    .replace(/[\s@＠「」【】]+/gu, ' ')
     .trim()
-    .slice(0, 76)
+    .slice(0, limit)
 }
 
 function head(company: Company, id: string, title: string) {
@@ -131,7 +135,8 @@ function head(company: Company, id: string, title: string) {
 
 export function improvementTag(item: WorkshopItem, personId: string, plan: Suggestion) {
   const source = plan.record?.turn.operationId
-  return `【工位改进 ${englishTextHash(JSON.stringify([item.id, personId, plan.title, source]))}】`
+  const title = plan.tagTitle ?? plan.title
+  return `【工位改进 ${englishTextHash(JSON.stringify([item.id, personId, title, source]))}】`
 }
 
 export function maintenanceEntry(
@@ -161,6 +166,7 @@ export function maintenanceEntry(
     personId,
     groupId: plan.record?.room ?? groupId,
     subject: `${department} · ${item.kind}「${clean(item.title)}」`.slice(0, 120),
+    suggestion: plan.record && plan.excerpt ? clean(plan.excerpt, 181) : undefined,
     description
   }
 }

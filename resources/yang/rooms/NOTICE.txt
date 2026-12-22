@@ -10,6 +10,17 @@ archive.png   knowledge, discovery, maintenance, common
 systems.png   engine, project, equipment, tea
 atrium.png    lobby, wiring, drawing, delivery
 
+Private offices created with OpenAI ImageGen using this project's harbor.png
+as the sole visual reference. Each PNG is the unmodified generated artwork.
+Office names below follow row-major order, starting at the upper left.
+
+directors.png          brand design, hospitality operations, digital engineering,
+                       general manager
+directors-craft.png    production technology, human resources, quality audit,
+                       finance and cost control
+directors-library.png  knowledge and standards, external relations,
+                       maintenance, future expansion
+
 Each room atlas contains four 768 x 512 interiors in row-major order. Crops,
 walkable areas, interaction zones and foreground outlines are described by
 src/renderer/src/components/yang/rooms/catalog.ts and its adjacent modules.

@@ -26,3 +26,14 @@ pins.png           Enamel star, sprout, crescent and crown in reading order.
 Use the pixel rectangles in src/renderer/src/components/yang/expressions/
 and the accessory rectangles in the adjacent growth/Portrait.tsx.
 Supporting room and UI art retains its original project notices.
+
+Additional general office staff created with OpenAI ImageGen. References
+are this project's rooms/crew.png, action-team.png, portrait-team.png,
+dialogue-service.png and the new staff sheets as they were completed.
+All four staff PNGs preserve the original generated image bytes.
+Rows show the folder carrier, note taker and drawing carrier, in that order.
+walk-staff.png       1254 x 1254   idle and two walking poses
+action-staff.png     1254 x 1254   preparation, work and finish
+portrait-staff.png   1254 x 1254   concentration, joy and puzzlement
+dialogue-staff.png   1024 x 1536   two columns, listening and speaking
+Use measured square rectangles for these sheets, including dialogue-staff.

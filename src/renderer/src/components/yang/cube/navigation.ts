@@ -18,7 +18,7 @@ export type PhoneProps = {
   growth: ReadonlyMap<string, Growth>
   places: Place[]
   go: Navigate
-  visit: (room: Place) => void
+  visit: (room: Place, personId?: string) => void
   current?: Destination
   close: () => void
 }

@@ -1,10 +1,16 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import * as z from 'zod'
+import { outfitCount } from '../growth/wardrobe'
 
 // Local UI choices only. No dialogue, names, work events or chat history.
 const key = 'yang.office.life.v1'
 const costume = z.object({
-  avatar: z.number().int().min(0).max(8).optional(),
+  avatar: z
+    .number()
+    .int()
+    .min(0)
+    .max(outfitCount - 1)
+    .optional(),
   // Only an opaque selection. The delivery desk owns authorship and adoption.
   keepsake: z.string().uuid().optional().catch(undefined),
   accessory: z.enum(['none', 'star', 'leaf', 'moon', 'crown']).optional()

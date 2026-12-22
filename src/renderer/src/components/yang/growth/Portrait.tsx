@@ -8,6 +8,7 @@ import { makeActor } from '../play/cast'
 import { identityFor, sheetStyle } from '../play/performance'
 import { stateOf } from '../scene/layout'
 import { avatarFor, type Growth } from './profile'
+import { fairyFilter } from './wardrobe'
 import '../expressions/portrait.css'
 
 // Native image downsampling keeps eyes and thin outlines legible in small roster photos.
@@ -57,14 +58,14 @@ export const accessories = [
 ] as const
 
 type Appearance = Partial<
-  Pick<Growth, 'temporary' | 'accessory' | 'avatar' | 'mood' | 'status' | 'bubble'>
+  Pick<Growth, 'temporary' | 'accessory' | 'avatar' | 'uniform' | 'mood' | 'status' | 'bubble'>
 >
 
 export type GrowthPortraitProps = {
   person: OfficePerson &
     Appearance & {
       nativeName?: string
-      profile?: Pick<OfficePerson, 'employment' | 'departmentId'>
+      profile?: Pick<OfficePerson, 'employment' | 'departmentId' | 'position'>
       visitor?: boolean
       fairy?: boolean
       handoff?: { kind: 'request' | 'delivery' }
@@ -118,6 +119,7 @@ function expression({ person, growth, visitor }: GrowthPortraitProps): PortraitM
 
 export function growthPortraitArt(props: GrowthPortraitProps) {
   const { person, growth, large } = props
+  const uniform = growth?.uniform ?? person.uniform
   const avatar =
     growth?.avatar ??
     person.avatar ??
@@ -138,26 +140,47 @@ export function growthPortraitArt(props: GrowthPortraitProps) {
           id: person.id,
           name: person.nativeName ?? person.name,
           avatar,
+          uniform,
           fairy: temporary,
           department: departmentId === 'works' ? '工务' : person.department
         })
       )
   const mood = props.mood ?? (preview ? 'listen' : expression(props))
   const art = portraitArt(key, mood)
+  const duty = !preview && mood === 'listen' ? uniform?.duty : undefined
   const decoration =
-    mood === 'puzzled' &&
+    duty ??
+    (mood === 'puzzled' &&
     !growth?.bubble &&
     !person.bubble &&
     person.handoff?.kind !== 'request' &&
     !['waiting', 'permission', 'pending'].includes(growth?.status ?? person.status ?? '')
       ? 'search'
-      : ornaments[mood]
-  return { key, mood, art, decoration, style: sheetStyle(art) }
+      : ornaments[mood])
+  const filter = key === 'fairy' ? fairyFilter(uniform?.hue) : undefined
+  return { key, mood, art, decoration, duty, style: { ...sheetStyle(art), filter } }
+}
+
+export function officeFaces(
+  people: readonly GrowthPortraitProps['person'][],
+  appearance: (id: string) => Appearance | undefined
+) {
+  return new Map(
+    people.map((person) => [
+      person.id,
+      {
+        name: person.name,
+        portrait: (className?: string) => (
+          <GrowthPortrait person={person} growth={appearance(person.id)} className={className} />
+        )
+      }
+    ])
+  )
 }
 
 export default function GrowthPortrait(props: GrowthPortraitProps) {
   const { person, growth, className, large, pin } = props
-  const { key, mood, decoration, art } = growthPortraitArt(props)
+  const { key, mood, decoration, art, duty, style } = growthPortraitArt(props)
   const accessory = growth?.accessory ?? person.accessory
   const Icon = accessories.find(([id]) => id === accessory)?.[2]
   return (
@@ -169,7 +192,10 @@ export default function GrowthPortrait(props: GrowthPortraitProps) {
       className={cn('yang-portrait relative inline-block shrink-0', className ?? 'size-9')}
     >
       <span className="absolute inset-0 overflow-hidden">
-        <span className="yang-portrait-art absolute inset-0 overflow-hidden">
+        <span
+          className="yang-portrait-art absolute inset-0 overflow-hidden"
+          style={{ filter: style.filter }}
+        >
           <Cutout art={art} />
         </span>
       </span>
@@ -189,7 +215,9 @@ export default function GrowthPortrait(props: GrowthPortraitProps) {
         ) : (
           <Icon className="yang-portrait-pin absolute top-0 right-0" />
         ))}
-      {!large && mood !== 'listen' && <GameArt name={decoration} className="yang-portrait-mark" />}
+      {!large && (duty || mood !== 'listen') && (
+        <GameArt name={decoration} className="yang-portrait-mark" />
+      )}
     </span>
   )
 }

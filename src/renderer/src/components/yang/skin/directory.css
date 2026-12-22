@@ -334,8 +334,20 @@
   max-width: 5.5rem;
   filter: drop-shadow(0 0 4px var(--yang-gold));
 }
-.yt-lift[data-here] .yt-level {
+.yt-lift[data-here]:not([data-overflow]) .yt-level {
   display: none;
+}
+.yt-lift[data-overflow] .yt-level {
+  padding: 0.12rem 0.2rem;
+  border-radius: var(--radius-sm);
+  background: var(--yang-gold);
+  color: var(--yang-ink);
+  box-shadow: 0 2px var(--yo-oak);
+  text-shadow: none;
+  line-height: 1.25;
+}
+.yt-lift[data-overflow] .yt-cabin {
+  height: 37%;
 }
 .yt-floor .yt-lift {
   flex: none;
@@ -410,10 +422,14 @@
   color: var(--yang-parchment);
   background: var(--yt-night);
   scroll-snap-align: start;
+  scroll-margin-block: 0.4rem;
   overflow: hidden;
 }
 .yt-floor .yt-door[data-staffed] {
-  min-width: 12.25rem;
+  min-width: 8.875rem;
+}
+.yt-town:not([data-detail]) .yt-door[data-staffed]:has(.yt-census > :nth-child(3)) {
+  min-width: 11.5rem;
 }
 .yt-floor .yt-door[data-site] {
   min-width: 7.7rem;
@@ -518,6 +534,14 @@
 }
 .yt-door > * {
   pointer-events: none;
+}
+.yt-door > [data-room-header] {
+  position: absolute;
+  inset: 0.125rem 0.5rem auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
 }
 .yt-sign,
 .yt-census {
@@ -758,7 +782,16 @@
   margin: 0;
   height: auto;
   min-height: clamp(12rem, 28cqh, 20rem);
-  padding-top: 3rem;
+}
+.yt-town[data-detail] [data-room-header] {
+  position: relative;
+  inset: auto;
+  margin: 0 0.5rem auto;
+  padding-block: 0.125rem 0.55rem;
+  flex-wrap: wrap;
+}
+.yt-town[data-detail] :is(.yt-sign, .yt-census) {
+  max-width: 100%;
 }
 .yt-town[data-detail] .yt-cast {
   gap: 0.25rem;
@@ -787,6 +820,7 @@
 .yt-town[data-detail] :is(.yt-caption b, .yt-status > span, .yt-mood, .yt-sign b) {
   white-space: normal;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .yt-brief {
   width: 100%;
@@ -944,6 +978,9 @@
   }
 }
 @container lift (width < 48rem) {
+  .yt-town[data-detail] .yt-cut .yt-door:has(.yt-resident:nth-child(3)) {
+    flex-basis: 100%;
+  }
   .yo-map .yo-cap {
     padding: 0.25rem 0.5rem 0.25rem 0.8rem;
   }
@@ -1060,9 +1097,6 @@
   .yt-town:not([data-detail]) .yt-floor {
     padding-top: 0.31rem;
   }
-  .yt-town:not([data-detail]) .yt-door[data-staffed] {
-    min-width: min(11rem, 100%);
-  }
   .yt-roof {
     top: 0.25rem;
   }
@@ -1112,8 +1146,8 @@
   .yt-resident .yt-actor {
     width: 2.15rem;
   }
-  .yt-resident .yt-caption[data-long] .yt-line:has(.yt-mood),
-  .yt-resident .yt-caption[data-long] .yt-line:has(.yt-mood) b {
+  .yt-resident .yt-caption[data-long] .yt-line[data-has-mood],
+  .yt-resident .yt-caption[data-long] .yt-line[data-has-mood] b {
     font-size: var(--text-2xs);
     gap: 0.12rem;
   }
@@ -1143,7 +1177,7 @@
   }
 }
 @container lift (height < 36rem) {
-  .yt-lift .yt-level {
+  .yt-lift:not([data-overflow]) .yt-level {
     display: none;
   }
   .yt-lift .yt-cabin {
@@ -1164,5 +1198,77 @@
   }
   .yt-parking::before {
     display: none;
+  }
+}
+@container room (width < 11rem) {
+  .yt-town:not([data-detail]) .yt-cast {
+    padding-inline: 0.42rem 0.04rem;
+  }
+  .yt-town:not([data-detail]) .yt-caption {
+    padding-inline: 0.12rem;
+  }
+  .yt-town:not([data-detail]) .yt-resident .yt-actor {
+    width: min(25cqw, 51cqh);
+  }
+}
+/* Let compact office banks grow vertically for the census and nameplates. */
+@container lift (41rem <= width < 76rem) {
+  .yt-town:not([data-detail]) .yt-block:has(.yt-cut[data-offices]) {
+    grid-auto-rows: auto;
+    & .yt-floor {
+      min-height: clamp(4.25rem, 12cqh, 6rem);
+    }
+    & .yt-floor:has(.yt-cut[data-offices] .yt-census:not(:empty)) {
+      min-height: 7.1rem;
+    }
+    & .yt-cut[data-offices] .yt-door {
+      min-width: 6rem;
+    }
+  }
+}
+@container lift (41rem <= width < 61rem) {
+  .yt-town:not([data-detail]) .yt-block:has(.yt-cut[data-offices]) {
+    & .yt-floor:has(.yt-cut[data-offices]) {
+      min-height: 7.8rem;
+    }
+    & .yt-floor:has(.yt-cut[data-offices] .yt-census:not(:empty)) {
+      min-height: 9.75rem;
+    }
+  }
+}
+@container room (width < 11.5rem) {
+  .yt-town:not([data-detail]) .yt-cut[data-offices] {
+    & [data-room-header] {
+      inset-inline: 0.46rem 0.12rem;
+      flex-wrap: wrap;
+      gap: 0.1rem;
+    }
+    & .yt-census {
+      gap: 0.05rem;
+      padding-inline: 0.06rem;
+    }
+  }
+}
+@container room (width < 8.875rem) {
+  .yt-town:not([data-detail]) .yt-cut[data-offices] {
+    & .yt-resident {
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+    }
+    & .yt-resident .yt-actor {
+      width: 2.6rem;
+    }
+    & .yt-caption {
+      max-width: 100%;
+      padding: 0.08rem 0.04rem;
+      justify-items: center;
+    }
+    & .yt-line {
+      max-width: 100%;
+    }
+    & .yt-status {
+      max-width: 100%;
+    }
   }
 }

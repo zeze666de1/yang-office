@@ -45,7 +45,7 @@ type Snapshot = {
   calm: boolean
 }
 
-function readResident(
+export function readResident(
   person: OfficePerson,
   growth: Growth | undefined,
   request: OfficeRequest | undefined,

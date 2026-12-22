@@ -69,6 +69,33 @@
 .yo-stop b {
   font-weight: 650;
 }
+@container office (width >= 45rem) {
+  .yang-office[data-room^='director/'] .yo-stop {
+    max-width: min(15rem, 22cqw);
+  }
+}
+/* Keep the seated host's speech clear of the navigation and inbox. Home stays in the title bar. */
+@container office (width < 60rem) {
+  .yang-office[data-room^='director/'] .yo-compass > button:last-child {
+    display: none;
+  }
+  .yang-office[data-room^='director/'] .yo-push {
+    max-width: 28%;
+  }
+}
+@container room-art (width < 46rem) {
+  .yp-room[data-room^='director-'] .yp-speech {
+    bottom: 100%;
+    width: max-content;
+    max-width: min(56cqw, 34vw);
+    padding-block: 0.2rem;
+  }
+  .yp-room[data-room^='director-'] .yp-speech span:not(.ga-art) {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
 .yo-level {
   white-space: nowrap;
 }

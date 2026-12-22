@@ -1,10 +1,13 @@
 import type { Delivery } from '../../../../../shared/yang-deliveries'
-import { isReleased, projectOf } from '../../../../../shared/yang-company/directory'
+import { examples, isReleased, projectOf } from '../../../../../shared/yang-company/directory'
 import type { Company, OfficePerson } from '../company/roster'
-import { identity } from '../scene/layout'
 import { canBanter } from '../life/stories'
+import { habitOf, spareHabit } from '../life/habits'
 import type { Costume, useLifePreferences } from '../life/preferences'
 import { feeling, flavor, temperament, workHabits } from './temperament'
+import { officeOutfits, type Uniform } from './wardrobe'
+
+export { avatarFor, costumeFor } from './wardrobe'
 
 export type Edition = Pick<
   Delivery,
@@ -29,6 +32,7 @@ export type Growth = OfficePerson & {
   seated: boolean
   role: string
   avatar: number
+  uniform?: Uniform
   accessory: NonNullable<Costume['accessory']>
   keepsake?: Edition
   habits?: ReturnType<typeof workHabits>['recurring']
@@ -48,6 +52,21 @@ export type Growth = OfficePerson & {
 
 type Preferences = ReturnType<typeof useLifePreferences>
 type Roster = Pick<Company, 'people' | 'bots' | 'groups' | 'directory' | 'state' | 'problem'>
+
+export function badgeSpecialty(person: OfficePerson, purpose?: string) {
+  const role = person.position === 'director' && examples.find(([id]) => person.departmentId === id)
+  if (role) {
+    return role[3].split('。')[0]
+  }
+  // Older SOUL introductions can start with private operating instructions.
+  const duty = purpose?.split(/[。！？\n]/u, 1)[0].trim()
+  return duty &&
+    /^(?:我|本人)?(?:主要)?(?:负责|擅长|专注于|承担|从事|协助|专职)[\p{L}\p{N}、·（） -]{1,36}$/u.test(
+      duty
+    )
+    ? duty
+    : undefined
+}
 
 function craft(filename: string): string {
   const ext = filename.split('.').at(-1)?.toLowerCase()
@@ -75,18 +94,6 @@ function craft(filename: string): string {
   return '文件'
 }
 
-export function avatarFor(person: OfficePerson): number {
-  const role = identity(person)
-  if (role >= 0) {
-    return role
-  }
-  let slot = 0
-  for (const unit of person.id) {
-    slot = (slot * 31 + unit.charCodeAt(0)) % 9
-  }
-  return slot
-}
-
 export function growthMap(
   people: OfficePerson[],
   company: Roster,
@@ -96,6 +103,7 @@ export function growthMap(
   prompts: readonly { botId: string; kind: 'question' | 'approval' }[] = []
 ): ReadonlyMap<string, Growth> {
   const members = new Map(company.people.map((p) => [p.id, p]))
+  const outfits = officeOutfits(company.people, company.bots, preferences)
   const bots = new Map(company.bots.map((bot) => [bot.id, bot]))
   const present = new Map(people.map((p) => [p.id, p]))
   const coworkers = new Map<string, Map<string, number>>()
@@ -132,6 +140,7 @@ export function growthMap(
       }))
     })
   const result = new Map<string, Growth>()
+  const spoken = new Set<string>()
   for (const p of company.people) {
     const bot = bots.get(p.id)
     const current = present.get(p.id)
@@ -217,15 +226,16 @@ export function growthMap(
         (b.files[0]?.recorded ?? 0) - (a.files[0]?.recorded ?? 0)
     )
     const friends = [...partners.values()].sort((a, b) => b.rooms.length - a.rooms.length)
-    const costume = preferences.costumes?.[`local:${p.id}`]
+    const costume = outfits.get(p.id)!
     const keepsake = costume?.keepsake ? adopted.find((f) => f.id === costume.keepsake) : undefined
     const accessory = costume?.accessory ?? 'none'
-    const mood =
+    let mood =
       !current && !p.seated && !offline
         ? '暂别工位'
         : feeling(person, adopted, files, now, latestPeer?.at)
     const temporary = p.profile.employment === 'temporary'
-    const aside =
+    const character = temperament(person, turns, friends, rooms)
+    let aside =
       current &&
       !prompts.length &&
       canBanter(person) &&
@@ -237,9 +247,20 @@ export function growthMap(
             interests,
             mood === '碰见搭档' && latestPeer
               ? partners.get(latestPeer.id)
-              : friends.find((other) => !preferences.muted.includes(other.id))
+              : friends.find((other) => !preferences.muted.includes(other.id)),
+            character.trait
           )
         : ''
+    if (aside && spoken.has(aside)) {
+      const alternative = spareHabit(person, spoken)
+      if (alternative && habitOf(person, mood)) {
+        mood = alternative[0]
+      }
+      aside = alternative?.[1] ?? ''
+    }
+    if (aside) {
+      spoken.add(aside)
+    }
     result.set(p.id, {
       ...person,
       temporary,
@@ -254,10 +275,11 @@ export function growthMap(
           : p.profile.position === 'director'
             ? '部门负责人'
             : '正式员工',
-      avatar: costume?.avatar ?? avatarFor({ ...person, name: bot?.name ?? p.name }),
+      avatar: costume.avatar,
+      uniform: costume.uniform,
       accessory: keepsake && accessory === 'none' ? 'star' : accessory,
       keepsake,
-      ...temperament(person, turns, friends, rooms),
+      ...character,
       habits: recurring,
       interests,
       rooms,

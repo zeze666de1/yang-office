@@ -1,3 +1,4 @@
+import { stripInlineMarkdown } from '../../../../../shared/markdown/markdown-plain-inline'
 import type { SessionRow, StaffProposal, WorkshopItem } from './history'
 
 const direct =
@@ -35,7 +36,9 @@ export function staffSuggestions(items: WorkshopItem[], rows: SessionRow[], user
     }
     const request = post.author.kind === 'owner' ? direct.exec(post.text)?.[1] : undefined
     for (const text of answer.split(/[。！？\n]+/u)) {
-      const phrase = text.replace(/^[\s*#•-]+/u, '').trim()
+      const phrase = stripInlineMarkdown(text)
+        .replace(/^[\s*#•-]+/u, '')
+        .trim()
       if (
         !suggest.test(phrase) ||
         decline.test(phrase) ||

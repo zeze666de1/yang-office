@@ -42,6 +42,9 @@ function person(a: PlayPerson, b: PlayPerson) {
       a.mood === b.mood &&
       a.aside === b.aside &&
       a.avatar === b.avatar &&
+      a.uniform?.maintenance === b.uniform?.maintenance &&
+      a.uniform?.hue === b.uniform?.hue &&
+      a.uniform?.duty === b.uniform?.duty &&
       a.fairy === b.fairy &&
       a.visitor === b.visitor &&
       a.accessory === b.accessory &&

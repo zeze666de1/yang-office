@@ -1,6 +1,9 @@
 import { actionArt } from '../../expressions'
 import { avatarFor } from '../../growth/profile'
+import { fairyFilter } from '../../growth/wardrobe'
+import { accessories } from '../../growth/Portrait'
 import { GameArt } from '../../illustration'
+import { canBanter } from '../../life/stories'
 import { makeActor } from '../../play/cast'
 import { identityFor, sheetStyle } from '../../play/performance'
 import type { TowerPerson as Resident } from '../tower-state'
@@ -16,28 +19,37 @@ function Figure({ resident }: { resident: Resident }) {
       ...person,
       department: person.departmentId === 'works' ? '工务' : person.department,
       avatar: growth?.avatar ?? avatarFor(person),
+      uniform: growth?.uniform,
       fairy
     })
   )
+  const pose = (frame: 0 | 1 | 2) => ({
+    ...sheetStyle(actionArt(key, frame)),
+    filter: fairy ? fairyFilter(growth?.uniform?.hue) : undefined
+  })
+  const signal = waiting ? 'mail' : busy ? 'pen' : growth?.uniform?.duty
+  const Pin = accessories.find(([id]) => id === growth?.accessory)?.[2]
   return (
     <span className="yt-actor" aria-hidden data-figure={key}>
-      <span className="yt-pose" style={sheetStyle(actionArt(key, 0))} />
+      <span className="yt-pose" style={pose(0)} />
       {busy && !waiting && (
         <>
-          <span className="yt-pose" style={sheetStyle(actionArt(key, 1))} />
-          <span className="yt-pose" style={sheetStyle(actionArt(key, 2))} />
+          <span className="yt-pose" style={pose(1)} />
+          <span className="yt-pose" style={pose(2)} />
         </>
       )}
-      {(waiting || busy) && <GameArt className="yt-signal" name={waiting ? 'mail' : 'pen'} />}
+      {Pin && <Pin className="absolute top-0 left-0 size-1/3" />}
+      {signal && <GameArt className="yt-signal" name={signal} />}
     </span>
   )
 }
 
 function ResidentTag({ resident }: { resident: Resident }) {
   const { person, growth, busy, fairy, waiting, status } = resident
-  const mood = growth?.mood && growth.mood !== status && (
-    <span className="yt-mood">{growth.mood}</span>
-  )
+  const mood = !waiting &&
+    !(busy && canBanter(person)) &&
+    growth?.mood &&
+    growth.mood !== status && <span className="yt-mood">{growth.mood}</span>
   return (
     <span
       className="yt-resident"
@@ -46,7 +58,7 @@ function ResidentTag({ resident }: { resident: Resident }) {
     >
       <Figure resident={resident} />
       <span className="yt-caption" data-long={person.name.length > 5 || undefined}>
-        <span className="yt-line">
+        <span className="yt-line" data-has-mood={(busy && !!mood) || undefined}>
           <b>{person.name}</b>
           {busy && mood}
         </span>
@@ -59,6 +71,16 @@ function ResidentTag({ resident }: { resident: Resident }) {
   )
 }
 
+function priority({ person, waiting, busy }: Resident) {
+  if (waiting) {
+    return 3
+  }
+  if (busy) {
+    return 2
+  }
+  return canBanter(person) ? 0 : 1
+}
+
 export function Residents({
   people,
   detail,
@@ -68,10 +90,10 @@ export function Residents({
   detail: boolean
   turn: number
 }) {
-  const ordered = [...people].sort(
-    (a, b) => Number(b.waiting) - Number(a.waiting) || Number(b.busy) - Number(a.busy)
-  )
-  const visible = detail ? ordered : [ordered[turn % ordered.length]]
+  const ordered = [...people].sort((a, b) => priority(b) - priority(a))
+  // Rotate only between peers with the same urgency. Opening the floor still shows everyone.
+  const focus = ordered.filter((resident) => priority(resident) === priority(ordered[0]))
+  const visible = detail ? ordered : [focus[turn % focus.length]]
   return (
     <span className="yt-cast">
       {visible.map((resident) => (

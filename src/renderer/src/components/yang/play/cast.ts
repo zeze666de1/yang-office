@@ -1,4 +1,5 @@
-import { identity } from '../scene/layout'
+import { avatarFor, outfitCount } from '../growth/wardrobe'
+import { staffWalkArt } from '../expressions'
 import { crewArt, type CrewKind } from '../rooms/crew'
 import { portrait, sheets } from '../scene/art'
 import { canBanter, voice } from '../life/stories'
@@ -25,10 +26,9 @@ export type Actor = {
 }
 
 export function makeActor(foot: Foot, person?: PlayPerson, order = 0): Actor {
-  const role = person ? identity(person) : 4
   return {
     person,
-    avatar: avatarOf(person, role < 0 ? order % 9 : role),
+    avatar: avatarOf(person),
     foot,
     desk: foot,
     path: [],
@@ -41,9 +41,11 @@ export function makeActor(foot: Foot, person?: PlayPerson, order = 0): Actor {
   }
 }
 
-export function avatarOf(person: PlayPerson | undefined, fallback: number) {
+export function avatarOf(person: PlayPerson | undefined, fallback?: number) {
   const n = person?.avatar
-  return n != null && Number.isInteger(n) && n >= 0 && n < 9 ? n : fallback
+  return n != null && Number.isInteger(n) && n >= 0 && n < outfitCount
+    ? n
+    : (fallback ?? (person ? avatarFor(person) : 4))
 }
 
 export function canRest(person: PlayPerson) {
@@ -67,6 +69,9 @@ export function crewKind(actor: Actor): CrewKind | undefined {
   if (p.fairy) {
     return 'fairy'
   }
+  if (p.uniform) {
+    return p.uniform.maintenance ? 'maintenance' : undefined
+  }
   if (/工务|维修|修理|^works$|^maintenance$/i.test(p.department) || p.id === 'works') {
     return 'maintenance'
   }
@@ -83,11 +88,12 @@ export function flipped(actor: Actor, left = actor.flipped) {
 
 export function fallbackArt(actor: Actor, frame = 0) {
   const kind = crewKind(actor)
-  if (kind) {
+  const pose = kind ? crewArt(kind, frame) : staffWalkArt(actor.avatar, frame)
+  if (pose) {
     const {
       url,
       rect: [x, y, w, h]
-    } = crewArt(kind, frame)
+    } = pose
     const side = 1254
     return {
       backgroundImage: `url("${url}")`,

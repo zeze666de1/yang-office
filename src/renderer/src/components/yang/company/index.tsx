@@ -18,6 +18,7 @@ export type CompanyEntry = {
   departmentId?: string
   subject?: string
   description?: string
+  suggestion?: string
 }
 
 export type CompanyPanelProps = {

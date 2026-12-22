@@ -1,7 +1,6 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useEffect, useState } from 'react'
 import { FileCheck2, FolderOpen } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useBotGroups } from '@/lib/bot-group-list'
@@ -21,6 +20,7 @@ export default function DeliveryDesk({
   onProject: (id: string) => void
   onPerson: (id: string) => void
 }) {
+  const locale = useIntlLocale()
   const groups = useBotGroups().filter((g) => g.hostId === 'local')
   const { deliveries: rows } = useOfficeInbox()
   const [loaded, setLoaded] = useState(false)
@@ -35,9 +35,6 @@ export default function DeliveryDesk({
       await updateDesk(action)
       setLoaded(true)
       setError('')
-      if (action.action === 'adopt') {
-        toast.success(action.value ? '已记下这版的实际采用。' : '已撤销采用。')
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -56,7 +53,7 @@ export default function DeliveryDesk({
       <div className="mx-auto max-w-4xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <FileCheck2 className="size-5" />
-          <b>
+          <b role="status">
             已收 {rows.length} 份 · 用上了 {rows.filter((r) => r.adopted !== null).length} 份
           </b>
           <Button
@@ -135,11 +132,11 @@ export default function DeliveryDesk({
                   </Button>
                 )}
                 <span>
-                  收件于 {new Date(r.recorded).toLocaleString(getIntlLocale())} ·{' '}
-                  {r.bytes.toLocaleString(getIntlLocale())} 字节
+                  收件于 {new Date(r.recorded).toLocaleString(locale)} ·{' '}
+                  {r.bytes.toLocaleString(locale)} 字节
                 </span>
                 {r.adopted && (
-                  <span> · {new Date(r.adopted).toLocaleDateString(getIntlLocale())} 已采用</span>
+                  <span> · {new Date(r.adopted).toLocaleDateString(locale)} 已采用</span>
                 )}
               </div>
               <DeliveryUse row={r} />

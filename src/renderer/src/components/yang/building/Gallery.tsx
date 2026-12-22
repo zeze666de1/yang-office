@@ -7,7 +7,6 @@ import {
   MessagesSquare,
   RotateCcw
 } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
@@ -23,19 +22,18 @@ import type { Navigate } from './places'
 function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; go: Navigate }) {
   const image = usePicture(row)
   const [working, lock] = useState(false)
+  const [problem, report] = useState('')
   async function change(adopt: boolean) {
     lock(true)
+    report('')
     try {
       await updateDesk(
         adopt
           ? { action: 'adopt', id: row.id, value: !row.adopted }
           : { action: 'reveal', id: row.id }
       )
-      if (adopt) {
-        toast.success(row.adopted ? '已撤销这版的采用' : '这一版挂到纪念墙啦')
-      }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '没能打开这一版')
+      report(error instanceof Error ? error.message : '没能打开这一版')
     }
     lock(false)
   }
@@ -51,7 +49,13 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
         <span>{row.author}</span>
         <span>{new Date(row.recorded).toLocaleString('zh-CN')}</span>
         <span>{formatBytesOneDecimal(row.bytes)}</span>
+        <span role="status">{row.adopted != null && '已采用 · 已挂上纪念墙'}</span>
       </p>
+      {problem && (
+        <p role="alert" className="text-xs break-all text-destructive">
+          {problem}
+        </p>
+      )}
       <DeliveryUse row={row} />
       <div className="yo-display relative grid min-h-32 flex-1 place-items-center overflow-hidden rounded-md border">
         {image?.url ? (

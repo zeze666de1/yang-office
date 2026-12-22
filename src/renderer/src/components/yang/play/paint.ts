@@ -1,4 +1,6 @@
 import { choreograph, facing } from './blocking'
+import { fairyFilter } from '../growth/wardrobe'
+import type { ExpressionArt } from '../expressions'
 import { actorFrame, fallbackArt, flipped, spriteSize, type Actor } from './cast'
 import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
@@ -11,7 +13,8 @@ function bind(
   sheets: ActionSheets
 ) {
   let last = ''
-  let frame: number | string = -1
+  let frame: number | ExpressionArt = -1
+  fallback.style.filter = (actor.person?.fairy && fairyFilter(actor.person.uniform?.hue)) || ''
   sheets.preload(actor)
   return () => {
     const [x, y] = actor.foot
@@ -44,7 +47,7 @@ function bind(
         el.dataset.cue = actor.partner ? 'team' : actor.gesture !== undefined ? 'act' : 'idle'
       }
       fallback.style.transform = (pose ? left : flipped(actor, left)) ? 'scaleX(-1)' : ''
-      if (pose) {
+      if (pose && actor.gesture !== undefined) {
         node.dataset.pose = String(actor.gesture)
       } else {
         delete node.dataset.pose
@@ -53,7 +56,7 @@ function bind(
       node.style.setProperty('--play-y', String(y))
     }
     const current = actorFrame(actor, room.time, room.quiet)
-    const view = pose ? `pose:${actor.gesture}` : current
+    const view = pose ?? current
     if (frame !== view) {
       frame = view
       Object.assign(fallback.style, pose ? sheetStyle(pose) : fallbackArt(actor, current))

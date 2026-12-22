@@ -44,6 +44,8 @@ export type Place = {
   departmentId?: string
   projectId?: string
   seats: string[]
+  /** An interior door, never an extra room or seat on the lift. */
+  parent?: Place
 }
 export type Destination = {
   desk?: Desk

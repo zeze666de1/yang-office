@@ -123,6 +123,7 @@ export function fixtureWorkshop(
     channel,
     news: channel,
     newsProblem: null,
+    checkingTools: false,
     loading: false,
     revision: 0,
     refresh: noop,

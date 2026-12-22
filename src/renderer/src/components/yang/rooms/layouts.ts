@@ -9,6 +9,8 @@ export type RoomInteraction = {
 export type RoomForeground = { outline: RoomPoint[]; depth: number }
 export type RoomLayout = {
   spawn: RoomPoint
+  /** Host behind the counter. The first interaction's stand is the visitor's side. */
+  chair?: RoomPoint
   walkable: RoomPoint[]
   interactions: RoomInteraction[]
   foreground: RoomForeground[]

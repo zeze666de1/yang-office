@@ -1,5 +1,5 @@
 import { BotFaceContext } from '../bots/bot-face-context'
-import GrowthPortrait from './growth/Portrait'
+import { officeFaces } from './growth/Portrait'
 import { useRoomSignals } from './chat/room-signals'
 import Handset from './cube/Handset'
 import { usePaperAlert } from './workshop/paper-alert'
@@ -7,6 +7,8 @@ import { useRoomQuestions } from './cube/use-room-questions'
 import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { GameArt } from './illustration'
 import TopBar from './building/TopBar'
+import { RoomCompass } from './building/RoomCompass'
+import { locateRoom, projectOnBoard } from './building/directors'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -33,33 +35,18 @@ export default function YangOffice(): React.JSX.Element {
   const questions = useRoomQuestions(signals)
   const people = useOfficePeople(questions)
   const growth = useGrowth(people)
-  const faces = useMemo(
-    () =>
-      new Map(
-        people.map((person) => [
-          person.id,
-          {
-            name: person.name,
-            portrait: (className?: string) => (
-              <GrowthPortrait
-                person={person}
-                growth={growth.get(person.id)}
-                className={className}
-              />
-            )
-          }
-        ])
-      ),
-    [people, growth]
-  )
+  const faces = useMemo(() => officeFaces(people, (id) => growth.get(id)), [people, growth])
   const { room, name, quick, seen, opened } = useBuilding()
   const { requests, deliveries, issues } = useOfficeInbox()
   const [current, select] = useState<Destination>(previous)
   const [phone, setPhone] = useState<PhoneState>()
   const [lift, openLift] = useState(false)
   const places = spaces(company, people)
-  const place = places.find((p) => p.id === room) ?? places[0]
-  const { desk, personId, projectId } = current
+  const { department, offices, place } = locateRoom(places, room, growth)
+  const { desk, projectId } = current
+  const host = place.parent && growth.get(place.seats[0])
+  const personId = desk ? current.personId : (host?.id ?? current.personId)
+  const board = host && projectOnBoard(host, signals, projectId)
   const unread = signals.filter((g) => g.unread && !g.latestQuestion)
   const roomId = projectId ?? place.projectId
   const waiting = useMemo(
@@ -87,13 +74,17 @@ export default function YangOffice(): React.JSX.Element {
     openLift(false)
     update({ personId, projectId, direct: current.direct })
   }
-  function travel(next: Place) {
+  function travel(next: Place, seat?: string) {
+    const selected = seat ?? (next.id === place.parent?.id ? place.seats[0] : undefined)
+    const owner = next.parent && growth.get(next.seats[0])
     setBuilding({ room: next.id })
     setPhone(undefined)
     openLift(false)
     update({
-      personId: next.seats[0] ?? personId,
-      projectId: next.projectId ?? projectId,
+      personId: selected && next.seats.includes(selected) ? selected : (next.seats[0] ?? personId),
+      projectId: owner
+        ? projectOnBoard(owner, signals, projectId)?.id
+        : (next.projectId ?? projectId),
       direct: false
     })
     nameRef.current?.focus({ preventScroll: true })
@@ -243,6 +234,9 @@ export default function YangOffice(): React.JSX.Element {
                   paused={open}
                   go={go}
                   onAnswer={answer}
+                  onExit={() => (place.parent ? travel(place.parent) : go('elevator'))}
+                  onRow={(id) => update({ ...current, personId: id })}
+                  board={board}
                   personId={personId}
                   projectId={roomId}
                 />
@@ -266,24 +260,13 @@ export default function YangOffice(): React.JSX.Element {
           </RecoverableRenderErrorBoundary>
           {!desk && (
             <>
-              <div className="yo-compass">
-                <Button size="sm" variant="ghost" onClick={() => go('elevator')}>
-                  <GameArt name="lift" size={24} />
-                  电梯
-                </Button>
-                {place.id !== 'boss' && (
-                  <Button variant="ghost" size="sm" onClick={() => travel(places[0])}>
-                    <GameArt name="home" size={24} />
-                    回办公室
-                  </Button>
-                )}
-                {place.id === 'boss' && (
-                  <Button variant="ghost" size="sm" onClick={() => go('projects')}>
-                    <GameArt name="project" size={24} />
-                    项目清单
-                  </Button>
-                )}
-              </div>
+              <RoomCompass
+                place={place}
+                home={places[0]}
+                offices={offices}
+                go={go}
+                visit={travel}
+              />
               {(count > 0 || fresh.length > 0 || issues.length > 0 || paper) && (
                 <button type="button" className="yo-push" onClick={() => go('letters')}>
                   <GameArt name="mail" size={24} />
@@ -313,7 +296,9 @@ export default function YangOffice(): React.JSX.Element {
               <GameArt name="spark" size={24} />
               {main?.label ?? '开工'}
             </button>
-            <span className="min-w-0 flex-1 truncate">{place.note}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {board ? `${board.working ? '正在跟进' : '在组'} · ${board.name}` : place.note}
+            </span>
             {company.state === 'ready' ? (
               <button type="button" onClick={() => go('growth')}>
                 <GameArt name="people" size={24} />
@@ -379,7 +364,7 @@ export default function YangOffice(): React.JSX.Element {
                   company={company}
                   people={people}
                   growth={growth}
-                  current={place}
+                  current={department}
                   places={places}
                   visit={travel}
                   unread={waiting}

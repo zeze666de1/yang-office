@@ -6,6 +6,7 @@ import {
   type ExpressionKey
 } from '../expressions'
 import { stateOf } from '../scene/layout'
+import { fairyFilter } from '../growth/wardrobe'
 import { fallbackArt, type Actor } from './cast'
 import { identityFor, sheetStyle } from './performance'
 import type { RoomScreen } from './screen'
@@ -38,7 +39,10 @@ export function Face({ actor, mood }: { actor: Actor; mood?: PortraitMood }) {
       data-face-art={key}
       data-mood={chosen}
       aria-hidden
-      style={visible ? sheetStyle(visible) : fallbackArt(actor)}
+      style={{
+        ...(visible ? sheetStyle(visible) : fallbackArt(actor)),
+        filter: key === 'fairy' ? fairyFilter(actor.person?.uniform?.hue) : undefined
+      }}
     >
       {!ready && (
         <img

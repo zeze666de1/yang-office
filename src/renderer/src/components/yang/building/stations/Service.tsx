@@ -20,7 +20,7 @@ const fresh = () => stages.map(() => ({ actor: '', speech: '', page: '', teach: 
 export type Rehearsal = ReturnType<typeof fresh>
 const minutes = (s: string) => (s ? `${s} 分` : '未填')
 
-export function Service({ scope, rows, members, initial, attach }: StationProps) {
+export function Service({ scope, rows, members, outfits, initial, attach }: StationProps) {
   const { quick } = useBuilding()
   const [guide, selectGuide] = useDeskField(scope, 'guide', initial ?? '')
   const [slides, selectSlides] = useDeskField(scope, 'slides', '')
@@ -38,13 +38,16 @@ export function Service({ scope, rows, members, initial, attach }: StationProps)
   for (const i of [index, ...stages.keys()]) {
     const person = who(i)
     if (person && !actors.has(person.id)) {
+      const outfit = outfits?.get(person.id)
       actors.set(person.id, {
         id: person.id,
         name: person.name,
         department: person.department,
         activity: stages[i].role,
         stand: stages[i].stand,
-        avatar: avatarFor(person),
+        avatar: outfit?.avatar ?? avatarFor(person),
+        uniform: outfit?.uniform,
+        accessory: outfit?.accessory,
         fairy: person.profile.employment === 'temporary'
       })
     }

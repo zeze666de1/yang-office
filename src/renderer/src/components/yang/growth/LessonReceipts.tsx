@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
 import { Button } from '@/components/ui/button'
+import type { BotGroupTurn } from '../../../../../shared/bots/bot-group'
+import { createMarkdownFenceTracker } from '../../../../../shared/markdown/markdown-fence-scanner'
+import { stripInlineMarkdown } from '../../../../../shared/markdown/markdown-plain-inline'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { useOfficeInbox } from '../chat/inbox-store'
-import { receiptLabel } from '../chat/room-receipts'
+import { deliveryLinks, receiptLabel } from '../chat/room-receipts'
 import { DeliveryUse } from '../DeliveryUse'
 import type { KnowledgeContext } from '../knowledge/context'
 import { lessonReceipts, type Seat } from './lesson'
@@ -13,6 +16,24 @@ type Props = {
   row: Delivery
   onProject: (room: string) => void
   onDelivery?: (room: string, item: string) => void
+}
+
+// This is a display copy. Keep the original reply for attribution and file collection.
+function receiptText(answer: string, turn: BotGroupTurn) {
+  const fence = createMarkdownFenceTracker()
+  const lines: string[] = []
+  for (const line of answer.split(/\r\n?|\n/)) {
+    const code = fence.insideFence
+    fence.consume(line)
+    if (code === fence.insideFence) {
+      lines.push(code ? line : stripInlineMarkdown(line))
+    }
+  }
+  const text = lines.join('\n')
+  const paths = deliveryLinks(turn)
+    .map((link) => link.path)
+    .filter((path) => !text.includes(path))
+  return [text, ...paths].join('\n')
 }
 
 export function Replies({ seat, row, onProject, onDelivery }: Props) {
@@ -39,8 +60,8 @@ export function Replies({ seat, row, onProject, onDelivery }: Props) {
             </Button>
           </div>
           {event.answer && (
-            <p className="scrollbar-sleek max-h-40 overflow-auto whitespace-pre-wrap break-all">
-              {event.answer}
+            <p className="scrollbar-sleek max-h-52 overflow-auto whitespace-pre-wrap wrap-anywhere">
+              {receiptText(event.answer, event.turn)}
             </p>
           )}
           {event.files.map((file) => (

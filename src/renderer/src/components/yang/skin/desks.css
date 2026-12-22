@@ -237,6 +237,17 @@
   border-left: 4px solid var(--yo-brass);
   box-shadow: 0 2px var(--border);
 }
+[data-yo-ledger='pages'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+[data-yo-ledger='pages'] > section {
+  background: var(--yo-pad);
+  border-color: var(--yo-edge);
+  box-shadow: var(--yo-lip);
+}
+[data-yo-ledger='pages'] h4 {
+  font-family: var(--yo-title);
+}
 .yo-desk [role='alert'].text-destructive {
   border-inline-start: 3px solid currentColor;
   padding-inline-start: 0.6rem;
@@ -291,8 +302,14 @@
   .yo-desk-title select {
     max-width: 39%;
   }
-  .yo-desk [aria-label='用量账本'] > .grid {
-    grid-template-columns: minmax(0, 1fr);
+}
+
+@container office (width < 32rem) {
+  .yo-desk[data-office-desk='ledger'] .yo-desk-title select {
+    order: 1;
+    flex: 1 1 44%;
+    min-width: 0;
+    max-width: none;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronRight, MessageSquare, Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,6 +10,8 @@ import { GameArt } from '../illustration'
 import { postOrder } from '../company/native-group'
 import { prepareGroupDraft } from '../company/project-draft'
 import { useCompany } from '../company/roster'
+import { useLifePreferences } from '../life/preferences'
+import { officeOutfits } from '../growth/wardrobe'
 import { useOfficeInbox } from '../chat/inbox-store'
 import type { Destination, Navigate, Place } from './places'
 import { RoomTile } from './Directory'
@@ -34,6 +36,11 @@ const stations: Partial<Record<string, typeof Service>> = {
 export default function Worktable({ place, target, go }: Props) {
   const company = useCompany()
   const { groups, directory, people, bots } = company
+  const preferences = useLifePreferences()
+  const outfits = useMemo(
+    () => officeOutfits(people, bots, preferences),
+    [people, bots, preferences]
+  )
   const { deliveries } = useOfficeInbox()
   const kind = target.subject === '画图' ? 'drawing' : place.key
   const task = desks[kind] ?? desks.common
@@ -234,6 +241,7 @@ export default function Worktable({ place, target, go }: Props) {
             scope={scope}
             rows={rows}
             members={members}
+            outfits={outfits}
             initial={initial}
             clips={notes.clips}
             attach={attach}

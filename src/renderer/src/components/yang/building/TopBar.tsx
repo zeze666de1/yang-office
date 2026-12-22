@@ -21,7 +21,6 @@ const guide: Partial<Record<Desk, string>> = {
   gallery: 'delivery',
   wiring: 'gear',
   discovery: 'gear',
-  ledger: 'engines',
   bench: 'company',
   life: 'growth'
 }
@@ -76,12 +75,20 @@ export default function TopBar({ nameRef, name, place, desk, home, go, close, co
           className="yo-stop"
           onClick={() => go('elevator')}
           aria-label="打开电梯"
+          aria-describedby={place.parent ? `${id}-room` : undefined}
           aria-haspopup="dialog"
           title={`${place.level} · ${place.title} · 打开电梯`}
         >
           <GameArt name="lift" size={26} />
           <span className="yo-level">{place.level}</span>
-          <b className="truncate">{place.title}</b>
+          <b className="truncate">
+            {place.parent ? `${place.parent.title} · 总监室` : place.title}
+          </b>
+          {place.parent && (
+            <span id={`${id}-room`} className="sr-only">
+              {place.level} · {place.title}
+            </span>
+          )}
         </button>
       </div>
       {desk && (

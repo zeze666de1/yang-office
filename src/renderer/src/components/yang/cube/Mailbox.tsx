@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { PaperNotice } from '../workshop/PaperNotice'
 import { usePaperIndicator } from '../workshop/paper-alert'
-import { toast } from 'sonner'
 import { formatBytesOneDecimal } from '../../../../../shared/text/format-bytes'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { DeliveryVersion } from '../DeliveryVersion'
@@ -91,9 +90,7 @@ export function Edition({
         if (!saved || (saved.adopted != null) === adopted) {
           setError('采用状态没变，请在成品柜核对。')
         } else {
-          const message = adopted ? '已撤销这一版的采用' : '这一版挂上纪念墙了'
-          setResult(message)
-          toast.success(message)
+          setResult(adopted ? '已撤销这一版的采用' : '这一版挂上纪念墙了')
         }
       } else {
         setResult('已请求定位这一版')

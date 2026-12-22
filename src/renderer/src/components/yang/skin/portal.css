@@ -161,6 +161,13 @@
   }
 }
 
+@media (forced-colors: none) {
+  [data-yo-portal='offices'] [data-slot='dropdown-menu-item'][data-highlighted] {
+    color: var(--yang-parchment);
+    background: var(--yo-lacquer);
+  }
+}
+
 [data-yo-portal][data-slot='popover-content'] {
   width: min(29rem, 92vw);
   max-height: min(65dvh, calc(var(--radix-popover-content-available-height, 65dvh) - 0.5rem));

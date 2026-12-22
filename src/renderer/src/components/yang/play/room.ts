@@ -206,12 +206,15 @@ export class Room {
     }
     stop(actor)
     actor.wait = 4
-    const spot = this.floor.beside(
-      actor.foot,
-      this.boss.foot,
-      occupied(this, actor),
-      actor.person?.fairy ? 11 : 14
-    )
+    const spot =
+      actor.desk === this.layout.chair
+        ? this.layout.interactions[0].stand
+        : this.floor.beside(
+            actor.foot,
+            this.boss.foot,
+            occupied(this, actor),
+            actor.person?.fairy ? 11 : 14
+          )
     this.go(
       handoff ? { kind: 'handoff', id, record: handoff } : { kind: chat ? 'aside' : 'talk', id },
       spot

@@ -72,7 +72,7 @@ export function Improvement({ item, store, personId, go, plan }: Props) {
       {plan.excerpt && (
         <blockquote className="border-l-2 pl-2 leading-relaxed wrap-anywhere">
           {plan.excerpt}
-          <span className={`${hint} block`}>摘自原群。只带去出处和要核对的事。</span>
+          <span className={`${hint} block`}>原群报修会带上这句，换群后由你选要不要带。</span>
         </blockquote>
       )}
       <p className="leading-relaxed">{plan.action}</p>

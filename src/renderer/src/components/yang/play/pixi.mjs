@@ -1,6 +1,6 @@
 // Adapted from Claw-Empire 2.0.4 © 2026 GreenSheep01201 (Apache-2.0) and our nine-seat prototype.
 // See resources/yang/scene/NOTICE.txt. Keep WebGPU canvas overloads outside the renderer TS graph.
-import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js'
+import { ColorMatrixFilter, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js'
 import { acquire, release, sourceFor, trimSources, width, height } from './renderer.mjs'
 import { sheets } from '../scene/art'
 import { actorFrame, crewKind, flipped, spriteSize } from './cast'
@@ -24,10 +24,14 @@ export async function drawRoom(host, room, signal, actions) {
   trimSources(state, active)
   const frames = []
   const cast = new Map()
+  const colours = new Map()
   let lost = false
   function destroy() {
     host.removeAttribute('data-live')
     release(state, lost, frames)
+    for (const filter of colours.values()) {
+      filter.destroy()
+    }
     lost = true
   }
   signal.addEventListener('abort', destroy, { once: true })
@@ -111,16 +115,27 @@ export async function drawRoom(host, room, signal, actions) {
       body.anchor.set(0.5, 1)
       group.addChild(shadow, body)
       app.stage.addChild(group)
-      return { group, body }
+      return { group, body, hue: 0 }
     }
     function drawActor(actor, time) {
       if (!cast.has(actor)) {
         cast.set(actor, actorArt())
       }
-      const { group, body } = cast.get(actor)
+      const visual = cast.get(actor)
+      const { group, body } = visual
       const [x, y] = actor.foot
       const walking = actor.path.length > 0
       const airborne = actor.person?.fairy === true
+      const hue = airborne ? (actor.person.uniform?.hue ?? 0) : 0
+      if (hue !== visual.hue) {
+        if (hue && !colours.has(hue)) {
+          const filter = new ColorMatrixFilter()
+          filter.hue(hue, false)
+          colours.set(hue, filter)
+        }
+        body.filters = hue ? [colours.get(hue)] : null
+        visual.hue = hue
+      }
       const size = (height * spriteSize(actor)) / 100
       group.zIndex = y + 0.001
       group.position.set(Math.round((x * width) / 100), Math.round((y * height) / 100))
@@ -128,7 +143,12 @@ export async function drawRoom(host, room, signal, actions) {
       const kind = crewKind(actor)
       const textures = kind ? crew.get(kind) : sprites[actor.avatar]
       const pose = actions.pose(actor)
-      body.texture = pose ? actionTexture(pose) : textures[actorFrame(actor, time, room.quiet)]
+      const texture = pose ? actionTexture(pose) : textures?.[actorFrame(actor, time, room.quiet)]
+      body.visible = !!texture
+      if (!texture) {
+        return
+      }
+      body.texture = texture
       const scale = 1 / body.texture.height
       const flip = pose ? facing(actor) : flipped(actor, facing(actor))
       body.scale.set(flip ? -scale : scale, scale)

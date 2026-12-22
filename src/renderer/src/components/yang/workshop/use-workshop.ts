@@ -36,11 +36,14 @@ type Catalog = {
   problems: string[]
 }
 
-function useCatalog(bot: Bot | null, enabled: boolean) {
+function useCatalog(bot: Bot | null, enabled: boolean, onRefresh?: () => void) {
   const [inventory, setInventory] = useState<Catalog>()
   const [plugins, setPlugins] = useState<PluginHostListEntry[] | null>()
   const [rev, setRev] = useState(0)
-  const refresh = useCallback(() => setRev((v) => v + 1), [])
+  const refresh = useCallback(() => {
+    setRev((v) => v + 1)
+    onRefresh?.()
+  }, [onRefresh])
   const projects = JSON.stringify(bot?.skillProjects ?? [])
   const workspace = bot?.folderWorkspaceId
   const hostId = bot?.hostId ?? ownBotHost().hostId
@@ -134,7 +137,10 @@ function useCatalog(bot: Bot | null, enabled: boolean) {
         })
     }
     read()
-    const off = window.api?.plugins?.onChanged?.(read)
+    const off = window.api?.plugins?.onChanged?.(() => {
+      read()
+      onRefresh?.()
+    })
     const stop = onMcpServersChanged(refresh, hostId)
     window.addEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
     window.addEventListener(INSTALLED_AGENT_SKILLS_REFRESHED_EVENT, refresh)
@@ -145,7 +151,7 @@ function useCatalog(bot: Bot | null, enabled: boolean) {
       window.removeEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
       window.removeEventListener(INSTALLED_AGENT_SKILLS_REFRESHED_EVENT, refresh)
     }
-  }, [refresh, rev, hostId, enabled])
+  }, [refresh, rev, hostId, enabled, onRefresh])
   return { catalog: inventory?.scope === scope ? inventory : undefined, plugins, refresh }
 }
 
@@ -153,7 +159,8 @@ export function useWorkshopItems(
   personId?: string,
   projectId?: string,
   full = false,
-  enabled = true
+  enabled = true,
+  onRefresh?: () => void
 ) {
   const company = useCompany()
   const { bots, people, groups, state } = company
@@ -177,7 +184,7 @@ export function useWorkshopItems(
   const news = useBotGroupTranscript(main, undefined, !!main, setNewsProblem)
   const selected = useBotGroupTranscript(extra, threadId, !!extra, setRoomProblem)
   const channel = extra ? selected : news
-  const { catalog, plugins, refresh } = useCatalog(bot, enabled)
+  const { catalog, plugins, refresh } = useCatalog(bot, enabled, onRefresh)
   const connectors = useBotConnectorInventory(bot, 'finished')
   const { view } = useBotTools(bot, 'finished')
   const growth = useGrowthSource()
@@ -237,6 +244,7 @@ export function useWorkshopItems(
   ].filter(Boolean)
   return {
     items,
+    checkingTools: view.status === 'loading',
     loading: enabled && (!catalog || plugins === undefined || state === 'loading'),
     company,
     bot,

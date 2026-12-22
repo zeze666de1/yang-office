@@ -1,4 +1,4 @@
-import { actionArt, expressionKey, type ExpressionArt } from '../expressions'
+import { actionArt, expressionKey, staffWalkArt, type ExpressionArt } from '../expressions'
 import { crewKind, type Actor } from './cast'
 import { stateOf } from '../scene/layout'
 
@@ -58,15 +58,8 @@ export function actionSheets(signal: AbortSignal, render: () => void) {
     { once: true }
   )
   const decoded = new Map<string, HTMLImageElement | null>()
-  function preload(actor: Actor) {
-    if (
-      (actor.person && stateOf(actor.person.status) !== 'busy' && !actor.person.handoff) ||
-      signal.aborted
-    ) {
-      return
-    }
-    const { url, width, height } = actionArt(identityFor(actor))
-    if (decoded.has(url)) {
+  function prepare({ url, width, height }: ExpressionArt) {
+    if (signal.aborted || decoded.has(url)) {
       return
     }
     decoded.set(url, null)
@@ -81,12 +74,25 @@ export function actionSheets(signal: AbortSignal, render: () => void) {
     )
   }
 
-  function pose(actor: Actor) {
-    if (actor.gesture === undefined) {
-      return
+  function preload(actor: Actor) {
+    const walk = !crewKind(actor) && staffWalkArt(actor.avatar, 0)
+    if (walk) {
+      prepare(walk)
     }
-    const art = actionArt(identityFor(actor), actor.gesture)
-    return decoded.get(art.url) ? art : undefined
+    if (!actor.person || stateOf(actor.person.status) === 'busy' || actor.person.handoff) {
+      prepare(actionArt(identityFor(actor)))
+    }
+  }
+
+  function pose(actor: Actor) {
+    if (actor.gesture !== undefined) {
+      const art = actionArt(identityFor(actor), actor.gesture)
+      if (decoded.get(art.url)) {
+        return art
+      }
+    }
+    const walk = !crewKind(actor) && staffWalkArt(actor.avatar, actor.frame)
+    return walk && decoded.get(walk.url) ? walk : undefined
   }
   return { preload, pose, decoded, load }
 }

@@ -10,6 +10,7 @@ import { changeLife, dress, useLifePreferences } from '../life/preferences'
 import { voice } from '../life/stories'
 import GrowthPortrait, { accessories } from './Portrait'
 import type { Growth } from './profile'
+import { outfitCount } from './wardrobe'
 
 export function Locker({ card }: { card: Growth }) {
   const prefs = useLifePreferences()
@@ -25,14 +26,14 @@ export function Locker({ card }: { card: Growth }) {
         </Button>
       </div>
       <div className="grid grid-cols-3 gap-2">
-        {Array.from({ length: 9 }, (_, i) => (
+        {Array.from({ length: outfitCount }, (_, i) => (
           <Button
             key={i}
             size="xs-tight"
             className="h-auto min-w-0"
-            variant={card.avatar === i ? 'secondary' : 'outline'}
+            variant={!card.uniform?.maintenance && card.avatar === i ? 'secondary' : 'outline'}
             aria-label={`造型 ${i + 1}`}
-            aria-pressed={card.avatar === i}
+            aria-pressed={!card.uniform?.maintenance && card.avatar === i}
             onClick={() => dress(card.id, { avatar: i })}
           >
             <GrowthPortrait

@@ -1,5 +1,5 @@
 import { openInOffice } from '../building/route'
-import { getIntlLocale } from '@/i18n/i18n'
+import { RetainedFile } from '../GroupDeliveries'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { FileText } from 'lucide-react'
@@ -39,7 +39,12 @@ export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="xs" variant="outline" aria-label="回执与取件" title="查看每次交办和原文件">
+        <Button
+          size="xs"
+          variant="outline"
+          aria-label="回执与取件"
+          title="查看交办、留版和工作文件"
+        >
           回执
         </Button>
       </PopoverTrigger>
@@ -128,23 +133,22 @@ function Receipt({
       {turn.error && !turn.revoked && <p className="break-words text-destructive">{turn.error}</p>}
       {!turn.revoked &&
         versions.map((row) => (
-          <Button
+          <RetainedFile
             key={row.id}
-            variant="outline"
-            size="xs"
-            className="mt-1 max-w-full"
-            onClick={() =>
+            row={row}
+            rows={deliveries}
+            locate={() =>
               void updateDesk({ action: 'reveal', id: row.id }).catch(() =>
                 toast.error('未能定位这一版。')
               )
             }
-          >
-            <span className="truncate">
-              {row.adopted ? '已采用' : '留版'} · {row.filename} ·{' '}
-              {new Date(row.recorded).toLocaleTimeString(getIntlLocale())}
-            </span>
-          </Button>
+          />
         ))}
+      {links.length > 0 && (
+        <p className="mt-2 border-t pt-1 text-xs text-muted-foreground">
+          原件按工作路径打开，内容可能已改动。
+        </p>
+      )}
       {links.map(({ href, path }) => {
         const resolved = openFile?.resolvePath(href)
         return (
@@ -160,7 +164,7 @@ function Receipt({
             <FileText />
             <span className="min-w-0 break-all">
               {resolved
-                ? `打开原件 · ${resolved.split(/[\\/]/).at(-1)}`
+                ? `打开原件（当前稿） · ${resolved.split(/[\\/]/).at(-1)}`
                 : `${path} · 无法定位工作区`}
             </span>
           </Button>

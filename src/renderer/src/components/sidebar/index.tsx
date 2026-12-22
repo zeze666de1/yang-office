@@ -61,6 +61,7 @@ import { SidebarModalHost } from './SidebarModalHost'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
 import { appStoreActions } from '@/store/actions'
 
+const OfficeSidebar = lazyWithRetry(() => import('@/components/yang/building/OfficeSidebar'))
 const SidebarBotsSection = lazyWithRetry(() =>
   import('@/components/bots/SidebarBotsSection').then((module) => ({
     default: module.SidebarBotsSection
@@ -223,7 +224,7 @@ function Sidebar({
       projectsFirst={projectsFirst}
     >
       <React.Suspense fallback={null}>
-        <SidebarBotsSection onOpenBot={closeWorkspaceBoard} reorderable />
+        <OfficeSidebar onOpenBot={closeWorkspaceBoard} reorderable />
       </React.Suspense>
     </SidebarBotsSplit>
   ) : null

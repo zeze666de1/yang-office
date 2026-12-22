@@ -1,8 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { GameArt } from '../illustration'
 import { canUseKeys } from './navigation'
 
 export function Handset({ count, onOpen }: { count: number; onOpen: () => void }) {
+  const handset = useRef<HTMLButtonElement>(null)
+  useKeepFloatingTerminalTriggerClear(handset)
   useEffect(() => {
     const wake = (event: KeyboardEvent) => {
       if (
@@ -25,6 +28,7 @@ export function Handset({ count, onOpen }: { count: number; onOpen: () => void }
   const lit = count > 0
   return (
     <button
+      ref={handset}
       type="button"
       className="yo-handset ga-press !gap-0 !border-0 !bg-transparent !p-0 !shadow-none"
       aria-label="拿出手机"

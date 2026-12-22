@@ -33,7 +33,7 @@ export function Maintenance({
   )
   const [personId, setPerson] = useState(source?.personId ?? '-')
   const [subject, setSubject] = useState(source?.subject ?? '')
-  const [description, setDescription] = useState(source?.description ?? '')
+  const [drafts, setDrafts] = useState(() => new Map<string, string>())
   const [chosen, setChosen] = useState<string>()
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -59,6 +59,24 @@ export function Maintenance({
   const target =
     chosen ?? defaultRoom?.room.id ?? (candidates.length === 1 ? candidates[0].room.id : '-')
   const destination = candidates.find((c) => c.room.id === target)
+  const threadId =
+    destination &&
+    destination.room.id === original?.id &&
+    original.threads?.some((t) => t.id === source?.groupId)
+      ? source?.groupId
+      : undefined
+  // Keep edits to a proposed improvement with the exact room or topic that will receive them.
+  const quoteLabel = '原群建议（供研判）'
+  const suggestion = original && source?.suggestion ? `${quoteLabel}“${source.suggestion}”` : ''
+  const draftKey = suggestion ? (threadId ?? target) : '-'
+  const initial = source?.description ?? ''
+  const description =
+    drafts.get(draftKey) ??
+    (suggestion && draftKey === source?.groupId ? `${suggestion}\n${initial}` : initial)
+  const withSuggestion = [suggestion, description].filter(Boolean).join('\n')
+  function setDescription(value: string) {
+    setDrafts((previous) => new Map(previous).set(draftKey, value))
+  }
   const affected =
     person && (person.profile.alias ? `${person.name}（${person.nativeName}）` : person.name)
   const context = [
@@ -91,10 +109,6 @@ export function Maintenance({
     setError(null)
     try {
       const project: Project = { ...meta, leadId: manager.id, brief, due: '', acceptance: '' }
-      const threadId =
-        room.id === original?.id && room.threads?.some((t) => t.id === source?.groupId)
-          ? source?.groupId
-          : undefined
       const order = { room, project, peer: null, kind, directory, threadId }
       const deliver = draft ? prepareGroupDraft : postOrder
       await deliver(order, controller.signal)
@@ -190,6 +204,26 @@ export function Maintenance({
                 ])
               ]}
             />
+            {destination && suggestion && !description.includes(quoteLabel) && (
+              <div className="space-y-2 rounded-lg border p-2 text-xs leading-relaxed">
+                <blockquote className="wrap-anywhere">{suggestion}</blockquote>
+                <div className={row}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={withSuggestion.length > 1000}
+                    onClick={() => setDescription(withSuggestion)}
+                  >
+                    把这句填进工单
+                  </Button>
+                  <span className={hint}>
+                    {withSuggestion.length > 1000
+                      ? '工单放不下这句了，可以先精简上面的说明。'
+                      : '只带这句，填入后还能改。'}
+                  </span>
+                </div>
+              </div>
+            )}
             {destination ? (
               <p className={hint}>
                 本次只点名「{destination.manager.name}」。群内可见 ·{' '}

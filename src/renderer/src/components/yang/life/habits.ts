@@ -137,8 +137,14 @@ export function idleMood(person: OfficePerson, now: number) {
   return routine[(turn + seed) % 3][0]
 }
 
+export function spareHabit(person: OfficePerson, spoken: ReadonlySet<string>) {
+  const available = ([, text]: Habit, index: number) => index < 3 && !spoken.has(text)
+  return routines[roleOf(person)].find(available) ?? routines[10].find(available)
+}
+
 export function habitOf(person: OfficePerson, mood: string) {
-  const routine = routines[roleOf(person)]
+  const own = routines[roleOf(person)]
+  const routine = own.some(([name]) => name === mood) ? own : routines[10]
   const index = routine.findIndex(([name]) => name === mood)
   if (index === -1) {
     return undefined

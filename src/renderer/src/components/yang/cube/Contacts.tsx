@@ -335,7 +335,7 @@ export function People({ cube, query, write }: Props) {
               {room && (
                 <Key
                   icon="lift"
-                  onClick={() => visit(room)}
+                  onClick={() => visit(room, p.id)}
                   label={`去找 · ${cube.names.get(p.id) ?? p.name}`}
                   className="gap-0 min-[438px]:flex-col"
                 >

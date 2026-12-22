@@ -152,7 +152,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
           }
         }}
       >
-        <GameWings roomKey={room.key} />
+        <GameWings roomKey={room.key.replace(/^director-/, '')} />
         <div className="yp-glow" style={paper} aria-hidden />
         <div className="yp-aperture">
           <div
@@ -241,10 +241,13 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
             <button
               type="button"
               className="yp-door"
-              aria-label={data.rehearsal ? '返回演练起点' : '出门'}
+              aria-label={data.rehearsal ? '返回演练起点' : layout.chair ? '出门回部门' : '出门'}
               onClick={() => room.exit()}
             >
-              <GameArt name={data.rehearsal ? 'back' : 'lift'} size="clamp(22px, 4.2cqw, 42px)" />
+              <GameArt
+                name={data.rehearsal || layout.chair ? 'back' : 'lift'}
+                size="clamp(22px, 4.2cqw, 42px)"
+              />
               <span>{data.rehearsal ? '回起点' : '出门'}</span>
             </button>
           </div>

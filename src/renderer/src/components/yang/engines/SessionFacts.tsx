@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -26,6 +26,7 @@ const provenance = {
 }
 
 export function SessionFacts({ session }: { session?: StructuredRoomTools['session'] | null }) {
+  const locale = useIntlLocale()
   const entries =
     session?.optionSnapshot.filter((x) => ['model', 'effort', 'interactionMode'].includes(x.id)) ??
     []
@@ -62,7 +63,7 @@ export function SessionFacts({ session }: { session?: StructuredRoomTools['sessi
             {!entries.length && <p>会话暂未提供模型和推理档位。</p>}
             <p>
               {goal
-                ? `持续目标 · ${stages[goal.status]}，已用 ${goal.tokensUsed.toLocaleString(getIntlLocale())} 个词元`
+                ? `持续目标 · ${stages[goal.status]}，已用 ${goal.tokensUsed.toLocaleString(locale)} 个词元`
                 : session.threadGoal?.hostChanges
                   ? '可以设置持续目标'
                   : '未提供可写目标'}
@@ -76,6 +77,7 @@ export function SessionFacts({ session }: { session?: StructuredRoomTools['sessi
 }
 
 function OptionReport({ id }: { id: string }) {
+  const locale = useIntlLocale()
   const [read, setRead] = useState<AgentSessionOptionsResult | null | 'error'>(null)
   const [revision, refresh] = useState(0)
   useEffect(() => {
@@ -149,14 +151,14 @@ function OptionReport({ id }: { id: string }) {
       </p>
       {goal && (
         <p>
-          {stages[goal.status]} · {goal.objective} · 已用{' '}
-          {goal.tokensUsed.toLocaleString(getIntlLocale())} 个词元
+          {stages[goal.status]} · {goal.objective} · 已用 {goal.tokensUsed.toLocaleString(locale)}{' '}
+          个词元
         </p>
       )}
       {context?.kind === 'estimate' && (
         <p>
-          最近一次主回复 · 输入 {context.usage.inputTokens.toLocaleString(getIntlLocale())}，输出{' '}
-          {context.usage.outputTokens.toLocaleString(getIntlLocale())} 个词元（另计缓存）
+          最近一次主回复 · 输入 {context.usage.inputTokens.toLocaleString(locale)}，输出{' '}
+          {context.usage.outputTokens.toLocaleString(locale)} 个词元（另计缓存）
         </p>
       )}
       {context?.kind === 'percentage' && <p>上下文占用 · {context.percentage}%</p>}
@@ -186,6 +188,7 @@ function OptionReport({ id }: { id: string }) {
 }
 
 function SessionRow({ row }: { row: OfficeSession }) {
+  const locale = useIntlLocale()
   const [expanded, setExpanded] = useState(false)
   const { summary, live } = row
   const state = !live
@@ -217,7 +220,7 @@ function SessionRow({ row }: { row: OfficeSession }) {
         </div>
       </div>
       <p className="text-muted-foreground">
-        {new Date(summary.updatedAt).toLocaleString(getIntlLocale())} · 会话尾号{' '}
+        {new Date(summary.updatedAt).toLocaleString(locale)} · 会话尾号{' '}
         {summary.sessionId.slice(-8)}
       </p>
       {expanded && (

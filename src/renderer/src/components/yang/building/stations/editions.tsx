@@ -7,6 +7,7 @@ import { TextProof } from '../../TextProof'
 import { updateDesk } from '../../chat/inbox-store'
 import type { Delivery } from '../../../../../../shared/yang-deliveries'
 import type { Person } from '../../company/roster'
+import type { Outfit } from '../../growth/wardrobe'
 import type { NativeChatNoteMark } from '@/components/native-chat/media/notes/native-chat-media-notes'
 
 import type { DeskKey } from './draft'
@@ -23,6 +24,7 @@ export type StationProps = {
   rows: Delivery[]
   initial?: string
   members: Person[]
+  outfits?: ReadonlyMap<string, Outfit>
   clips: Clip[]
   attach: (clip: Clip) => void
 }

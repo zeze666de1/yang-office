@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
@@ -7,6 +7,8 @@ import { findBotGroupRoom, type BotGroup } from '../../../../../shared/bots/bot-
 import type { OfficeSession, UsageLine } from '../../../../../shared/yang-engines/ledger'
 import { useOfficeInbox } from '../chat/inbox-store'
 import { DeliveryUse } from '../DeliveryUse'
+import { DeliveryVersion } from '../DeliveryVersion'
+import { GameArt } from '../illustration'
 import { Reveal } from '../building/stations/editions'
 import { roomRows, trialRows } from '../workshop/history'
 import { openSource } from './use-office-sessions'
@@ -20,8 +22,8 @@ type Scope = {
 
 export function useLedgerScope(
   groups: Scope['groups'],
-  person: string,
-  project: string,
+  person: string | undefined,
+  project: string | undefined,
   range: 'all' | '7d' | '30d' | '90d'
 ) {
   const cutoff = new Date(useNow(60_000))
@@ -32,17 +34,8 @@ export function useLedgerScope(
   return { person, project, groups, since: range === 'all' ? 0 : cutoff.getTime() }
 }
 
-export function projectChoices(groups: Scope['groups']) {
-  return groups.flatMap((g) => [
-    { id: g.id, name: `${g.name} · ${g.id.slice(-5)}` },
-    ...(g.threads ?? []).map((t) => ({
-      id: t.id,
-      name: `${g.name} / ${t.title || '话题'} · ${t.id.slice(-5)}`
-    }))
-  ])
-}
-
 export function UsedVersions({ person, project, groups, since }: Scope) {
+  const locale = useIntlLocale()
   const { deliveries, deskLoaded } = useOfficeInbox()
   const [all, showAll] = useState(false)
   const used = deliveries
@@ -57,27 +50,29 @@ export function UsedVersions({ person, project, groups, since }: Scope) {
     )
     .sort((a, b) => (b.adopted ?? 0) - (a.adopted ?? 0))
   return (
-    <section className="rounded-md border p-2" aria-label="实际采用的版本">
-      <h4 className="font-medium">实际采用{deskLoaded ? ` · ${used.length} 份` : ''}</h4>
-      <p className="text-muted-foreground">按采用日期、员工和项目查询。交付件不按模型分摊费用。</p>
+    <section className="min-w-0 space-y-2 rounded-md border p-3" aria-label="实际采用的版本">
+      <h4 className="flex items-center gap-2 text-sm font-semibold">
+        <GameArt name="trophy" size={23} />
+        实际采用{deskLoaded ? ` · ${used.length} 份` : ''}
+      </h4>
+      <p className="text-muted-foreground">按采用日期、员工和项目统计，不按模型分摊费用。</p>
       {!deskLoaded ? <p>正在核对交付柜…</p> : !used.length && <p>当前范围没有采用记录。</p>}
       {used.slice(0, all ? undefined : 3).map((row) => {
         const room = findBotGroupRoom(groups, row.room)
         return (
-          <article key={row.id} className="mt-1 border-t pt-1 break-all">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <b>
-                {row.filename} · 留版 {row.id.slice(-8)}
-              </b>
+          <article key={row.id} className="space-y-1 border-t pt-2 wrap-anywhere">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="min-w-0 grow basis-32 break-all">{row.filename}</b>
+              <DeliveryVersion row={row} rows={deliveries} />
               <Reveal row={row} />
             </div>
             <p>
-              {row.author} · {room?.group.name || '原项目'} ·{' '}
-              {new Date(row.recorded).toLocaleString(getIntlLocale())} 收件
+              {row.author} · {room?.group.name || '原项目'}
             </p>
-            {row.adopted != null && (
-              <p>{new Date(row.adopted).toLocaleString(getIntlLocale())} 采用</p>
-            )}
+            <p className="text-muted-foreground">
+              {new Date(row.recorded).toLocaleString(locale)} 收件
+              {row.adopted != null && ` · ${new Date(row.adopted).toLocaleString(locale)} 采用`}
+            </p>
             <DeliveryUse row={row} />
           </article>
         )
@@ -103,6 +98,7 @@ export function ActivityCosts({
   selected: readonly { session: OfficeSession; line: UsageLine }[]
   model: string
 }) {
+  const locale = useIntlLocale()
   const [expanded, expand] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const room = project ? findBotGroupRoom(groups, project) : null
@@ -186,9 +182,7 @@ export function ActivityCosts({
                 </p>
                 {matched ? (
                   <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span>
-                      会话总量 {matched.line.tokens.toLocaleString(getIntlLocale())} 个词元
-                    </span>
+                    <span>会话总量 {matched.line.tokens.toLocaleString(locale)} 个词元</span>
                     <Button
                       size="xs"
                       type="button"

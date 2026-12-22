@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { FolderOpen, MessageCircle, Users } from 'lucide-react'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
@@ -15,12 +15,17 @@ import type { Experience, Growth, Edition } from './profile'
 
 type Jump = { onProject: (id: string) => void; onDelivery?: (id: string, itemId: string) => void }
 
-export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
+export function Works({
+  card,
+  initialAll = false,
+  ...links
+}: LessonLinks & { card: Growth; initialAll?: boolean }) {
+  const locale = useIntlLocale()
   const { onProject, onDelivery } = links
   const [lesson, setLesson] = useState<string>()
   const [trouble, setTrouble] = useState(false)
   const [pending, setPending] = useState<string>()
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(initialAll)
   const { deliveries } = useOfficeInbox()
   const versions = useMemo(
     () =>
@@ -84,7 +89,7 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
               <strong className="block break-all font-medium">{file.filename}</strong>
               <p className="text-xs text-muted-foreground">
                 {file.adopted != null ? '采用' : '留版'} ·{' '}
-                {new Date(file.adopted ?? file.recorded).toLocaleString(getIntlLocale())} · 版号{' '}
+                {new Date(file.adopted ?? file.recorded).toLocaleString(locale)} · 版号{' '}
                 {file.id.slice(0, 8)}
               </p>
             </div>
@@ -165,6 +170,7 @@ function RoomRecord({
   all: ReadonlyMap<string, Growth>
   select: (id: string) => void
 }) {
+  const locale = useIntlLocale()
   const [error, setError] = useState<string | null>(null)
   const threadId = room.id === group.id ? undefined : room.id
   const { data, loadEarlier } = useBotGroupTranscript(group, threadId, true, setError)
@@ -228,7 +234,7 @@ function RoomRecord({
           <span>{row.statement}</span>
           {row.at != null && (
             <span className="text-muted-foreground">
-              · {new Date(row.at).toLocaleString(getIntlLocale())}
+              · {new Date(row.at).toLocaleString(locale)}
             </span>
           )}
         </div>

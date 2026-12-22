@@ -33,6 +33,9 @@ export function availableSpeech(room: Room) {
 const badgeGap = 22
 
 function seat(room: Room, person: PlayPerson, order: number, except?: Actor) {
+  if (room.layout.chair && order === 0 && !person.visitor) {
+    return room.layout.chair
+  }
   const anchors = room.layout.interactions
   const chair = anchors.find((s) => s.id === 'sofa')
   const reception: Foot[] = [chair?.stand ?? [75, 52], [21, 51], [37, 51], [30, 74], [70, 74]]
@@ -124,7 +127,11 @@ export function arrange(room: Room, people: readonly PlayPerson[]) {
       if (moved) {
         actor.desk = seat(room, person, index, actor)
       }
-      if (!actor.visitor && (moved || (canRest(old) && !canRest(person)))) {
+      if (
+        actor.desk !== room.layout.chair &&
+        !actor.visitor &&
+        (moved || (canRest(old) && !canRest(person)))
+      ) {
         actor.returning = true
       }
     }
@@ -134,7 +141,11 @@ export function arrange(room: Room, people: readonly PlayPerson[]) {
   return incoming
 }
 export function tickPerson(room: Room, id: string, actor: Actor, dt: number) {
-  if (room.target === id || (room.hovered === id && !actor.visitor)) {
+  if (
+    actor.desk === room.layout.chair ||
+    room.target === id ||
+    (room.hovered === id && !actor.visitor)
+  ) {
     return
   }
   const interrupted = actor.visitor === 'present' && distance(actor.desk, actor.foot) > 1

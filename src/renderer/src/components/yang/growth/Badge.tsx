@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { GameArt } from '../illustration'
 import { scenes } from '../scene/art'
@@ -11,6 +11,11 @@ import type { Growth } from './profile'
 export function statusLine(card: Growth): string {
   if (card.bubble) {
     return card.bubble
+  }
+  // A Home alert can fail even after the originating group has recovered.
+  // This roll-up describes sessions, not the outcome of the displayed work.
+  if (card.status === 'failed') {
+    return card.adopted.length ? '另有会话失败' : '有会话失败'
   }
   if (card.status) {
     return statusNames[card.status] ?? '状态待核'
@@ -37,10 +42,13 @@ export function Badge({
   onDelivery?: (projectId: string, itemId: string) => void
   compact?: boolean
 }) {
+  const locale = useIntlLocale()
   const shortcuts = useWorkshopPins(card.id)
   const { decoration, mood } = growthPortraitArt({ person: card, growth: card })
   const backdrop = scenes[themeFor(card.department)]
   const { keepsake } = card
+  const checkSession = card.status === 'failed' && !card.bubble
+  const accepted = checkSession && !compact ? card.adopted[0] : undefined
   const pin =
     keepsake && onDelivery
       ? {
@@ -88,6 +96,17 @@ export function Badge({
             onClick={pin.open}
           >
             <span className="truncate">{pin.label}</span>
+          </Button>
+        )}
+        {accepted && onDelivery && (
+          <Button
+            size="inlineText"
+            variant="link"
+            className="max-w-full"
+            title={accepted.filename}
+            onClick={() => onDelivery(accepted.room, accepted.id)}
+          >
+            <span className="truncate">最近采用 · {accepted.filename}</span>
           </Button>
         )}
         <p className="break-words text-xs text-muted-foreground">
@@ -146,7 +165,7 @@ export function Badge({
           )}
           {card.createdAt != null && (
             <p className="text-muted-foreground">
-              {new Date(card.createdAt).toLocaleDateString(getIntlLocale())} 建档
+              {new Date(card.createdAt).toLocaleDateString(locale)} 建档
             </p>
           )}
         </div>
@@ -159,7 +178,7 @@ export function Badge({
             onClick={() => onPerson(card.id)}
           >
             <GameArt name="chat" size={18} />
-            单聊
+            {checkSession ? '单聊核对' : '单聊'}
           </Button>
           <Button
             size="sm"

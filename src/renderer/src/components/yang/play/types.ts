@@ -1,10 +1,12 @@
 import type { Person } from '../scene/layout'
+import type { Uniform } from '../growth/wardrobe'
 
 export type Foot = readonly [x: number, y: number]
 export type Zone = readonly [x: number, y: number, width: number, height: number]
 
 export type PlayPerson = Person & {
   avatar?: number
+  uniform?: Uniform
   fairy?: boolean
   visitor?: boolean
   mood?: string

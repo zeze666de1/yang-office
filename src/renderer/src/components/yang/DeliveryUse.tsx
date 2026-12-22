@@ -47,7 +47,6 @@ function UseNote({ row, adopted }: { row: Delivery; adopted: number }) {
       const newer = rows.find((item) => item.id === row.id)
       if (newer?.adopted === adopted && (newer.useNote ?? '') === value) {
         edit(false)
-        toast.success(value ? '已记下这一版的用途。' : '已清除用途，仍保留采用记录。')
       } else {
         toast.error('没能核对这一版的用途。')
         void updateDesk({ action: 'list' }).catch(() => undefined)
@@ -99,7 +98,11 @@ function UseNote({ row, adopted }: { row: Delivery; adopted: number }) {
         </>
       ) : (
         <>
-          {row.useNote && <span className="min-w-0 break-all">用途 · {row.useNote}</span>}
+          {row.useNote && (
+            <span role="status" className="min-w-0 break-all">
+              用途 · {row.useNote}
+            </span>
+          )}
           <Button type="button" size="xs" variant="ghost" onClick={() => edit(true)}>
             {row.useNote ? '编辑用途' : '用在了哪儿？（选填）'}
           </Button>

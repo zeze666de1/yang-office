@@ -1,4 +1,4 @@
-import { getIntlLocale } from '@/i18n/i18n'
+import { useIntlLocale } from '@/i18n/use-translate'
 import { useEffect, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -64,6 +64,7 @@ function usePreview(id: string) {
 }
 
 function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => void }) {
+  const locale = useIntlLocale()
   const others = rows.filter((r) => r.room === row.room && r.id !== row.id && picture(r))
   const [other, setOther] = useState('')
   const [amount, setAmount] = useState(50)
@@ -100,7 +101,7 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
       <DialogHeader>
         <DialogTitle>{row.filename}</DialogTitle>
         <DialogDescription>
-          {row.author} · {new Date(row.recorded).toLocaleString(getIntlLocale())} ·{' '}
+          {row.author} · {new Date(row.recorded).toLocaleString(locale)} ·{' '}
           {row.adopted ? '已采用' : '留版'}
         </DialogDescription>
       </DialogHeader>
@@ -113,7 +114,7 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
             <SelectItem value="none">仅看这版</SelectItem>
             {others.map((r) => (
               <SelectItem key={r.id} value={r.id}>
-                对比 {r.filename} · {new Date(r.recorded).toLocaleString(getIntlLocale())}
+                对比 {r.filename} · {new Date(r.recorded).toLocaleString(locale)}
               </SelectItem>
             ))}
           </SelectContent>

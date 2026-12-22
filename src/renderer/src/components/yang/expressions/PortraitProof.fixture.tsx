@@ -2,6 +2,7 @@ import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { Badge } from '../growth/Badge'
 import GrowthPortrait from '../growth/Portrait'
 import type { Growth } from '../growth/profile'
+import { outfitCount } from '../growth/wardrobe'
 import '../office.css'
 import '../growth/growth.css'
 
@@ -108,7 +109,7 @@ export const narrow = defineFixture({
         <Badge card={samples[1]} {...routes} />
       </div>
       <div className="grid grid-cols-3 justify-items-center gap-2">
-        {Array.from({ length: 9 }, (_, avatar) => (
+        {Array.from({ length: outfitCount }, (_, avatar) => (
           <GrowthPortrait
             key={avatar}
             person={samples[3]}

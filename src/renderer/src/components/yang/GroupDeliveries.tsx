@@ -1,14 +1,15 @@
-import { getIntlLocale } from '@/i18n/i18n'
-import { useMemo, useState } from 'react'
+import { useIntlLocale } from '@/i18n/use-translate'
+import { useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { BotGroupRoomTools } from '@/components/bots/BotGroupChat'
 import { readBotGroupDisplayTurn } from '../../../../shared/bots/bot-group'
-import type { DeliveryRequest, DeliverySource } from '../../../../shared/yang-deliveries'
+import type { Delivery, DeliveryRequest, DeliverySource } from '../../../../shared/yang-deliveries'
 import { copyGroupKey, deliverySources, pendingCopies } from './chat/delivery-sources'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { DeliveryUse } from './DeliveryUse'
+import { DeliveryVersion } from './DeliveryVersion'
 import { TextProof } from './TextProof'
 import { ArtProof } from './art/ArtProof'
 
@@ -107,26 +108,15 @@ export function GroupDeliveries({
           </div>
         ))}
         {saved.map((row) => (
-          <div key={row.id} className="flex flex-wrap items-center gap-1 border-t pt-2 text-xs">
-            <span className="min-w-0 basis-full break-all">
-              {row.author} · {row.filename} ·{' '}
-              {new Date(row.recorded).toLocaleString(getIntlLocale())}
-              {row.relays?.length ? (
-                <span className="block text-muted-foreground">
-                  同版转交 · {[...new Set(row.relays.map((a) => a.author))].join('、')}
-                </span>
-              ) : null}
-            </span>
-            <ArtProof row={row} rows={saved} composerRef={tools.composerRef} agent={agent} />
-            <TextProof row={row} />
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void request({ action: 'reveal', id: row.id })}
-            >
-              定位留版
-            </Button>
+          <RetainedFile
+            key={row.id}
+            row={row}
+            rows={deliveries}
+            tools={tools}
+            agent={agent}
+            disabled={busy}
+            locate={() => void request({ action: 'reveal', id: row.id })}
+          >
             <Button
               size="xs"
               disabled={busy}
@@ -135,9 +125,52 @@ export function GroupDeliveries({
               {row.adopted ? '撤销采用' : '采用'}
             </Button>
             <DeliveryUse row={row} />
-          </div>
+          </RetainedFile>
         ))}
       </PopoverContent>
     </Popover>
+  )
+}
+
+export function RetainedFile({
+  row,
+  rows,
+  tools,
+  agent,
+  disabled,
+  locate,
+  children
+}: {
+  row: Delivery
+  rows: Delivery[]
+  tools?: BotGroupRoomTools
+  agent?: string
+  disabled?: boolean
+  locate: () => void
+  children?: ReactNode
+}) {
+  const locale = useIntlLocale()
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 border-t pt-2 text-xs">
+      <div className="flex min-w-0 basis-full flex-wrap items-center gap-1">
+        <b className="min-w-0 break-all">{row.filename}</b>
+        <DeliveryVersion row={row} rows={rows} />
+        {row.adopted != null && <span>已采用</span>}
+      </div>
+      <span className="min-w-0 basis-full break-all text-muted-foreground">
+        {row.author} · {new Date(row.recorded).toLocaleString(locale)} 收件
+        {row.relays?.length ? (
+          <span className="block">
+            同版转交 · {[...new Set(row.relays.map((a) => a.author))].join('、')}
+          </span>
+        ) : null}
+      </span>
+      <Button size="xs" variant="outline" disabled={disabled} onClick={locate}>
+        定位留版
+      </Button>
+      <TextProof row={row} />
+      <ArtProof row={row} rows={rows} composerRef={tools?.composerRef} agent={agent} />
+      {children}
+    </div>
   )
 }

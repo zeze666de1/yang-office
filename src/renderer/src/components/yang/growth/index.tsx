@@ -14,7 +14,7 @@ import { Journeys, Works } from './Journal'
 import { Personal, Locker } from './Locker'
 import { Gear } from './Gear'
 import { canBanter } from '../life/stories'
-import type { Growth } from './profile'
+import { badgeSpecialty, type Growth } from './profile'
 import GrowthPortrait from './Portrait'
 import { refreshGrowth, useGrowth, useGrowthSource } from './use-growth'
 import './growth.css'
@@ -42,7 +42,8 @@ function Album({
   const { groups, groupsLoaded, bots, state, problem } = useCompany()
   const source = useGrowthSource()
   const purposes = useBotPurposes(state === 'ready')
-  const specialty = (p: Growth) => purposes.get(botRefKey({ id: p.id, hostId: 'local' }))
+  const specialty = (p: Growth) =>
+    badgeSpecialty(p, purposes.get(botRefKey({ id: p.id, hostId: 'local' })))
   const [selected, setSelected] = useState(personId)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(false)
@@ -163,9 +164,11 @@ function Album({
                       {p.name}
                       {sameName(p) ? ` · ${p.id}` : ''}
                     </b>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {p.department}
-                      {p.status || p.bubble || !p.seated ? ` · ${statusLine(p)}` : ''}
+                    <span className="flex min-w-0 text-xs text-muted-foreground">
+                      <span className="truncate">{p.department}</span>
+                      {(p.status || p.bubble || !p.seated) && (
+                        <span className="max-w-full shrink-0 truncate"> · {statusLine(p)}</span>
+                      )}
                     </span>
                   </span>
                 </Button>
