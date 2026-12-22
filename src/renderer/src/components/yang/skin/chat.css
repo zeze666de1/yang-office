@@ -337,6 +337,28 @@
   }
 }
 
+/* Keep both composer rows in view by sharing a line in the phone's header and tabs. */
+@media (height < 34rem) and (width >= 30rem) {
+  [data-cube-page='chat'] .ga-device {
+    gap: 0.125rem;
+    & > header,
+    & > nav {
+      padding-block: 0.125rem;
+    }
+    & > header > div {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    & > nav > button {
+      display: flex;
+      justify-content: center;
+      min-height: 2rem;
+      padding-block: 0;
+    }
+  }
+}
+
 @media (height < 42rem) {
   :root .yo-paper[data-slot='sheet-content'][data-cube-page='chat'] [data-office-chat] {
     & [data-native-chat-root] > [data-yo-tools='group'] {

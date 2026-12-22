@@ -140,7 +140,19 @@ function answered(q: FollowUp, post: BotGroupMessage) {
   // person is not enough to infer an answer.
   const text = post.text.split('\n\n以下为原库引用，')[0].trim()
   const target = `@${receipt.botName} `
-  return q.options.includes(text.startsWith(target) ? text.slice(target.length).trim() : text)
+  if (!text.startsWith(target)) {
+    return q.options.includes(text)
+  }
+  const words = text.slice(target.length).trim()
+  // formatAskAnswer quotes the short prompt, while a delegate may prefix it
+  // with the occasion in the room. Require the full question and an actual choice.
+  const card = /^> (.+)\r?\n\r?\n(.+)$/u.exec(words)
+  if (!card) {
+    return q.options.includes(words)
+  }
+  const [, prompt, choice] = card
+  const question = q.question.slice(q.question.search(/[，,：:]/u) + 1).trimStart()
+  return q.options.includes(choice) && (prompt === q.question || prompt === question)
 }
 
 export type QuestionCursor = {

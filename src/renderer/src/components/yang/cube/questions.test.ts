@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import type { BotGroup, BotGroupMessage, BotGroupTurn } from '../../../../../shared/bots/bot-group'
+import { formatAskAnswer } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 import { markedQuestions, questionCursor, scanQuestions, type QuestionCursor } from './questions'
 
 const group: BotGroup = {
@@ -120,12 +121,14 @@ it('delivers the public question from the actual delegate, not its report to the
   expect(baseline.open).toEqual([])
   const posted = {
     ...delegated,
-    turns: [{ ...target, reply: '【问你】谁来扮来宾？\n【选项】讲师兼演' }]
+    turns: [
+      { ...target, reply: '【问你】明早晨练，谁扮来宾？\n【选项】讲师兼演\n【选项】第三人扮演' }
+    ]
   }
   const records = [lead, posted]
   const current = read(records, baseline.cursor)
   expect(current.open).toMatchObject([
-    { botId: 'designer', question: '谁来扮来宾？', sessionId: 'seat' }
+    { botId: 'designer', question: '明早晨练，谁扮来宾？', sessionId: 'seat' }
   ])
   expect(read(records, { through: 11, unfinished: [], admitted: [] }).open).toEqual(current.open)
   expect(read(records, { ...current.cursor, admitted: [] }).open).toEqual([])
@@ -134,6 +137,49 @@ it('delivers the public question from the actual delegate, not its report to the
   expect(read([...records, { ...post(12), text: '@苏青 讲师兼演' }], current.cursor).open).toEqual(
     []
   )
+  const text = formatAskAnswer(
+    {
+      replyAsMessage: true,
+      questions: [
+        {
+          question: '谁扮来宾？',
+          multiSelect: false,
+          options: [{ label: '讲师兼演' }, { label: '第三人扮演' }]
+        }
+      ]
+    },
+    [{ indices: [0] }]
+  )
+  const picked = { ...post(12), text: `@苏青 ${text}` }
+  // The public reply may settle after the owner has used the phone.
+  const waiting = read([lead, delegated, picked], baseline.cursor)
+  const settled = read([...records, picked], waiting.cursor)
+  expect(settled.open).toEqual([])
+  const restored = questionCursor(JSON.stringify(settled.cursor))
+  expect(read([...records, picked], restored).open).toEqual([])
+})
+
+it('matches a phone choice only to its unique question in the original thread and seat', () => {
+  const first = post(10, { reply: '【问你】明早晨练，谁扮来宾？\n【选项】讲师兼演' })
+  const other = post(11, { reply: '【问你】谁扮管家？\n【选项】讲师兼演' })
+  const twin = post(11, { reply: '【问你】晚间场，谁扮来宾？\n【选项】讲师兼演' })
+  const picked = { ...post(12), text: '@苏青 > 谁扮来宾？\n\n讲师兼演' }
+  const next = post(13, { reply: first.turns[0].reply })
+  const full = { ...picked, text: '@苏青 > 明早晨练，谁扮来宾？\n\n讲师兼演' }
+  expect(read([first, twin, full]).open.map((q) => q.sequence)).toEqual([11])
+  expect(read([first, other, picked, next]).open.map((q) => q.sequence)).toEqual([13, 11])
+  expect(read([first, twin, picked]).open).toHaveLength(2)
+  for (const miss of [
+    { ...picked, threadId: undefined },
+    { ...picked, groupId: 'other' },
+    { ...post(12, { sessionId: 'home' }), text: picked.text },
+    { ...post(12, { botId: 'other' }), text: picked.text },
+    { ...post(12, { error: 'failed' }), text: picked.text },
+    { ...picked, text: '@苏青 > 来宾？\n\n讲师兼演' },
+    { ...picked, text: '@苏青 > 谁扮来宾？\n\n其他' }
+  ]) {
+    expect(read([first, miss]).open).toHaveLength(1)
+  }
 })
 
 it('closes a uniquely addressed reply only, not a failed one or an ambiguous shared option', () => {
