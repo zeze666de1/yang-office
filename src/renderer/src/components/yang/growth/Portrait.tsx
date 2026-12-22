@@ -1,5 +1,6 @@
 import pins from '../../../../../../resources/yang/expressions/pins.png'
 import { cn } from '@/lib/class-names'
+import { Button } from '@/components/ui/button'
 import type { OfficePerson } from '../company/roster'
 import { expressionKey, portraitArt, type PortraitMood, type ExpressionArt } from '../expressions'
 import { GameArt, type GameArtName } from '../illustration'
@@ -73,6 +74,7 @@ export type GrowthPortraitProps = {
   visitor?: boolean
   className?: string
   large?: boolean
+  pin?: { label: string; open: () => void }
 }
 
 const ornaments: Record<PortraitMood, GameArtName> = {
@@ -154,13 +156,13 @@ export function growthPortraitArt(props: GrowthPortraitProps) {
 }
 
 export default function GrowthPortrait(props: GrowthPortraitProps) {
-  const { person, growth, className, large } = props
+  const { person, growth, className, large, pin } = props
   const { key, mood, decoration, art } = growthPortraitArt(props)
   const accessory = growth?.accessory ?? person.accessory
   const Icon = accessories.find(([id]) => id === accessory)?.[2]
   return (
     <span
-      aria-hidden
+      aria-hidden={!pin}
       data-form={key === 'fairy' ? 'sprite' : 'colleague'}
       data-portrait={key}
       data-emotion={mood}
@@ -171,7 +173,22 @@ export default function GrowthPortrait(props: GrowthPortraitProps) {
           <Cutout art={art} />
         </span>
       </span>
-      {Icon && <Icon className="yang-portrait-pin absolute top-0 right-0" />}
+      {Icon &&
+        (pin ? (
+          <span className="yang-portrait-pin pointer-events-auto absolute top-0 right-0">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={pin.label}
+              title={pin.label}
+              onClick={pin.open}
+            >
+              <Icon className="size-full" />
+            </Button>
+          </span>
+        ) : (
+          <Icon className="yang-portrait-pin absolute top-0 right-0" />
+        ))}
       {!large && mood !== 'listen' && <GameArt name={decoration} className="yang-portrait-mark" />}
     </span>
   )

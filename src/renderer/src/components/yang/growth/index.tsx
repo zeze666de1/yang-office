@@ -260,7 +260,12 @@ function Album({
                       <Gear card={card} onProject={routes.onProject} onTools={routes.onTools} />
                     </TabsContent>
                     <TabsContent value="personal">
-                      <Personal card={card} bot={bot} onKnowledge={routes.onKnowledge} />
+                      <Personal
+                        card={card}
+                        bot={bot}
+                        onKnowledge={routes.onKnowledge}
+                        onDelivery={routes.onDelivery}
+                      />
                     </TabsContent>
                     <TabsContent value="closet">
                       <Locker card={card} />

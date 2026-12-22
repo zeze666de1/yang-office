@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { groupHistory } from '../../../../../shared/yang-company/collaboration'
 import { GameArt } from '../illustration'
+import { dress } from '../life/preferences'
 import { Teaching, type LessonLinks } from './Teaching'
 import { ArtProof } from '../art/ArtProof'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
@@ -70,6 +71,7 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
       {documents.map((file) => {
         const room = card.rooms.find((r) => r.id === file.room)
         const original = versions.get(file.id)
+        const pinned = card.keepsake?.id === file.id
         return (
           <article
             className="yang-growth-edition flex flex-wrap items-center gap-1 rounded-xl border bg-card p-3 text-card-foreground"
@@ -95,6 +97,18 @@ export function Works({ card, ...links }: LessonLinks & { card: Growth }) {
               <FolderOpen />
               {pending === file.id ? '定位中' : '定位这一版'}
             </Button>
+            {original?.adopted != null && onDelivery && (
+              <Button
+                variant={pinned ? 'secondary' : 'outline'}
+                size="xs"
+                aria-pressed={pinned}
+                title={pinned ? '取下作品胸针，保留原装扮' : '点胸针就能翻回这一版，转正后也能带走'}
+                onClick={() => dress(card.id, { keepsake: pinned ? undefined : file.id })}
+              >
+                <GameArt name="star" size={16} />
+                {pinned ? '取下胸针' : '别到工牌'}
+              </Button>
+            )}
             {original && (
               <Button
                 surface="office"

@@ -52,7 +52,12 @@ export function Locker({ card }: { card: Growth }) {
             size="sm"
             variant={card.accessory === id ? 'secondary' : 'outline'}
             aria-pressed={card.accessory === id}
-            onClick={() => dress(card.id, { accessory: id })}
+            onClick={() =>
+              dress(
+                card.id,
+                id === 'none' ? { accessory: id, keepsake: undefined } : { accessory: id }
+              )
+            }
           >
             {Icon && <Icon />}
             {name}
@@ -60,6 +65,9 @@ export function Locker({ card }: { card: Growth }) {
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
+        {card.keepsake
+          ? '换个挂饰也能带着原作。选「不戴」会取下作品胸针。'
+          : card.adopted.length > 0 && '在作品页选「别到工牌」，再点胸针就能回到原作。'}
         {prefs.temporary ? '这次装扮只在当前窗口保留。' : '装扮跟着这张工牌，保存在本机。'}
         {card.temporary ? '小精灵先戴挂饰，转正后穿上新造型。' : '原生聊天头像保持原样。'}
       </p>
@@ -70,10 +78,12 @@ export function Locker({ card }: { card: Growth }) {
 export function Personal({
   card,
   bot,
+  onDelivery,
   onKnowledge
 }: {
   card: Growth
   bot?: Bot
+  onDelivery?: (room: string, file: string) => void
   onKnowledge?: (id: string) => void
 }) {
   const [edit, setEdit] = useState(false)
@@ -83,6 +93,32 @@ export function Personal({
   const [, , , , question, answer] = voice(card)
   return (
     <section className="space-y-3">
+      {card.habits?.length ? (
+        <div className="space-y-2">
+          <h4 className="font-semibold">作品里的习惯</h4>
+          {card.habits.map(({ craft, count, examples }) => (
+            <div key={craft} className="flex flex-wrap items-center gap-1 text-xs">
+              <b>
+                {craft} · {count} 轮采用
+              </b>
+              {onDelivery &&
+                examples.map((file) => (
+                  <Button
+                    key={file.id}
+                    variant="outline"
+                    size="xs"
+                    className="max-w-full"
+                    onClick={() => onDelivery(file.room, file.id)}
+                  >
+                    <span className="truncate">
+                      {file.id.slice(0, 8)} · {file.filename}
+                    </span>
+                  </Button>
+                ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="mr-auto font-semibold">茶水间采访</h4>
         <Button

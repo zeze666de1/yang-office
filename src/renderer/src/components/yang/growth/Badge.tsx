@@ -40,6 +40,14 @@ export function Badge({
   const shortcuts = useWorkshopPins(card.id)
   const { decoration, mood } = growthPortraitArt({ person: card, growth: card })
   const backdrop = scenes[themeFor(card.department)]
+  const { keepsake } = card
+  const pin =
+    keepsake && onDelivery
+      ? {
+          label: `胸针 · ${keepsake.id.slice(0, 8)} · ${keepsake.filename}`,
+          open: () => onDelivery(keepsake.room, keepsake.id)
+        }
+      : undefined
   return (
     <article
       className="yang-badge min-w-0 overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs"
@@ -60,6 +68,7 @@ export function Badge({
           growth={card}
           person={card}
           mood={mood}
+          pin={pin}
           large
           className={compact ? 'yang-badge-head size-28' : 'yang-badge-head size-40'}
         />
@@ -70,6 +79,17 @@ export function Badge({
       </header>
       <div className="space-y-2 p-3">
         <h3 className="break-all text-lg leading-tight font-semibold">{card.name}</h3>
+        {pin && (
+          <Button
+            size="inlineText"
+            variant="link"
+            className="max-w-full"
+            title={pin.label}
+            onClick={pin.open}
+          >
+            <span className="truncate">{pin.label}</span>
+          </Button>
+        )}
         <p className="break-words text-xs text-muted-foreground">
           {card.department} · {statusLine(card)}
         </p>

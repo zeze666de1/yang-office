@@ -5,13 +5,39 @@ import { canBanter, voice } from '../life/stories'
 import type { Edition, Experience, Partner } from './profile'
 
 function proof(file: Edition) {
-  return { room: file.room, file: file.id, label: file.filename }
+  return { room: file.room, file: file.id, label: `${file.id.slice(0, 8)} · ${file.filename}` }
+}
+
+// A single reply can deliver a whole set. Count that turn once per craft, keeping
+// the newest adopted edition as a link back to the actual work.
+export function workHabits(adopted: Edition[]) {
+  const turns = new Map<string, Edition>()
+  const crafts = new Map<string, Map<string, Edition>>()
+  for (const file of adopted) {
+    const key = JSON.stringify([file.room, file.operation])
+    if (!turns.has(key)) {
+      turns.set(key, file)
+    }
+    const examples = crafts.get(file.craft) ?? new Map<string, Edition>()
+    if (!examples.has(key)) {
+      examples.set(key, file)
+    }
+    crafts.set(file.craft, examples)
+  }
+  const recurring = [...crafts]
+    .filter(([, examples]) => examples.size > 1)
+    .map(([craft, examples]) => ({
+      craft,
+      count: examples.size,
+      examples: [...examples.values()].slice(0, 2)
+    }))
+    .sort((a, b) => b.count - a.count)
+  return { turns: [...turns.values()], recurring }
 }
 
 export function temperament(
   person: OfficePerson,
-  adopted: Edition[],
-  interests: string[],
+  turns: Edition[],
   partners: Partner[],
   rooms: Experience[]
 ) {
@@ -22,28 +48,22 @@ export function temperament(
       reason: `和${partners[0].name}在 ${partners[0].rooms.length} 个群或话题里都留过作品。`
     }
   }
+  const interests = [...new Set(turns.map((file) => file.craft))]
   if (interests.length > 1) {
     return {
       trait: '爱跨界',
       evidence: interests.slice(0, 3).flatMap((craft) => {
-        const file = adopted.find((v) => v.craft === craft)
+        const file = turns.find((v) => v.craft === craft)
         return file ? [proof(file)] : []
       }),
       reason: `用上过不同类型的作品，有${interests.slice(0, 3).join('、')}。`
     }
   }
-  if (adopted.length > 1) {
+  if (turns.length > 1) {
     return {
       trait: '爱钻研',
-      evidence: adopted.slice(0, 2).map(proof),
-      reason: `有 ${adopted.length} 份${interests[0]}被采用。`
-    }
-  }
-  if (adopted.length) {
-    return {
-      trait: '爱晒作品',
-      evidence: [proof(adopted[0])],
-      reason: `有一份${interests[0]}用上了，翻到作品就能看到。`
+      evidence: turns.slice(0, 2).map(proof),
+      reason: `有 ${turns.length} 轮交回的${interests[0]}被采用。`
     }
   }
   const lead = rooms.find((r) => r.lead)
@@ -61,7 +81,13 @@ export function temperament(
       reason: `在「${partners[0].rooms[0].name}」和${partners[0].name}都留过作品。`
     }
   }
-  return { trait: voice(person)[0], reason: '刚亮相，等几件作品和老搭档来添故事。' }
+  return turns.length
+    ? {
+        trait: voice(person)[0],
+        evidence: [proof(turns[0])],
+        reason: '头一轮作品用上了，往后再看看我的拿手活。'
+      }
+    : { trait: voice(person)[0], reason: '刚亮相，等几件作品和老搭档来添故事。' }
 }
 
 export function feeling(

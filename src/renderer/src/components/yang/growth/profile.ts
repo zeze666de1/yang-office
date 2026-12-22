@@ -4,9 +4,12 @@ import type { Company, OfficePerson } from '../company/roster'
 import { identity } from '../scene/layout'
 import { canBanter } from '../life/stories'
 import type { Costume, useLifePreferences } from '../life/preferences'
-import { feeling, flavor, temperament } from './temperament'
+import { feeling, flavor, temperament, workHabits } from './temperament'
 
-export type Edition = Pick<Delivery, 'id' | 'filename' | 'room' | 'recorded' | 'adopted'> & {
+export type Edition = Pick<
+  Delivery,
+  'id' | 'filename' | 'room' | 'operation' | 'recorded' | 'adopted'
+> & {
   craft: string
 }
 export type Experience = {
@@ -27,6 +30,8 @@ export type Growth = OfficePerson & {
   role: string
   avatar: number
   accessory: NonNullable<Costume['accessory']>
+  keepsake?: Edition
+  habits?: ReturnType<typeof workHabits>['recurring']
   trait: string
   reason: string
   evidence?: { room: string; file?: string; label: string }[]
@@ -101,9 +106,9 @@ export function growthMap(
       continue
     }
     seen.add(row.id)
-    const { id, filename, room, recorded, adopted } = row
+    const { id, filename, room, operation, recorded, adopted } = row
     const editions = byPerson.get(row.person) ?? []
-    editions.push({ id, filename, room, recorded, adopted, craft: craft(filename) })
+    editions.push({ id, filename, room, operation, recorded, adopted, craft: craft(filename) })
     byPerson.set(row.person, editions)
     const authors = coworkers.get(room) ?? new Map<string, number>()
     authors.set(row.person, Math.max(recorded, authors.get(row.person) ?? 0))
@@ -157,6 +162,7 @@ export function growthMap(
       .filter((f) => f.adopted != null)
       .sort((a, b) => (b.adopted ?? 0) - (a.adopted ?? 0))
     const interests = [...new Set(adopted.map((f) => f.craft))]
+    const { turns, recurring } = workHabits(adopted)
     const filesByRoom = new Map<string, Edition[]>()
     for (const file of files) {
       const sameRoom = filesByRoom.get(file.room) ?? []
@@ -212,6 +218,8 @@ export function growthMap(
     )
     const friends = [...partners.values()].sort((a, b) => b.rooms.length - a.rooms.length)
     const costume = preferences.costumes?.[`local:${p.id}`]
+    const keepsake = costume?.keepsake ? adopted.find((f) => f.id === costume.keepsake) : undefined
+    const accessory = costume?.accessory ?? 'none'
     const mood =
       !current && !p.seated && !offline
         ? '暂别工位'
@@ -247,8 +255,10 @@ export function growthMap(
             ? '部门负责人'
             : '正式员工',
       avatar: costume?.avatar ?? avatarFor({ ...person, name: bot?.name ?? p.name }),
-      accessory: costume?.accessory ?? 'none',
-      ...temperament(person, adopted, interests, friends, rooms),
+      accessory: keepsake && accessory === 'none' ? 'star' : accessory,
+      keepsake,
+      ...temperament(person, turns, friends, rooms),
+      habits: recurring,
       interests,
       rooms,
       partners: friends,
