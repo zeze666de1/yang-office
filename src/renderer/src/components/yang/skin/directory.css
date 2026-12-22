@@ -725,7 +725,7 @@
   border-radius: var(--radius-lg);
 }
 .yt-town[data-detail] .yt-block {
-  grid-auto-rows: auto;
+  grid-auto-rows: minmax(max-content, auto);
   align-content: start;
 }
 .yt-town[data-detail] .yt-floor {
