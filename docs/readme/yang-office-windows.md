@@ -68,10 +68,10 @@ node $tool history --source $offline --target $newReadingCopy --files "$roots"
 
 ## 从公开源码重建
 
-本版对应仓库 [zeze666de1/yang-office](https://github.com/zeze666de1/yang-office)，开发分支为 `office`，版本标签为 `yang-office-v1.5.2`。发布后，按标签检出可复核同一提交。以下 PowerShell 示例使用 Windows x64，选一个短路径作为工作目录。各命令按顺序执行，遇到非零退出码先处理对应错误。
+本版对应仓库 [zeze666de1/yang-office](https://github.com/zeze666de1/yang-office)，开发分支为 `office`，版本标签为 `yang-office-v1.5.3`。发布后，按标签检出可复核同一提交。以下 PowerShell 示例使用 Windows x64，选一个短路径作为工作目录。各命令按顺序执行，遇到非零退出码先处理对应错误。
 
 ```powershell
-$tag = 'yang-office-v1.5.2'
+$tag = 'yang-office-v1.5.3'
 git clone --filter=blob:none --single-branch --branch $tag https://github.com/zeze666de1/yang-office.git
 Set-Location -LiteralPath .\yang-office
 git rev-parse HEAD
@@ -79,7 +79,7 @@ git rev-parse HEAD
 
 最后一行应与该版 `release.json` 的 `commit` 相同。`--filter=blob:none` 保留提交历史，按需获取历史文件内容。检查基线无需单独推送或下载 Orca 的原标签。
 
-也可从同版 Release 下载 `yang-office-v1.5.2-source.zip`，核对 SHA256SUMS，解压时保留根目录的 `.yang-source-commit`。该标记由维护者归档时写入。GitHub 自动提供的 Source code 压缩包没有此标记。使用发行 ZIP 或浅克隆时仍可校验构建出的应用，脚本输出 `sourceChecks: false` 和 `clean: null` 表示没有检查完整 Git 历史与工作树。
+也可从同版 Release 下载 `yang-office-v1.5.3-source.zip`，核对 SHA256SUMS，解压时保留根目录的 `.yang-source-commit`。该标记由维护者归档时写入。GitHub 自动提供的 Source code 压缩包没有此标记。使用发行 ZIP 或浅克隆时仍可校验构建出的应用，脚本输出 `sourceChecks: false` 和 `clean: null` 表示没有检查完整 Git 历史与工作树。
 
 ### Windows 工具和依赖
 
@@ -101,7 +101,7 @@ node config/scripts/yang-office/release-check.mjs --unpacked dist/win-unpacked
 
 `build:win` 依次调用 `build:desktop`、`build:native` 和 `package:win`。它负责类型检查、桌面与移动资源、Windows 启动器和原生组件、NSIS x64 打包。打包参数固定为 `--publish never`。新检出请走完整命令，单独重跑 `package:win` 会复用本地已有产物。
 
-本版安装包为 `dist/yang-office-1.5.2-x64-setup.exe`。校验脚本核对版本、内嵌提交、素材、许可及更新配置。重新构建的安装包可能因工具链和时间戳而产生不同散列。下载件与发布清单逐字节对照，独立重建时另核对提交和实际运行。
+本版安装包为 `dist/yang-office-1.5.3-x64-setup.exe`。校验脚本核对版本、内嵌提交、素材、许可及更新配置。重新构建的安装包可能因工具链和时间戳而产生不同散列。下载件与发布清单逐字节对照，独立重建时另核对提交和实际运行。
 
 ### 隔离验证
 
@@ -141,9 +141,9 @@ node config/scripts/yang-office/release-check.mjs --tag $tag --installer $instal
 4. 公开后将这四项下载到空目录，在该目录运行下列命令。校验通过后，按照上方标签检出步骤独立重建。
 
 ```powershell
-$tag = 'yang-office-v1.5.2'
+$tag = 'yang-office-v1.5.3'
 $sums = Get-Content -LiteralPath .\SHA256SUMS
-foreach ($name in 'yang-office-1.5.2-x64-setup.exe', "$tag-source.zip", 'release.json') {
+foreach ($name in 'yang-office-1.5.3-x64-setup.exe', "$tag-source.zip", 'release.json') {
     $hash = (Get-FileHash -LiteralPath $name -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sums -cnotcontains "$hash  $name") { throw "Checksum mismatch for $name" }
 }
