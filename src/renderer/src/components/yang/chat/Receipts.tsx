@@ -1,3 +1,4 @@
+import { openInOffice } from '../building/route'
 import { getIntlLocale } from '@/i18n/i18n'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
@@ -10,6 +11,29 @@ import { useNativeChatExplicitFileOpener } from '@/components/native-chat/links/
 import { deliveryLinks, receiptLabel, requestLine } from './room-receipts'
 import { deliveredBy } from './delivery-sources'
 import { updateDesk, useOfficeInbox } from './inbox-store'
+
+export function RoomStatus({
+  status,
+  question
+}: {
+  status: string
+  question?: { id: string; name: string }
+}) {
+  return question ? (
+    <button
+      type="button"
+      className="ga-button ga-press min-w-28 flex-1 truncate px-2 py-1 text-left text-(--yang-ink)"
+      title={status}
+      onClick={() => openInOffice({ answer: question.id })}
+    >
+      {question.name} 等你回话 · 打开答卡
+    </button>
+  ) : (
+    <span role="status" className="min-w-28 flex-1 truncate text-muted-foreground" title={status}>
+      {status}
+    </span>
+  )
+}
 
 export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
   return (

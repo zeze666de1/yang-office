@@ -6,7 +6,7 @@ import { botGroupAudience } from '../../../../../shared/bots/bot-group-mentions'
 import { commitDirectory, currentDirectory } from '../company/directory-store'
 import { cardOf, projectOf } from '../../../../../shared/yang-company/directory'
 import { getKnowledgeContext } from '../knowledge/context'
-import { officeRouting } from './room-routing'
+import { addressedAnswer, officeRouting } from './room-routing'
 import { carryProjectStateThroughIdentityChange } from '../../../../../shared/project/catalog/project-identity-succession'
 import { projectHostSetupProjectionFromRepos } from '../../../../../shared/project/host-setup/project-host-setup-projection'
 import { localProjectLink, withRoomSources } from './room-sources'
@@ -27,6 +27,28 @@ const group: BotGroup = {
   members: members.map((m) => ({ botId: m.id, sessionId: `seat-${m.id}` })),
   replyMode: { kind: 'bot', botId: 'design' }
 }
+it('sends an async card to the asking seat even when the room has a different lead', () => {
+  const seat = { groupId: group.id, botId: 'review', sessionId: 'seat-review' }
+  const body = '> 小抄开头怎么称呼你？\n\n老板'
+  const answer = addressedAnswer(group, members, seat, body)
+  expect(answer).toContain(body)
+  expect(botGroupAudience(answer!, group, members)).toEqual(['review'])
+  expect(addressedAnswer(group, members, { ...seat, sessionId: 'old' }, body)).toBeNull()
+  expect(addressedAnswer(group, members, { ...seat, groupId: 'other' }, body)).toBeNull()
+  expect(addressedAnswer(group, members, seat, '> 改谁？\n\n@小砚 来看')).toBeNull()
+  const thread = {
+    id: 'proof',
+    createdAt: 1,
+    members: [{ botId: 'review', sessionId: 'proof-seat' }]
+  }
+  const split = { ...group, threads: [thread] }
+  const assigned = { ...seat, threadId: thread.id }
+  expect(addressedAnswer(split, members, assigned, body)).toBeNull()
+  expect(addressedAnswer(split, members, { ...assigned, sessionId: 'proof-seat' }, body)).toContain(
+    body
+  )
+})
+
 const prior: BotGroupMessage = {
   id: 'p',
   groupId: 'team',

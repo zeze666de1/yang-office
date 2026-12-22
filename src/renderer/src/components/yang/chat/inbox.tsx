@@ -5,7 +5,9 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useHostBots } from '@/lib/bot-catalog'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { botTarget } from '@/lib/bot-hosts'
-import { useBotSessionPrompt } from '@/components/bots/use-bot-session-prompt'
+import { NativeChatQuestionCard } from '@/components/native-chat/prompts/NativeChatQuestionCard'
+import { formatAskAnswer } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
+import { useOfficePrompt, sendOfficeAnswer } from './async-prompt'
 import { NativeChatApprovalCard } from '@/components/native-chat/prompts/NativeChatApprovalCard'
 import { NativeChatStructuredQuestionCard } from '@/components/native-chat/prompts/NativeChatStructuredQuestionCard'
 import { sayNativeChatApprovalTranslated } from '@/components/native-chat/prompts/native-chat-interactive-prompt'
@@ -26,22 +28,18 @@ import { reportRoomWorker } from './room-signals'
 export { useOfficeInbox, type OfficeRequest }
 type Seat = Omit<OfficeRequest, 'id' | 'kind'>
 const host = { hostId: local } as const
-function promptId(sessionId: string, item: { itemId: string; revision: number }) {
-  return JSON.stringify([sessionId, item.itemId, item.revision])
-}
 
 function SeatWatch({ seat }: { seat: Seat }) {
   const { sessionId } = seat
-  const { prompt, current, working } = useBotSessionPrompt(host, sessionId)
+  const { prompt, current, working, id } = useOfficePrompt(sessionId)
   const room = seat.threadId ?? seat.groupId
   useEffect(() => {
-    if (!room || !current || !working || prompt) {
+    if (!room || !current || !working || id) {
       return undefined
     }
     return reportRoomWorker(room, seat.botId, seat.name)
-  }, [room, current, working, prompt, seat.botId, seat.name])
-  const id = prompt && promptId(sessionId, prompt)
-  const kind = prompt?.body.kind
+  }, [room, current, working, id, seat.botId, seat.name])
+  const kind = prompt?.body.kind ?? 'question'
   useEffect(
     () => () => {
       reportPrompt(sessionId, null)
@@ -129,12 +127,11 @@ type AnswerProps = {
 }
 function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & AnswerProps) {
   const { pending } = useOfficeInbox()
-  const { prompt, respond, holds, cancelPrompt, current } = useBotSessionPrompt(
-    host,
+  const { prompt, respond, holds, cancelPrompt, current, ask, id } = useOfficePrompt(
     request.sessionId
   )
   const room = request.threadId ?? request.groupId
-  if (!current || !prompt || promptId(request.sessionId, prompt) !== request.id) {
+  if (!current || (!prompt && !ask.prompt) || id !== request.id) {
     return (
       <p role="status" className="p-2 text-sm">
         正在核对原请求…
@@ -145,9 +142,9 @@ function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & A
     void answerOnce(request.id, send).catch(() => toast.error('暂未确认，请在原卡片核对答复。'))
   }
   const common = {
-    isSubmitting: pending.has(request.id) || holds(prompt),
+    isSubmitting: pending.has(request.id) || (prompt ? holds(prompt) : ask.answerPending),
     shouldFocus: false,
-    onCancel: () => submit(() => cancelPrompt(prompt))
+    onCancel: () => (prompt ? submit(() => cancelPrompt(prompt)) : ask.dismiss())
   }
   return (
     <article className="min-w-0 rounded-lg border bg-card p-2">
@@ -166,7 +163,28 @@ function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & A
           </Button>
         )}
       </div>
-      {prompt.body.kind === 'approval' ? (
+      {ask.prompt &&
+        ask.prompt.questions.length === 1 &&
+        ask.prompt.questions[0].options.length > 0 && (
+          <p className="mb-1 px-1 text-xs text-muted-foreground">
+            点选项直接回给{request.name}，也能自己写。
+          </p>
+        )}
+      {!prompt ? (
+        ask.prompt && (
+          <NativeChatQuestionCard
+            {...common}
+            memoryKey={request.id}
+            prompt={ask.prompt}
+            onAnswer={(selections) => {
+              const form = ask.prompt
+              if (form) {
+                submit(() => sendOfficeAnswer(request, formatAskAnswer(form, selections)))
+              }
+            }}
+          />
+        )
+      ) : prompt.body.kind === 'approval' ? (
         <NativeChatApprovalCard
           {...common}
           approval={chatApprovalFromJournal(prompt.body, sayNativeChatApprovalTranslated)}

@@ -15,6 +15,8 @@ import {
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 
 export type BotSessionPrompt = {
+  /** Already observed by this seat, including asynchronous asks that don't block the agent. */
+  journal: ReturnType<typeof useStructuredAgentSessionRead>['state']
   current: boolean
   working?: boolean
   cancelPrompt: (item: StructuredPromptItem) => Promise<unknown>
@@ -52,6 +54,7 @@ export function useBotSessionPrompt(bot: BotOnHost, sessionId: string): BotSessi
     actionablePromptIds: read.state.actionablePromptIds
   })
   return {
+    journal: read.state,
     current: read.readCurrent,
     working: read.state.working,
     cancelPrompt: (item) =>

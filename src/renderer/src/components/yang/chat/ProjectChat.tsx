@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { BotGroupChat, type BotGroupRoomTools } from '@/components/bots/BotGroupChat'
+import { BotGroupOwnerTextContext } from '@/components/bots/BotGroupMessageList'
 import { addressedGroupDraft, type RoomRouting } from '@/components/bots/bot-group-room-tools'
 import { ChatLanguage } from './ChatLanguage'
 import { GroupPaper } from './GroupPaper'
@@ -23,15 +24,17 @@ import {
 import { isReleased, projectOf } from '../../../../../shared/yang-company/directory'
 import { useDirectory } from '../company/directory-store'
 import { officeRouting } from './room-routing'
+import { useRoomSourceDetails } from './room-source-details'
 import { roomProgress, recordedPost } from './room-receipts'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
-import { Receipts } from './Receipts'
+import { Receipts, RoomStatus } from './Receipts'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import type { BotGroupTranscript } from '../../../../../shared/bots/bot-group-transcript'
 import { GroupDeliveries } from '../GroupDeliveries'
 import { RoomTools } from './RoomTools'
 import { roomRecipient } from './session-controls'
 import { useRoomSignals, markRoomSeen } from './room-signals'
+import { useOfficeInbox } from './inbox-store'
 
 type ProjectProps = {
   roomId: string
@@ -68,7 +71,8 @@ export default function ProjectChat(props: ProjectProps) {
     () => officeRouting(directory, props.roster, roomId, props.people),
     [directory, props.roster, roomId, props.people]
   )
-  const project = projectOf(directory, props.roster)
+  const project = useMemo(() => projectOf(directory, props.roster), [directory, props.roster])
+  const ownerTextDetails = useRoomSourceDetails(group, project)
   const defaultId = routing.leadId ?? botGroupSingleRecipient('', group, props.people)
   const lead = props.people.find(
     (person) =>
@@ -90,25 +94,27 @@ export default function ProjectChat(props: ProjectProps) {
   }
   return (
     <ChatLanguage tab={viewTab} lead={lead?.name} archived={Boolean(project.archivedAt)}>
-      <BotGroupChat
-        roomId={roomId}
-        hostId={group.hostId}
-        tabId={tab?.id ?? `office-room:${roomId}`}
-        isVisible
-        isFocusedGroup
-        followUps={followUps}
-        routing={routing}
-        recoverPost={recoverPost}
-        renderRoomTools={(tools) => (
-          <RoomBar
-            {...props}
-            routing={routing}
-            tools={tools}
-            followUps={followUps}
-            toggle={() => setMode(followUps === 'queue' ? 'steer' : 'queue')}
-          />
-        )}
-      />
+      <BotGroupOwnerTextContext.Provider value={ownerTextDetails}>
+        <BotGroupChat
+          roomId={roomId}
+          hostId={group.hostId}
+          tabId={tab?.id ?? `office-room:${roomId}`}
+          isVisible
+          isFocusedGroup
+          followUps={followUps}
+          routing={routing}
+          recoverPost={recoverPost}
+          renderRoomTools={(tools) => (
+            <RoomBar
+              {...props}
+              routing={routing}
+              tools={tools}
+              followUps={followUps}
+              toggle={() => setMode(followUps === 'queue' ? 'steer' : 'queue')}
+            />
+          )}
+        />
+      </BotGroupOwnerTextContext.Provider>
     </ChatLanguage>
   )
 }
@@ -134,6 +140,10 @@ function RoomBar({
   const project = projectOf(directory, roster)
   const { sessions, sending, loading } = tools
   const notice = useRoomSignals().find((row) => row.room === roomId)
+  const { requests } = useOfficeInbox()
+  const question =
+    requests.find((item) => (item.threadId ?? item.groupId) === roomId) ??
+    notice?.questions?.find((q) => !project.archivedAt && !isReleased(project, roster, q.botId))
   useEffect(() => {
     if (
       !loading &&
@@ -171,7 +181,8 @@ function RoomBar({
       work: progress.running.get(m.sessionId),
       working: progress.running.has(m.sessionId),
       interrupts: session?.steerInterrupts,
-      waiting: session?.readCurrent ? session.prompts.length : 0
+      waiting:
+        question?.sessionId === m.sessionId || (session?.readCurrent && session.prompts.length > 0)
     }
   })
   const waiting = members.filter((m) => m.waiting)
@@ -247,13 +258,7 @@ function RoomBar({
         data-yo-tools="group"
         className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs"
       >
-        <span
-          role="status"
-          className="min-w-28 flex-1 truncate text-muted-foreground"
-          title={status}
-        >
-          {status}
-        </span>
+        <RoomStatus status={status} question={question} />
         <Receipts tools={tools} />
         <GroupDeliveries key={roomId} room={roomId} tools={tools} agent={recipient?.person.agent} />
         {narrow && <div className="h-0 w-full" aria-hidden />}

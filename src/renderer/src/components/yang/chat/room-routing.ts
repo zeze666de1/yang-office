@@ -4,15 +4,34 @@ import {
   botGroupAudience,
   botGroupDraftAudience,
   botGroupQuotedReplyDraft,
+  botGroupSingleRecipient,
   MENTION_END,
   roomMentions
 } from '../../../../../shared/bots/bot-group-mentions'
 import { leadForGroup, managerFor } from '../../../../../shared/yang-company/dispatch'
 import { isReleased, projectOf, type Directory } from '../../../../../shared/yang-company/directory'
-import type { RoomRouting } from '@/components/bots/bot-group-room-tools'
+import { addressedGroupDraft, type RoomRouting } from '@/components/bots/bot-group-room-tools'
+import type { OfficeRequest } from './inbox-store'
 import { currentDirectory } from '../company/directory-store'
 import { officeMentionBoundary, officeNames } from '../company/office-address'
 import { withRoomSources } from './room-sources'
+
+export function addressedAnswer(
+  group: BotGroup,
+  team: Parameters<typeof addressedGroupDraft>[1],
+  request: Pick<OfficeRequest, 'botId' | 'sessionId' | 'groupId' | 'threadId'>,
+  text: string
+) {
+  const room = botGroupRoom(group, request.threadId)
+  if (
+    group.id !== request.groupId ||
+    !room.members.some((m) => m.botId === request.botId && m.sessionId === request.sessionId)
+  ) {
+    return null
+  }
+  const words = addressedGroupDraft(room, team, text, request.botId)
+  return words && botGroupSingleRecipient(words, room, team) === request.botId ? words : null
+}
 
 export function officeRouting(
   directory: Directory,
