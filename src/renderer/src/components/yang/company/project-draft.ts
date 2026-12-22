@@ -3,18 +3,28 @@ import { readNativeChatReplyTarget } from '@/components/native-chat/composer/rep
 import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { readNativeChatComposerDraft } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
 import { hydrateNativeChatComposerDrafts } from '@/components/native-chat/drafts/native-chat-composer-draft-load'
+import { hasNativeChatStagedFiles } from '@/components/native-chat/drafts/native-chat-draft-attachment-staging'
+import { hasRestoredNativeChatDraftPaths } from '@/components/native-chat/drafts/native-chat-staged-upload-queue'
 import { appendNativeChatDraftCache } from '@/components/native-chat/drafts/native-chat-draft-views'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { prepareOrder, type Order } from './native-group'
 import { currentDirectory } from './directory-store'
 
 export async function prepareGroupDraft(order: Order, signal: AbortSignal): Promise<void> {
+  return prepareEmptyGroupDraft(order, signal, () => prepareOrder(order, signal))
+}
+
+export async function prepareEmptyGroupDraft(
+  order: Pick<Order, 'directory' | 'threadId'>,
+  signal: AbortSignal,
+  prepare: () => Promise<{ group: Order['room']; text: string }>
+): Promise<void> {
   await hydrateNativeChatComposerDrafts()
   signal.throwIfAborted()
   if (!load.hydrated || load.gaveUp) {
     throw new Error('原群草稿尚未完整恢复，请先在群内核对。')
   }
-  const { group: room, text } = await prepareOrder(order, signal)
+  const { group: room, text } = await prepare()
   signal.throwIfAborted()
   if (currentDirectory() !== order.directory) {
     throw new Error('组织资料已变化，请重新核对。')
@@ -22,11 +32,13 @@ export async function prepareGroupDraft(order: Order, signal: AbortSignal): Prom
   const scope = BOT_GROUP_DRAFT_SCOPE_PREFIX + (order.threadId ?? room.id)
   const draft = readNativeChatComposerDraft(scope)
   if (
-    draft.text.trim() ||
+    draft.text ||
     draft.images.length ||
     draft.targetSelection ||
     Object.keys(draft.pastedTextFiles ?? {}).length ||
-    readNativeChatReplyTarget(scope)
+    readNativeChatReplyTarget(scope) ||
+    hasNativeChatStagedFiles(scope) ||
+    hasRestoredNativeChatDraftPaths(scope)
   ) {
     throw new Error('原群已有草稿、附件或引用，已保留，请先在原群处理。')
   }

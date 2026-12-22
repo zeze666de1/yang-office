@@ -92,12 +92,16 @@ function Album({
     null
   )
   const failed = issues.length > 0 && receipt
+  const general = groups.find(
+    (g) => g.id === head && g.hostId === 'local' && !g.remoteMembers?.length
+  )
   return (
     <div className="space-y-2">
       {(filter === 'report' || (filter === 'all' && paper)) && (
         <PaperNotice
           mode={filter === 'report' ? 'news' : 'group'}
           reportAt={ready && !error && selected && id === head ? (latest ?? paper?.at) : paper?.at}
+          onRoom={general ? () => cube.chat({ kind: 'room', id: general.id }) : undefined}
           onDiscovery={() => go('discovery', { projectId: head })}
         />
       )}

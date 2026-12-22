@@ -17,7 +17,8 @@ export function PaperLead({ text }: { text: string }) {
     .map((line) => line.trim())
   const lead =
     lines.find((line) => line.startsWith('**') && line.includes('**', 2)) ??
-    lines.find((line) => !line.startsWith('#') && /[。！？.!?]$/u.test(line))
+    lines.find((line) => !line.startsWith('#') && /[。！？.!?]$/u.test(line)) ??
+    lines.find((line) => !!line && !line.startsWith('#'))
   const excerpt = lead && markdownPlainText(lead)
   return excerpt ? (
     <p className="line-clamp-2 text-sm leading-relaxed wrap-anywhere" data-testid="yang-paper-lead">

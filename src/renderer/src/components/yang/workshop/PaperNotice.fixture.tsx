@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { makeAutomation } from '@/components/automations/automations-page-fixtures'
 import { botAutomationFacts } from '../../../../../shared/bots/bot-automation-rows'
-import { fixtureBot, fixtureCube, fixtureReport } from './workshop-fixtures'
+import { fixtureBot, fixtureCube, fixtureReport, fixtureRoom } from './workshop-fixtures'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { GroupPaper } from '../chat/GroupPaper'
 import { stubBots } from '../../../component-fixtures/fixture-bots'
@@ -83,8 +83,10 @@ function Desk(props: Omit<PaperNoticeProps, 'onDiscovery'>) {
 }
 
 const reply = '只属于原群的回文\n[演练](X:/report-source/file.md)'
+const person = fixtureBot('demo-1', '样书员')
+const head = fixtureRoom('demo', '总办群', [person])
+const side = fixtureRoom('side', '排版组', [person])
 function group(): RoomSource {
-  const person = fixtureBot('demo-1', '样书员')
   const at = Date.parse(`${dayOf(Date.now())}T09:20:00+08:00`)
   const text = '发现岗，今天能帮我们省哪一步？'
   const { post } = fixtureReport(head, person, 'demo', 12, at, text, reply)
@@ -107,9 +109,21 @@ function group(): RoomSource {
   }
 }
 
+function setupGroup(version: string) {
+  return () => {
+    stubBots([person], undefined, {
+      results: {
+        'bots.groups.list': { groups: [head, side] },
+        'bots.groups.read': { group: head, messages: group().messages, hasEarlier: false }
+      }
+    })
+    Reflect.set(window.api.runtime, 'subscribe', subscribeThroughCall)
+    setup(version)()
+  }
+}
 export const both = defineFixture({
   width: 640,
-  setup: setup('第一版'),
+  setup: setupGroup('第一版'),
   render: () => <Desk transcript={group()} engineers={new Set(['demo-1'])} />,
   interact: async (frame) => {
     await paint()
@@ -247,30 +261,9 @@ export const phone = defineFixture({
     check(frame, 'discovery')
   }
 })
-const head: BotGroup = {
-  id: 'demo',
-  name: '总办群',
-  hostId: 'local',
-  revision: 1,
-  folder: 'demo',
-  folderWorkspaceId: 'demo',
-  createdAt: 1,
-  members: [{ botId: 'demo-1', sessionId: 'chat-demo' }],
-  replyMode: { kind: 'mentions' }
-}
-const side: BotGroup = { ...head, id: 'side', name: '排版组' }
 export const rooms = defineFixture({
   width: 790,
-  setup: () => {
-    stubBots([], undefined, {
-      results: {
-        'bots.groups.list': { groups: [head, side] },
-        'bots.groups.read': { group: head, messages: group().messages, hasEarlier: false }
-      }
-    })
-    Reflect.set(window.api.runtime, 'subscribe', subscribeThroughCall)
-    setup('本地新版')()
-  },
+  setup: setupGroup('本地新版'),
   render: () => (
     <div className="yo-paper grid grid-cols-2 gap-3 bg-background p-3 text-foreground">
       <div className="min-w-0">
@@ -289,6 +282,8 @@ export const rooms = defineFixture({
     }
     await click(cards[0], '读今日原稿')
     check(cards[0], '本地新版')
+    check(cards[0], '问样书员')
+    check(cards[1], '回总办群')
     check(cards[0], '原群已有回帖')
     check(frame, 'report-source', false)
     check(cards[1], '原群已有回帖')

@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { GameArt } from '../illustration'
 import { dateLabel } from '../history/reader'
-import { dayOf, discoveries, roomRows, type RoomSource } from './history'
+import { dayOf, isDiscoveryReport, roomRows, type RoomSource } from './history'
+import { PaperQuestion } from './PaperQuestion'
 import { PaperContents, PaperLead } from './DailyPaper'
 import { markPaperRead, useDailyPaper, usePaper } from './use-daily-paper'
 
@@ -23,11 +24,19 @@ function latestReport(source: RoomSource | undefined | null, engineers: Readonly
   if (!source) {
     return undefined
   }
-  const reports = discoveries(roomRows(source, source.group.id), engineers)
-  return reports.reduce<number | null>((at, item) => {
-    const stamp = item.report?.post.createdAt
-    return stamp !== undefined && (at === null || stamp > at) ? stamp : at
-  }, null)
+  const reports = roomRows(source, source.group.id).filter((row) =>
+    isDiscoveryReport(row, engineers.has(row.turn.botId))
+  )
+  const latest = reports.reduce<(typeof reports)[number] | null>(
+    (last, item) => (!last || item.post.createdAt > last.post.createdAt ? item : last),
+    null
+  )
+  const sameSeat =
+    latest &&
+    reports.every(
+      ({ turn }) => turn.botId === latest.turn.botId && turn.sessionId === latest.turn.sessionId
+    )
+  return { at: latest?.post.createdAt ?? null, contact: sameSeat ? latest : null }
 }
 
 function Issue({
@@ -41,10 +50,8 @@ function Issue({
 }: PaperNoticeProps & { today: string }) {
   const { ready, enabled, result, open, show, pending, load, message } = useDailyPaper(today)
   const hidden = usePaper((s) => s.folded)
-  const stamp = useMemo(
-    () => (reportAt === undefined ? latestReport(transcript, engineers) : reportAt),
-    [reportAt, transcript, engineers]
-  )
+  const report = useMemo(() => latestReport(transcript, engineers), [transcript, engineers])
+  const stamp = reportAt === undefined ? report?.at : reportAt
   const posted = stamp != null && dayOf(stamp) === today
   const version = ready?.version
   const folded = !!version && hidden === version
@@ -105,6 +112,14 @@ function Issue({
               >
                 刷新
               </Button>
+            )}
+            {ready && report?.contact && (
+              <PaperQuestion
+                key={report.contact.turn.operationId}
+                report={report.contact}
+                today={today}
+                version={ready.version}
+              />
             )}
             {onRoom && (
               <Button type="button" variant="ghost" size="xs" onClick={onRoom}>
