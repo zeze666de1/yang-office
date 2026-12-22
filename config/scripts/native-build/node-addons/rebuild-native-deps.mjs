@@ -295,10 +295,15 @@ function restoreNodePtyWindowsConptyRuntime() {
     if (!existsSync(sourceFile)) {
       throw new Error(`node-pty is missing ${sourceFile}`)
     }
-    copyFileSync(sourceFile, join(runtimeDir, filename))
+    // A running terminal may hold the installed DLL open. Compare the full file before
+    // replacing it, so a genuinely different runtime still takes the normal rebuild path.
+    const installed = join(runtimeDir, filename)
+    if (!existsSync(installed) || !readFileSync(sourceFile).equals(readFileSync(installed))) {
+      copyFileSync(sourceFile, installed)
+    }
   }
   // Why: @electron/rebuild bypasses node-pty's postinstall step that normally copies these DLLs.
-  console.log(`[rebuild] Restored node-pty ConPTY runtime files for win10-${rebuildArch}.`)
+  console.log(`[rebuild] Verified node-pty ConPTY runtime files for win10-${rebuildArch}.`)
 }
 
 function ensureElectronPackageInstalled() {
