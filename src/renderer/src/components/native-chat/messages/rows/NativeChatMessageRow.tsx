@@ -81,6 +81,11 @@ export type NativeChatDeliveryNotice =
       waiting?: true
     }
 
+/** Presentation only. Copy and reply keep the full delivered message. */
+export type UserTextDetails = (
+  text: string
+) => { markdown: string; summary: string; detail: string } | undefined
+
 export type MessageRowProps = {
   message: NativeChatMessage
   agentName?: string
@@ -107,6 +112,7 @@ export type MessageRowProps = {
   /** On a roster row: opens one of its subagents in its own view. */
   onOpenSubagent?: (agentId: string) => void
   structuredAttachments?: boolean
+  userTextDetails?: UserTextDetails
   runtimeContext?: RuntimeFileOperationArgs | null
   /** On a user row: discards it and everything after it. */
   rewind?: NativeChatRewindSurface
@@ -386,6 +392,7 @@ function MessageRowContent(props: MessageRowProps): React.JSX.Element | null {
         onRefolded={returnToView}
         runtimeContext={runtimeContext}
         structuredAttachments={props.structuredAttachments}
+        userTextDetails={props.userTextDetails}
         rewind={rewind}
         deliveryNotice={deliveryNotice}
       />

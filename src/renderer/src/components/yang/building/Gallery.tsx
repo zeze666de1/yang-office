@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import {
   CheckCheck,
   FileText,
@@ -14,6 +14,7 @@ import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { formatBytesOneDecimal } from '../../../../../shared/text/format-bytes'
 import { TextProof } from '../TextProof'
 import { DeliveryUse } from '../DeliveryUse'
+import { DeliveryVersion } from '../DeliveryVersion'
 import { ArtProof } from '../art/ArtProof'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
 import { usePicture } from './use-picture'
@@ -40,9 +41,12 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
   }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
-      <h3 className="truncate text-sm font-semibold" title={row.filename}>
-        {row.filename}
-      </h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="min-w-0 truncate text-sm font-semibold" title={row.filename}>
+          {row.filename}
+        </h3>
+        <DeliveryVersion row={row} rows={rows} />
+      </div>
       <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
         <span>{row.author}</span>
         <span>{new Date(row.recorded).toLocaleString('zh-CN')}</span>
@@ -117,8 +121,12 @@ export default function Gallery({ itemId, go, projectId }: Props) {
         .includes(search.trim().toLowerCase())
   )
   const row = list.find((d) => d.id === id) ?? list[0]
+  const selected = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [row?.id, filter, search])
   return (
-    <div className="yo-gallery flex min-h-0 min-w-0 flex-1 gap-4 p-3">
+    <div className="yo-gallery m-2 flex min-h-0 min-w-0 flex-1 gap-4 rounded-lg border bg-card p-2">
       <div className="flex min-h-0 w-60 min-w-0 flex-col gap-2">
         <div className="flex items-center gap-1">
           {(
@@ -151,6 +159,7 @@ export default function Gallery({ itemId, go, projectId }: Props) {
             <button
               type="button"
               key={d.id}
+              ref={d.id === row?.id ? selected : undefined}
               className="yo-contact w-full text-left aria-pressed:bg-accent"
               aria-pressed={d.id === row?.id}
               onClick={() => select(d.id)}
@@ -162,9 +171,12 @@ export default function Gallery({ itemId, go, projectId }: Props) {
               )}
               <span className="min-w-0">
                 <span className="block truncate text-sm">{d.filename}</span>
+                <span className="flex flex-wrap items-center gap-x-2 text-xs">
+                  <DeliveryVersion row={d} rows={deliveries} />
+                  {d.adopted != null && <span>已采用</span>}
+                </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {d.author} · {new Date(d.recorded).toLocaleString('zh-CN')}
-                  {d.adopted ? ' · 采用' : ''}
                 </span>
               </span>
             </button>

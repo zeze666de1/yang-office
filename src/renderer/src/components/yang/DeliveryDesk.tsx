@@ -11,6 +11,7 @@ import type { DeliveryRequest } from '../../../../shared/yang-deliveries'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { TextProof } from './TextProof'
 import { DeliveryUse } from './DeliveryUse'
+import { DeliveryVersion } from './DeliveryVersion'
 import { ArtProof } from './art/ArtProof'
 
 export default function DeliveryDesk({
@@ -74,7 +75,6 @@ export default function DeliveryDesk({
           aria-label="查找交付文件"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="h-auto px-3 py-2 text-sm"
           placeholder="搜文件、同事、用途或来源路径"
         />
         {error && (
@@ -96,9 +96,12 @@ export default function DeliveryDesk({
           return (
             <article key={r.id} className="rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <b className="min-w-0 flex-1 break-all text-sm" title={r.original}>
-                  {r.filename}
-                </b>
+                <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2">
+                  <b className="min-w-0 break-all text-sm" title={r.original}>
+                    {r.filename}
+                  </b>
+                  <DeliveryVersion row={r} rows={rows} />
+                </div>
                 <TextProof row={r} />
                 <ArtProof row={r} rows={rows} />
                 <Button

@@ -2,6 +2,7 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { memo, useCallback, useMemo } from 'react'
+import { BotGroupTurnFailure } from './BotGroupTurnFailure'
 import { useBotGroupTurnRows } from './use-bot-group-turn-rows'
 import { createNativeChatMessageListProjection } from '../native-chat/conversation/projection/native-chat-message-list-projection'
 import { Reply, Square } from 'lucide-react'
@@ -387,11 +388,11 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
               </>
             }
           />
-          {rejection ? (
-            <p role="alert" className="text-sm text-chat-warning [overflow-wrap:anywhere]">
-              {rejection}
-            </p>
-          ) : null}
+          <BotGroupTurnFailure
+            turn={turn}
+            rejection={rejection}
+            items={subagentOpen ? noItems : items}
+          />
           {noReplyLabel ? (
             <p className="text-sm text-chat-foreground-faint">{noReplyLabel}</p>
           ) : null}

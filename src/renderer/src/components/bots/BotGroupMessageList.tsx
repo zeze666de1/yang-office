@@ -1,10 +1,18 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef
+} from 'react'
 import { defaultRangeExtractor, elementScroll, type Range } from '@tanstack/react-virtual'
 import { useWindowedVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import type { ProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
-import { MessageRow } from '../native-chat/messages/rows/NativeChatMessageRow'
+import { MessageRow, type UserTextDetails } from '../native-chat/messages/rows/NativeChatMessageRow'
 import { measureNativeChatRowElement } from '../native-chat/viewport/virtualization/use-native-chat-kept-row-sizes'
 import { useNativeChatRowMeasure } from '../native-chat/viewport/virtualization/use-native-chat-row-measure'
 import { useNativeChatScrollMargin } from '../native-chat/viewport/virtualization/use-native-chat-scroll-margin'
@@ -18,6 +26,7 @@ import { BotGroupTurn } from './BotGroupTurn'
 import { BotGroupRemoteAsk } from './BotGroupRemoteAsk'
 
 const BOT_GROUP_WINDOW_OVERSCAN = 6
+export const BotGroupOwnerTextContext = createContext<UserTextDetails | undefined>(undefined)
 
 type TimelineMessage = BotGroupMessage & { detached?: true }
 type BotGroupReadingAnchor =
@@ -69,6 +78,7 @@ export function BotGroupMessageList({
   onReply: (botId: string) => void
   scrollMessageToTop: (row: HTMLElement, edge?: 'start' | 'end', inset?: number) => void
 }): React.JSX.Element {
+  const ownerTextDetails = useContext(BotGroupOwnerTextContext)
   const virtualizerScrollOffset = useRef<(() => number | null | undefined) | null>(null)
   const { scrollMargin, sizerRef } = useNativeChatScrollMargin({
     scrollRef,
@@ -258,6 +268,9 @@ export function BotGroupMessageList({
                     message={ownerRows.get(message.id)!}
                     expandSignal={false}
                     structuredAttachments
+                    userTextDetails={
+                      findActive || message.automationRun ? undefined : ownerTextDetails
+                    }
                     runtimeContext={roomContext?.runtimeContext ?? null}
                     onScrollMessageToTop={scrollMessageToTop}
                   />

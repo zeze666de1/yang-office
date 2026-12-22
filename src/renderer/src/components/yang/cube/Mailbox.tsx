@@ -4,6 +4,7 @@ import { usePaperIndicator } from '../workshop/paper-alert'
 import { toast } from 'sonner'
 import { formatBytesOneDecimal } from '../../../../../shared/text/format-bytes'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
+import { DeliveryVersion } from '../DeliveryVersion'
 import { useBuilding } from '../building/preferences'
 import { imageFile, usePicture } from '../building/use-picture'
 import { OfficeAnswers } from '../chat/inbox'
@@ -131,11 +132,12 @@ export function Edition({
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1">
             {fresh && (
-              <b className="rounded-md bg-(--yang-gold) px-1 text-xs text-(--yang-ink)">新</b>
+              <b className="rounded-md bg-(--yang-gold) px-1 text-xs text-(--yang-ink)">未读</b>
             )}
             <b className="min-w-0 flex-1 truncate">{row.filename}</b>
             {adopted && <GameArt name="star" title="已采用" size={22} />}
           </span>
+          <DeliveryVersion row={row} rows={cube.inbox.deliveries} />
           <span className="block truncate text-xs text-muted-foreground">
             {row.author} · {shortTime(row.recorded)} · {formatBytesOneDecimal(row.bytes)}
           </span>

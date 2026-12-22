@@ -9,7 +9,7 @@ import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-clie
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
 import { isNativeChatTemporaryUserMessage } from '../../../../../../shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { useTranslate } from '@/i18n/use-translate'
-import type { NativeChatDeliveryNotice } from './NativeChatMessageRow'
+import type { NativeChatDeliveryNotice, UserTextDetails } from './NativeChatMessageRow'
 import { NativeChatRewindAction } from '../actions/NativeChatRewindAction'
 import type { NativeChatRewindSurface } from '../actions/use-native-chat-rewind-host'
 import { NativeChatUserMessageBody } from './NativeChatUserMessageBody'
@@ -132,6 +132,7 @@ export function NativeChatUserMessageRow({
   onRefolded,
   runtimeContext,
   structuredAttachments = false,
+  userTextDetails,
   rewind,
   deliveryNotice
 }: {
@@ -141,6 +142,7 @@ export function NativeChatUserMessageRow({
   rowRef: React.RefObject<HTMLDivElement | null>
   onRefolded: () => void
   structuredAttachments?: boolean
+  userTextDetails?: UserTextDetails
   runtimeContext?: RuntimeFileOperationArgs | null
   rewind?: NativeChatRewindSurface
   deliveryNotice?: NativeChatDeliveryNotice
@@ -167,6 +169,7 @@ export function NativeChatUserMessageRow({
   // writes one into a connector asker's words, so text shaped like it there shows as typed.
   const replyQuote = from || message.asker ? null : nativeChatReplyQuoteOf(markdown)
   const shownMarkdown = replyQuote?.rest ?? markdown
+  const details = userTextDetails?.(shownMarkdown)
   const rewindAction = rewind && !sending ? { itemId: message.id, surface: rewind } : undefined
   const showsMeta =
     !from &&
@@ -240,12 +243,17 @@ export function NativeChatUserMessageRow({
               {replyQuote ? <NativeChatReplyQuoteChip quote={replyQuote} /> : null}
               <NativeChatUserMessageBody
                 messageId={message.id}
-                markdown={shownMarkdown}
+                markdown={details?.markdown ?? shownMarkdown}
                 drawnMarkdown={drawn}
                 structuredAttachments={structuredAttachments}
                 runtimeContext={runtimeContext}
                 onRefolded={onRefolded}
               />
+              {details && (
+                <NativeChatDetailsDisclosure summary={details.summary} bodyClassName="break-all">
+                  {details.detail}
+                </NativeChatDetailsDisclosure>
+              )}
             </>
           ) : (
             <NativeChatImageAttachments
