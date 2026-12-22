@@ -2,7 +2,7 @@ import { useMemo, useState, Suspense } from 'react'
 import { ArrowLeft, Users, UserRound, MessageSquarePlus } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetTitle, SheetHeader } from '@/components/ui/sheet'
+import { ItemSheet } from './ItemSheet'
 import {
   Select,
   SelectContent,
@@ -28,12 +28,6 @@ import { NewTopic } from './ProjectContext'
 
 const DirectChat = lazy(() => import('./DirectChat'))
 const ProjectChat = lazy(() => import('./ProjectChat'))
-const GroupItems = lazy(() =>
-  import('@/components/bots/BotGroupItemsPanel').then((m) => ({ default: m.BotGroupItemsPanel }))
-)
-const PersonItems = lazy(() =>
-  import('@/components/bots/BotActivityPanel').then((m) => ({ default: m.BotActivityForBot }))
-)
 
 export type OfficeChatProps = {
   groupId?: string
@@ -252,32 +246,7 @@ function ChatWorkspace({
         </Suspense>
       </div>
       {items && (group || person) && (
-        <Sheet open onOpenChange={setItems}>
-          <SheetContent
-            side="right"
-            data-yo-portal="items"
-            surface="yang-paper"
-            className="w-full sm:max-w-md"
-            aria-describedby={undefined}
-          >
-            <SheetHeader>
-              <SheetTitle>{group?.name ?? person?.name} · 事项与待答</SheetTitle>
-            </SheetHeader>
-            <Suspense
-              fallback={
-                <p role="status" className="p-4 text-sm">
-                  正在核对待答…
-                </p>
-              }
-            >
-              {group ? (
-                <GroupItems key={group.id} group={group} />
-              ) : (
-                person && <PersonItems key={person.id} bot={person} />
-              )}
-            </Suspense>
-          </SheetContent>
-        </Sheet>
+        <ItemSheet group={group} person={person} close={() => setItems(false)} />
       )}
       {dialog && (dialog === 'new' || group) && (
         <LazyBotGroupMembersDialog

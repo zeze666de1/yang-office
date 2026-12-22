@@ -121,8 +121,13 @@ function Waiting({ cube }: { cube: Cube }) {
     >
       <GameArt name="cubeMail" size={46} />
       <span className="min-w-0 flex-1">
-        <b className="block truncate">{first.name} 等你回话</b>
-        <span className="block text-xs">{total} 件事等你回</span>
+        <b className="block truncate">
+          {first.name} {requests.length || questions.length ? '等你回话' : '有事项更新'}
+        </b>
+        <span className="block text-xs">
+          待答 {requests.length + questions.length}
+          {waiting.length > 0 && ` · ${waiting.length} 位同事有事项`}
+        </span>
       </span>
       <GameArt name="answer" size={27} />
       拆信

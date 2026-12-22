@@ -95,6 +95,47 @@ it('keeps the lead’s public follow-up only when linked to the owner’s origin
   expect(read([post(10, { revoked: true }), relay]).open).toEqual([])
 })
 
+it('keeps the lead listening after an internal progress note until the public reply arrives', () => {
+  const answer = '【问你】内部进度'
+  const waiting = read([post(10, { answer })])
+  expect(waiting.open).toEqual([])
+  const records = [post(10, { answer, reply: '【问你】明早在哪儿集合？' })]
+  const settled = read(records, waiting.cursor)
+  expect(settled.open.map((q) => q.question)).toEqual(['明早在哪儿集合？'])
+  expect(read(records, { through: 10, unfinished: [], admitted: [] }).open).toEqual(settled.open)
+  expect(read(records, { ...settled.cursor, admitted: [] }).open).toEqual([])
+})
+
+it('delivers the public question from the actual delegate, not its report to the lead', () => {
+  const lead = post(10, { botId: 'lead', sessionId: 'lead-seat', botName: '总经理' })
+  const delegated: BotGroupMessage = {
+    ...post(11, { mailbox: true, answer: '【问你】内部进度' }),
+    author: { kind: 'bot', id: 'designer', name: '苏青' },
+    requester: { id: 'lead', name: '总经理' },
+    rootRequestId: '10',
+    rootSequence: 10
+  }
+  const [target] = delegated.turns
+  const baseline = read([lead, delegated])
+  expect(baseline.open).toEqual([])
+  const posted = {
+    ...delegated,
+    turns: [{ ...target, reply: '【问你】谁来扮来宾？\n【选项】讲师兼演' }]
+  }
+  const records = [lead, posted]
+  const current = read(records, baseline.cursor)
+  expect(current.open).toMatchObject([
+    { botId: 'designer', question: '谁来扮来宾？', sessionId: 'seat' }
+  ])
+  expect(read(records, { through: 11, unfinished: [], admitted: [] }).open).toEqual(current.open)
+  expect(read(records, { ...current.cursor, admitted: [] }).open).toEqual([])
+  expect(read([{ ...lead, turns: [{ ...lead.turns[0], revoked: true }] }, posted]).open).toEqual([])
+  expect(read([posted]).open).toEqual([])
+  expect(read([...records, { ...post(12), text: '@苏青 讲师兼演' }], current.cursor).open).toEqual(
+    []
+  )
+})
+
 it('closes a uniquely addressed reply only, not a failed one or an ambiguous shared option', () => {
   const first = post(10, { reply: '【问你】门口颜色？\n【选项】蓝色' })
   const other = post(11, { reply: '【问你】大堂颜色？\n【选项】蓝色' })

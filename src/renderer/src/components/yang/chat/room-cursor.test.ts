@@ -63,6 +63,30 @@ function message(sequence: number, reply?: string): BotGroupMessage {
   }
 }
 
+it('waits for the final group files after a progress note to a colleague and recovers a skipped delivery once', async () => {
+  const task = message(12)
+  task.turns[0].answer = '两份稿已写好，请同事复核'
+  const deliveries: string[] = []
+  const args = {
+    ...room,
+    read: async () => ({ group, messages: [task], hasEarlier: false }),
+    collect: async (t: BotGroupMessage['turns'][number]) => {
+      if (t.reply) {
+        deliveries.push(t.reply)
+      }
+    }
+  }
+  const mid = await catchUpRoom({ ...args, cursor: null })
+  expect(mid.cursor.unfinished).toEqual({ 'job-12': 12 })
+  task.turns[0].reply = '[投屏页](./投屏页.md)'
+  const received = await catchUpRoom({ ...args, cursor: mid.cursor })
+  await catchUpRoom({ ...args, cursor: received.cursor })
+  expect(deliveries).toEqual([task.turns[0].reply])
+  const recovered = await catchUpRoom({ ...args, cursor: { through: 12, unfinished: {} } })
+  await catchUpRoom({ ...args, cursor: recovered.cursor })
+  expect(deliveries).toHaveLength(2)
+})
+
 it('resumes old unfinished turns across paging and ignores historical and previously collected answers', async () => {
   const collected: string[] = []
   const collect = async ({ operationId }: { operationId: string }) => {
@@ -80,7 +104,7 @@ it('resumes old unfinished turns across paging and ignores historical and previo
   })
   expect(collected).toEqual([])
   const cursor = parseCursor(JSON.stringify(first.cursor))
-  expect(cursor).toEqual({ through: 2, unfinished: { 'job-2': 2 } })
+  expect(cursor).toEqual({ through: 2, unfinished: { 'job-2': 2 }, tracksReplies: true })
   const read = async (before?: number) => ({
     group,
     hasEarlier: before === undefined,
@@ -90,7 +114,7 @@ it('resumes old unfinished turns across paging and ignores historical and previo
         : [message(1, '历史答复'), message(2, '上次的文件')]
   })
   const next = await catchUpRoom({ ...room, cursor, collect, read })
-  expect(next.cursor).toEqual({ through: 11, unfinished: {} })
+  expect(next.cursor).toEqual({ through: 11, unfinished: {}, tracksReplies: true })
   await catchUpRoom({ ...room, cursor: next.cursor, collect, read })
   expect(collected).toEqual(['job-2', 'job-11'])
 })

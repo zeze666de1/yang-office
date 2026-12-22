@@ -66,10 +66,8 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
     [props.groups, signals]
   )
   const names = useMemo(() => contactNames(props.growth), [props.growth])
-  const waiting = props.people.filter(
-    (p) => p.bubble && !inbox.requests.some((r) => r.botId === p.id)
-  )
-  const answers = inbox.requests.length + waiting.length + questions.length
+  const waiting = props.people.filter((p) => p.bubble)
+  const answers = inbox.requests.length + questions.length
   const unread = rooms.filter((s) => s.unread).length
   const fresh = inbox.deliveries.filter((r) => r.recorded > seen && !opened.includes(r.id))
   const screen = stack.at(-1) ?? phone
@@ -197,7 +195,7 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
               onClick={() => open({ page: 'letters' })}
               className="ga-button px-3 text-(--yang-ink)"
             >
-              待答{answers > 0 && ` ${answers}`}
+              {answers > 0 ? `待答 ${answers}` : waiting.length ? '岗位事项' : '待答'}
             </Key>
             <Key icon="close" size={26} label="收起手机" onClick={() => wake(false)} />
           </header>
@@ -278,7 +276,11 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
           )}
           <Dial
             screen={screen}
-            counts={{ recent: unread, letters: answers + Number(paper), news: fresh.length }}
+            counts={{
+              recent: unread,
+              letters: answers + waiting.length + Number(paper),
+              news: fresh.length
+            }}
             open={open}
           />
         </div>

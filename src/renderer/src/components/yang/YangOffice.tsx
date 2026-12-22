@@ -73,10 +73,8 @@ export default function YangOffice(): React.JSX.Element {
   )
   const fresh = deliveries.filter((r) => r.recorded > seen && !opened.includes(r.id))
   const open = phone !== undefined || lift
-  const count =
-    requests.length +
-    questions.length +
-    people.filter((p) => p.bubble && !requests.some((q) => q.botId === p.id)).length
+  const direct = requests.length + questions.length
+  const count = direct + people.filter((p) => p.bubble).length
   const paper = usePaperAlert()
   const badges = count + fresh.length + unread.length + Number(paper)
   const nameRef = useRef<HTMLButtonElement>(null)
@@ -290,11 +288,13 @@ export default function YangOffice(): React.JSX.Element {
                 <button type="button" className="yo-push" onClick={() => go('letters')}>
                   <GameArt name="mail" size={24} />
                   <span className="min-w-0 truncate">
-                    {count
-                      ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${count}`
-                      : fresh.length
-                        ? `${fresh[0].filename} · 新交付`
-                        : (issues[0] ?? '今日发现到了 · 读本机原稿')}
+                    {direct
+                      ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${direct}`
+                      : count
+                        ? `岗位事项 · ${count} 位同事`
+                        : fresh.length
+                          ? `${fresh[0].filename} · 新交付`
+                          : (issues[0] ?? '今日发现到了 · 读本机原稿')}
                   </span>
                 </button>
               )}

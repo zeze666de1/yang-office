@@ -5,7 +5,11 @@ import {
 } from '../../../../../shared/bots/bot-group'
 import type { BotGroupTranscript } from '../../../../../shared/bots/bot-group-transcript'
 
-export type RoomCursor = { through: number; unfinished: Record<string, number> }
+export type RoomCursor = {
+  through: number
+  unfinished: Record<string, number>
+  tracksReplies?: true
+}
 export function parseCursor(raw: string | null): RoomCursor | null {
   if (!raw) {
     return null
@@ -73,13 +77,20 @@ export async function catchUpRoom(args: {
   let failed = 0
   let blocked = 0
   let completed = 0
-  for (const m of [...records.values()].sort((a, b) => a.sequence - b.sequence)) {
+  const ordered = [...records.values()].sort((a, b) => a.sequence - b.sequence)
+  // Older clients considered a progress note to a colleague final. Recheck only
+  // the current assignment when it also has a separate reply to the owner.
+  const resume =
+    cursor && !cursor.tracksReplies ? ordered.findLast((m) => m.author.kind === 'owner') : undefined
+  for (const m of ordered) {
     for (const turn of m.turns) {
       if (turn.revoked) {
         continue
       }
       const fresh = cursor
-        ? m.sequence > through || Object.hasOwn(cursor.unfinished, turn.operationId)
+        ? m.sequence > through ||
+          Object.hasOwn(cursor.unfinished, turn.operationId) ||
+          (m === resume && !!turn.answer && !!turn.reply)
         : m.createdAt >= args.start
       if (turn.error !== undefined || turn.outcome === 'failure') {
         if (fresh) {
@@ -89,7 +100,7 @@ export async function catchUpRoom(args: {
           continue
         }
       }
-      if (!botGroupTurnHasSavedEnd(turn) && turn.answer === undefined) {
+      if (!botGroupTurnHasSavedEnd(turn) && turn.error === undefined) {
         unfinished.set(turn.operationId, m.sequence)
         continue
       }
@@ -106,7 +117,11 @@ export async function catchUpRoom(args: {
     }
   }
   return {
-    cursor: { through: newest, unfinished: Object.fromEntries(unfinished) },
+    cursor: {
+      through: newest,
+      unfinished: Object.fromEntries(unfinished),
+      tracksReplies: true as const
+    },
     failed,
     blocked,
     completed

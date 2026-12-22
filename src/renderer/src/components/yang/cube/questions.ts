@@ -93,14 +93,14 @@ function toOwner(post: BotGroupMessage, turn: BotGroupTurn, byId: Map<string, Bo
   if (
     post.author.kind !== 'bot' ||
     post.author.id !== turn.botId ||
-    !post.answeredBy ||
-    post.requester ||
+    Boolean(post.answeredBy) === Boolean(post.requester) ||
     post.mentioned ||
     !post.rootRequestId
   ) {
     return false
   }
-  // A lead may finish by reporting back after another colleague answered.
+  // A delegate can post a public question alongside a private progress report.
+  // Only the public reply is scanned, in the original room and the delegate's own seat.
   const root = byId.get(post.rootRequestId)
   return (
     !!root &&
@@ -108,7 +108,10 @@ function toOwner(post: BotGroupMessage, turn: BotGroupTurn, byId: Map<string, Bo
     root.sequence < post.sequence &&
     (post.rootSequence == null || post.rootSequence === root.sequence) &&
     root.turns.some(
-      (t) => t.botId === turn.botId && t.sessionId === turn.sessionId && intact(t) && !t.continuedBy
+      (t) =>
+        intact(t) &&
+        !t.continuedBy &&
+        (post.requester ? !!turn.mailbox : t.botId === turn.botId && t.sessionId === turn.sessionId)
     )
   )
 }
@@ -140,7 +143,12 @@ function answered(q: FollowUp, post: BotGroupMessage) {
   return q.options.includes(text.startsWith(target) ? text.slice(target.length).trim() : text)
 }
 
-export type QuestionCursor = { through: number; unfinished: string[]; admitted: string[] }
+export type QuestionCursor = {
+  through: number
+  unfinished: string[]
+  admitted: string[]
+  delegates?: true
+}
 export function questionCursor(raw: string | null): QuestionCursor | undefined {
   if (!raw) {
     return undefined
@@ -175,7 +183,14 @@ export function scanQuestions(
     .filter((m) => m.groupId === group.id && m.threadId === thread)
     .sort((a, b) => a.sequence - b.sequence)
   const byId = new Map(records.map((m) => [m.id, m]))
-  const cursor: QuestionCursor = { through: previous?.through ?? 0, unfinished: [], admitted: [] }
+  // Older readers skipped delegated posts, including questions on the current assignment.
+  const resume = previous && !previous.delegates ? records.findLast(owner)?.id : undefined
+  const cursor: QuestionCursor = {
+    through: previous?.through ?? 0,
+    unfinished: [],
+    admitted: [],
+    delegates: true
+  }
   const open: FollowUp[] = []
   for (const post of records) {
     cursor.through = Math.max(cursor.through, post.sequence)
@@ -185,7 +200,7 @@ export function scanQuestions(
         !turn.operationId ||
         !turn.sessionId ||
         !intact(turn) ||
-        !!turn.answer ||
+        (!!turn.answer && turn.answer === turn.reply) ||
         turn.continuedBy !== undefined ||
         !branch?.members.some((m) => m.botId === turn.botId && m.sessionId === turn.sessionId) ||
         !toOwner(post, turn, byId)
@@ -203,7 +218,11 @@ export function scanQuestions(
         continue
       }
       const fresh = previous
-        ? post.sequence > previous.through || previous.unfinished.includes(base)
+        ? post.sequence > previous.through ||
+          previous.unfinished.includes(base) ||
+          (resume !== undefined &&
+            ((!!post.requester && post.rootRequestId === resume) ||
+              (!!turn.answer && post.id === resume)))
         : post.createdAt >= start
       for (const marked of markedQuestions(reply)) {
         const id = `group-question:${JSON.stringify([group.id, room, base, englishTextHash(marked.block)])}`

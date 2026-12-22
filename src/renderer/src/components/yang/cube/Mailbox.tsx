@@ -10,6 +10,7 @@ import { OfficeAnswers } from '../chat/inbox'
 import { updateDesk, type OfficeRequest } from '../chat/inbox-store'
 import { GameArt } from '../illustration'
 import { GroupQuestion } from './FollowUp'
+import { ItemLetters } from './ItemLetters'
 import { Hint, Key } from './Keys'
 import { labelFor, shortTime, type Cube } from './navigation'
 
@@ -198,7 +199,7 @@ export function Mailbox({ cube, answer }: { cube: Cube; answer?: string }) {
   return (
     <div className="space-y-2 text-sm">
       <div className="flex min-h-8 items-center justify-between">
-        <b>等你回话 · {total}</b>
+        <b>等你回话 · {requests.length + cube.questions.length}</b>
         {answer && (
           <Key icon="mail" onClick={() => open({ page: 'letters' })}>
             看全部来信
@@ -220,7 +221,7 @@ export function Mailbox({ cube, answer }: { cube: Cube; answer?: string }) {
         <Hint icon="cubeOk" title="这封信已离开待答栏">
           {total ? (
             <Key icon="mail" onClick={() => open({ page: 'letters' })}>
-              还有 {total} 封来信
+              查看其他来信和事项
             </Key>
           ) : (
             <Key icon="chat" onClick={() => open({ page: 'recent' })}>
@@ -229,21 +230,17 @@ export function Mailbox({ cube, answer }: { cube: Cube; answer?: string }) {
           )}
         </Hint>
       )}
-      {!answer &&
-        waiting.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="ga-press yo-contact w-full text-left"
-            onClick={() => chat({ kind: 'dm', id: p.id })}
-          >
-            <GameArt name="call" size={30} />
-            <b className="min-w-0 flex-1 truncate">
-              {p.name} · {p.bubble}
-            </b>
-            <span className="text-xs">找本人核对</span>
-          </button>
-        ))}
+      {!answer && waiting.length > 0 && (
+        <section className="space-y-2" aria-label="岗位事项">
+          <h3 className="font-semibold">岗位事项 · {waiting.length} 位同事</h3>
+          {questions.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              同一件事在群里答过了，就等同事更新进度。
+            </p>
+          )}
+          <ItemLetters people={waiting} />
+        </section>
+      )}
       {issues.map((msg) => (
         <div
           role="status"
