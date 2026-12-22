@@ -151,6 +151,9 @@
       inset 0 0 0 1px var(--yo-brass),
       0 2px var(--yo-oak);
   }
+  & [data-slot='tabs-trigger'][data-state='inactive']:enabled:not(:hover) {
+    color: var(--muted-foreground);
+  }
   & [data-slot='button'][aria-pressed='true'],
   & [data-slot='tabs-trigger'][data-state='active'] {
     color: var(--yang-parchment);

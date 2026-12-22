@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { GameArt } from '../illustration'
 import { useRoomSignals } from '../chat/room-signals'
+import { previewLine } from '../chat/preview-line'
 import { useOfficeInbox } from '../chat/inbox-store'
 import GrowthPortrait from '../growth/Portrait'
 import { stateOf } from '../scene/layout'
@@ -44,7 +45,7 @@ export function ChatRail({ people, groups, growth, go, selectedPerson, selectedG
           : busy
             ? `${busy.working.join('、')} 在忙`
             : group.latest
-              ? `${group.latest.authorName ?? '我'} · ${group.latest.text}`
+              ? `${group.latest.authorName ?? '我'} · ${previewLine(group.latest.text)}`
               : '说第一句'
         return (
           <button

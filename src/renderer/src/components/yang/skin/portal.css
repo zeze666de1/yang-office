@@ -163,14 +163,13 @@
 
 [data-yo-portal][data-slot='popover-content'] {
   width: min(29rem, 92vw);
-  max-height: min(65dvh, var(--radix-popover-content-available-height, 65dvh));
+  max-height: min(65dvh, calc(var(--radix-popover-content-available-height, 65dvh) - 0.5rem));
   padding: 1rem;
   border-image: url('../../../../../../resources/yang/interface/scroll.png') 122 124 / 11px / 0
     stretch;
   box-shadow: var(--yo-rim);
   background: var(--yo-page-texture), var(--card);
-  & > :is([data-yo-heading], p:first-child),
-  &[data-yo-portal='receipts'] > div:first-child {
+  & > :is([data-yo-heading], p:first-child) {
     padding: 0.55rem 0.7rem;
     color: var(--yang-parchment);
     background: var(--yo-fascia);

@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import { previewLine } from './preview-line'
+import { requestLine } from './room-receipts'
 import {
   questionCursor,
   scanQuestions,
@@ -172,7 +174,8 @@ export function summarizeRoom(
     if (m.createdAt >= at && (m.author.kind === 'owner' || m.text.trim())) {
       at = m.createdAt
       by = m.automationRun ? '例行工作' : m.author.kind === 'owner' ? '我' : m.author.name
-      text = oneLine(m.text)
+      text =
+        (m.requester || m.answeredBy) && m.turns[0] ? requestLine(m, m.turns[0]) : oneLine(m.text)
       cursor = m.id
       incoming = m.author.kind !== 'owner'
     }
@@ -205,7 +208,7 @@ export function summarizeRoom(
       title,
       at,
       by,
-      text,
+      text: previewLine(text),
       ...occupants(room)
     },
     incoming,

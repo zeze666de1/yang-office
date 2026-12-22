@@ -11,6 +11,7 @@ import {
   type ProjectLink
 } from '../../../../../shared/yang-company/directory'
 import { localProjectLink } from '../chat/room-sources'
+import { previewLine } from '../chat/preview-line'
 import { ProjectPage, type ProjectProps } from './project-page'
 import { Choice, hint, row } from './elements'
 export function Projects(
@@ -156,7 +157,7 @@ export function Projects(
               </span>
               {(meta.handover || meta.brief || group.latest?.text) && (
                 <span className="line-clamp-2 text-xs leading-relaxed">
-                  {archive ? meta.handover : meta.brief || group.latest?.text}
+                  {archive ? meta.handover : meta.brief || previewLine(group.latest?.text ?? '')}
                 </span>
               )}
             </span>

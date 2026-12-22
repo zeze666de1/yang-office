@@ -23,15 +23,15 @@ export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
         align="end"
         data-yo-portal="receipts"
         surface="yang-paper"
-        className="w-96 max-w-[90vw]"
+        className="flex w-96 max-w-[90vw] flex-col"
       >
-        <div className="scrollbar-sleek max-h-[60vh] overflow-y-auto p-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">本次对话的交办记录</p>
-            <Button variant="ghost" size="xs" onClick={tools.refresh} disabled={tools.loading}>
-              刷新群
-            </Button>
-          </div>
+        <div data-yo-heading="" className="flex shrink-0 items-center justify-between gap-2">
+          <p className="text-sm font-medium">本次对话的交办记录</p>
+          <Button variant="ghost" size="xs" onClick={tools.refresh} disabled={tools.loading}>
+            刷新群
+          </Button>
+        </div>
+        <div className="scrollbar-sleek min-h-0 overflow-y-auto">
           <ReceiptList tools={tools} />
         </div>
       </PopoverContent>
@@ -94,13 +94,13 @@ function Receipt({
     (row) => row.room === room && deliveredBy(row, turn.botId, turn.operationId)
   )
   return (
-    <div className="mt-2 border-t pt-2 text-xs">
+    <div className="border-t py-2 text-sm first:border-t-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">#{sequence}</span>
         <span className="min-w-0 flex-1 truncate font-medium">{turn.botName}</span>
         <span>{receiptLabel(turn, session)}</span>
       </div>
-      {task && <p className="mt-1 break-words text-muted-foreground">{task}</p>}
+      {task && <p className="mt-1 text-xs break-words text-muted-foreground">{task}</p>}
       {turn.error && !turn.revoked && <p className="break-words text-destructive">{turn.error}</p>}
       {!turn.revoked &&
         versions.map((row) => (
@@ -126,6 +126,7 @@ function Receipt({
         return (
           <Button
             key={href}
+            title={resolved ?? path}
             variant="ghost-inset"
             size="xs"
             disabled={!resolved}
@@ -134,7 +135,9 @@ function Receipt({
           >
             <FileText />
             <span className="min-w-0 break-all">
-              当前源文件 · {resolved ?? `${path} · 无法定位工作区`}
+              {resolved
+                ? `打开原件 · ${resolved.split(/[\\/]/).at(-1)}`
+                : `${path} · 无法定位工作区`}
             </span>
           </Button>
         )

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { FileCheck2, FolderOpen } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { appStoreActions } from '@/store/actions'
@@ -69,11 +70,11 @@ export default function DeliveryDesk({
             刷新
           </Button>
         </div>
-        <input
+        <Input
           aria-label="查找交付文件"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+          className="h-auto px-3 py-2 text-sm"
           placeholder="搜文件、同事、用途或来源路径"
         />
         {error && (

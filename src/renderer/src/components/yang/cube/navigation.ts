@@ -3,6 +3,7 @@ import type { Company, OfficePerson } from '../company/roster'
 import type { Growth } from '../growth/use-growth'
 import type { Destination, Navigate, Place } from '../building/places'
 import type { useRoomSignals } from '../chat/room-signals'
+import { previewLine } from '../chat/preview-line'
 import type { useOfficeInbox } from '../chat/inbox-store'
 
 export type PhonePage = 'recent' | 'people' | 'letters' | 'tools' | 'news'
@@ -111,7 +112,7 @@ export function recentRooms({ signals, groups }: Pick<Cube, 'signals' | 'groups'
         title: 'name' in r ? g.name : `${g.name} · ${r.title || '话题'}`,
         at: latest?.at ?? r.createdAt,
         by: latest ? (latest.authorName ?? '我') : '',
-        text: latest?.text ?? '',
+        text: latest ? previewLine(latest.text) : '',
         unread: false,
         working: []
       }

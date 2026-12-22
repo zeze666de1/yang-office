@@ -130,7 +130,7 @@ export function ShelfTools({
         <Puzzle />
         选插件套件
       </Button>
-      <span className={hint}>先拿副本试。取下快捷项会保留工具和作品。</span>
+      <span className="text-xs leading-relaxed">先拿副本试。取下快捷项会保留工具和作品。</span>
     </div>
   )
 }

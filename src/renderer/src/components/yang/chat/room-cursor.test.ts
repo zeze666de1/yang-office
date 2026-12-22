@@ -17,6 +17,15 @@ const group: BotGroup = {
 }
 const room = { groupId: group.id, threadId: 'topic', start: 10 }
 
+it('shows readable delivery previews, retaining real file names and original Markdown', () => {
+  const raw = '**预算够。** [领费用单](<F:/资料/总价_v2.md>) · `总价_v2.md`'
+  const delivery = message(11, raw)
+  const summary = summarizeRoom(group, room.threadId, [delivery])
+  expect(summary.item.text).toBe('预算够。 领费用单 · 总价_v2.md')
+  expect(delivery.turns[0].reply).toBe(raw)
+  expect(summary.cursor).toBe(delivery.turns[0].operationId)
+})
+
 it('counts only live workers, never a missing end marker left after reopening a project', () => {
   const old = message(11)
   const view = () => summarizeRoom(group, room.threadId, [old]).item
