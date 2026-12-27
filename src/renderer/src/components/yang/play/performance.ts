@@ -1,6 +1,20 @@
 import { actionArt, expressionKey, staffWalkArt, type ExpressionArt } from '../expressions'
 import { crewKind, type Actor } from './cast'
 import { stateOf } from '../scene/layout'
+import { crewArt } from '../rooms/crew'
+
+// Keep the sealed letter and the same wing poses as the room sprite.
+export const wings: ExpressionArt[] = [0, 1, 2].map((i) => ({
+  ...crewArt('fairy', i),
+  width: 1254,
+  height: 1254
+}))
+
+export function fairyLetter(visit: Actor['visitPose']) {
+  return visit === 'ready' || visit === 'give'
+    ? actionArt('fairy', visit === 'give' ? 1 : 0)
+    : undefined
+}
 
 export function identityFor(actor: Actor) {
   return expressionKey(actor.avatar, crewKind(actor))
@@ -85,6 +99,10 @@ export function actionSheets(signal: AbortSignal, render: () => void) {
   }
 
   function pose(actor: Actor) {
+    if (actor.person?.fairy) {
+      const art = fairyLetter(actor.visitPose)
+      return art && decoded.get(art.url) ? art : undefined
+    }
     if (actor.gesture !== undefined) {
       const art = actionArt(identityFor(actor), actor.gesture)
       if (decoded.get(art.url)) {

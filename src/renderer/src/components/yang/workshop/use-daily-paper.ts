@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { create } from 'zustand'
 import { onWindowActiveChange, readWindowActive } from '@/lib/window-activity/use-window-active'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { DiscoveryRequest, DiscoveryResult } from '../../../../../shared/yang-discovery'
+import { companyKey } from '../company/profile-key'
 import { dayOf } from './history'
 
 const messages = {
@@ -15,10 +17,10 @@ const messages = {
   canceled: ''
 }
 
-const key = 'yang.office.paper.read.v1'
-function lastRead() {
+const readKey = 'yang.office.paper.read.v1'
+function lastRead(profile: string | null) {
   try {
-    return localStorage.getItem(key)
+    return profile ? localStorage.getItem(companyKey(readKey, profile)) : null
   } catch {
     return null
   }
@@ -26,31 +28,43 @@ function lastRead() {
 
 // One transient IPC result for all open readers. Persist only the opaque edition already seen.
 type Paper = {
+  profile: string | null
   result?: DiscoveryResult
   pending: boolean
   source: number
   seen: string | null
   folded?: string
 }
-export const usePaper = create<Paper>(() => ({ pending: false, seen: lastRead(), source: 0 }))
+export const usePaper = create<Paper>(() => ({
+  profile: null,
+  pending: false,
+  seen: null,
+  source: 0
+}))
 const bridge = () => ('yangDiscovery' in window.api ? window.api.yangDiscovery : undefined)
 const minuteOf = (now: number) => Math.floor(now / 60_000)
 let checked = -1
 let flight: { day: string; action: DiscoveryRequest['action'] } | undefined
 
 export function markPaperRead(version: string, fold = false) {
+  const { profile, result } = usePaper.getState()
+  if (!profile || result?.status !== 'ready' || result.version !== version) {
+    return
+  }
   usePaper.setState({ seen: version, folded: fold ? version : undefined })
   try {
-    localStorage.setItem(key, version)
+    localStorage.setItem(companyKey(readKey, profile), version)
   } catch {
     // The current window still remembers the edition.
   }
 }
 
-export function releasePaper() {
+export function releasePaper(profile = usePaper.getState().profile) {
   flight = undefined
   checked = -1
   usePaper.setState((s) => ({
+    profile,
+    seen: lastRead(profile),
     result: undefined,
     pending: false,
     folded: undefined,
@@ -61,7 +75,11 @@ export function releasePaper() {
 async function load(request: DiscoveryRequest) {
   const read = bridge()
   const day = dayOf(Date.now())
-  if (!read || (flight && (flight.action !== 'read' || flight.day === day))) {
+  if (
+    !read ||
+    !usePaper.getState().profile ||
+    (flight && (flight.action !== 'read' || flight.day === day))
+  ) {
     return
   }
   const ticket = { action: request.action, day }
@@ -71,6 +89,11 @@ async function load(request: DiscoveryRequest) {
   try {
     const next = await read(request)
     if (flight === ticket && next.status !== 'canceled') {
+      if (day !== dayOf(Date.now())) {
+        flight = undefined
+        await load({ action: 'read' })
+        return
+      }
       usePaper.setState((s) => ({
         result: next,
         ...(next.status !== 'ready' || request.action === 'pick'
@@ -91,6 +114,13 @@ async function load(request: DiscoveryRequest) {
 }
 
 function useSource(today: string, revision: number, monitor = false) {
+  const profile = useAppStoreKey('activeOrcaProfileId')
+  useLayoutEffect(() => {
+    // Drop the old grant, pending read and folded edition before painting another company.
+    if (usePaper.getState().profile !== profile) {
+      releasePaper(profile)
+    }
+  }, [profile])
   useEffect(() => {
     let previous = readWindowActive()
     const current = usePaper.getState().result
@@ -104,21 +134,14 @@ function useSource(today: string, revision: number, monitor = false) {
       }
       previous = active
     })
-  }, [today, revision, monitor])
+  }, [today, revision, monitor, profile])
+  return profile
 }
 
-// Borrow the office's visible-window minute clock only while today's file is still missing.
-// A ready edition refreshes on opening, restoring the window and crossing midnight.
+// A morning draft can be revised while the office stays open. All readers share one check.
 export function usePaperCalendar() {
   const today = useNowSnapshot(60_000, dayOf)
-  const waiting = usePaper(
-    ({ result }) =>
-      result?.status === 'missing' ||
-      result?.status === 'empty' ||
-      result?.status === 'changed' ||
-      result?.status === 'unavailable' ||
-      (result?.status === 'ready' && result.day !== today)
-  )
+  const waiting = usePaper(({ result }) => !!result && result.status !== 'unlinked')
   const minute = useNowSnapshot(60_000, minuteOf, waiting)
   useSource(today, 0, true)
   useEffect(() => {
@@ -130,14 +153,14 @@ export function usePaperCalendar() {
 }
 
 export function useDailyPaper(today: string, revision = 0) {
-  const result = usePaper((s) => s.result)
+  const profile = useSource(today, revision)
+  const result = usePaper((s) => (s.profile === profile ? s.result : undefined))
   const pending = usePaper((s) => s.pending)
   const folded = usePaper((s) => s.folded)
   const seen = usePaper((s) => s.seen)
   const source = usePaper((s) => s.source)
   const [expanded, setExpanded] = useState<number>()
-  const enabled = !!bridge()
-  useSource(today, revision)
+  const enabled = !!bridge() && !!profile
   const ready = result?.status === 'ready' && result.day === today ? result : null
   const open = !!ready && expanded === source
   useEffect(() => {
@@ -151,13 +174,15 @@ export function useDailyPaper(today: string, revision = 0) {
       markPaperRead(ready.version)
     }
   }
-  const message = !enabled
-    ? '当前版本仅支持查看群内回帖。'
-    : !result
-      ? '正在找今天的原稿…'
-      : result.status === 'ready'
-        ? messages.changed
-        : messages[result.status]
+  const message = !profile
+    ? '正在核对当前公司…'
+    : !enabled
+      ? '当前版本仅支持查看群内回帖。'
+      : !result
+        ? '正在找今天的原稿…'
+        : result.status === 'ready'
+          ? messages.changed
+          : messages[result.status]
   return {
     ready,
     message,

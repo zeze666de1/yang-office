@@ -1,26 +1,45 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import { companyKey } from '../company/profile-key'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import * as z from 'zod'
 import { outfitCount } from '../growth/wardrobe'
+import { lookSchema, wearableLayers } from '../expressions/catalogue'
 
 // Local UI choices only. No dialogue, names, work events or chat history.
-const key = 'yang.office.life.v1'
-const costume = z.object({
+const legacy = 'yang.office.life.v1'
+const key = 'yang.office.life.v2'
+const wear = z.object({
   avatar: z
     .number()
     .int()
     .min(0)
     .max(outfitCount - 1)
-    .optional(),
+    .optional()
+    .catch(undefined),
+  parts: lookSchema.optional().catch(undefined),
   // Only an opaque selection. The delivery desk owns authorship and adoption.
   keepsake: z.string().uuid().optional().catch(undefined),
-  accessory: z.enum(['none', 'star', 'leaf', 'moon', 'crown']).optional()
+  accessory: z.enum(['none', 'star', 'leaf', 'moon', 'crown']).optional().catch(undefined)
+})
+const costume = wear.extend({
+  before: wear.optional().catch(undefined),
+  favorite: wear
+    .extend({
+      // Local adoption IDs only. Assets, ownership and grants stay in the library.
+      bindings: z.partialRecord(z.enum(wearableLayers), z.string().uuid()).optional()
+    })
+    .optional()
+    .catch(undefined),
+  revision: z.string().max(180).optional().catch(undefined),
+  chosen: z.array(z.string().max(30)).max(12).optional().catch(undefined)
 })
 export type Costume = z.infer<typeof costume>
 const preferences = z.object({
   quiet: z.boolean(),
   muted: z.array(z.string()),
   tempo: z.enum(['regular', 'calm']).optional(),
-  costumes: z.record(z.string(), costume).optional().catch(undefined),
+  costumes: z.record(z.string(), costume.catch({})).optional().catch(undefined),
   chess: z
     .object({
       day: z.number().int(),
@@ -31,45 +50,98 @@ const preferences = z.object({
 })
 type Choices = z.infer<typeof preferences>
 const defaults: Choices = { quiet: false, muted: [] }
-let temporary: string | undefined
-
-function read() {
-  if (temporary !== undefined) {
-    return temporary
-  }
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
+type Snapshot = Choices & {
+  scope: string
+  raw: string | null
+  temporary: boolean
+  problem?: string
 }
+const blocked: Snapshot = {
+  ...defaults,
+  scope: '',
+  temporary: false,
+  raw: null,
+  problem: '正在核对当前公司。'
+}
+const temporary = new Map<string, string>()
+let cached: Snapshot | undefined
 
-function decode(raw: string | null): Choices {
+function snapshot(): Snapshot {
+  let scope: string
   try {
-    return raw ? preferences.parse(JSON.parse(raw)) : defaults
+    scope = companyKey(key)
   } catch {
-    return defaults
+    return blocked
   }
+  const pending = temporary.get(scope)
+  let raw: string | null
+  try {
+    raw =
+      pending ??
+      window.localStorage.getItem(scope) ??
+      (scope === key ? window.localStorage.getItem(legacy) : null)
+  } catch {
+    return blocked
+  }
+  if (cached?.scope === scope && cached.raw === raw && cached.temporary === !!pending) {
+    return cached
+  }
+  try {
+    const choices = raw === null ? defaults : preferences.parse(JSON.parse(raw))
+    cached = { ...choices, scope, raw, temporary: !!pending }
+  } catch {
+    cached = {
+      ...defaults,
+      scope,
+      raw,
+      temporary: false,
+      problem: '造型记录暂时读不全，已保留原件。'
+    }
+  }
+  return cached
 }
 
 function listen(refresh: () => void) {
   const sync = (event: StorageEvent) => {
-    if (!event.key || event.key === key) {
+    if (
+      !event.key ||
+      event.key === cached?.scope ||
+      (cached?.scope === key && event.key === legacy)
+    ) {
       refresh()
     }
   }
   window.addEventListener('storage', sync)
+  const unsubscribe = subscribeAppStoreKeys(['activeOrcaProfileId'], refresh)
   window.addEventListener(key, refresh)
   return () => {
     window.removeEventListener('storage', sync)
+    unsubscribe()
     window.removeEventListener(key, refresh)
   }
 }
 
-export function useLifePreferences() {
-  const raw = useSyncExternalStore(listen, read, () => null)
-  const choices = useMemo(() => decode(raw), [raw])
-  return useMemo(() => ({ ...choices, temporary: temporary !== undefined }), [choices])
+export function useLifePreferences(): Choices & {
+  temporary: boolean
+  scope?: string
+  problem?: string
+} {
+  const current = useSyncExternalStore(listen, snapshot, () => blocked)
+  return useMemo(() => {
+    const { scope, temporary, problem } = current
+    return { ...preferences.parse(current), scope, temporary, problem }
+  }, [current])
+}
+
+export function readCostume(id: string) {
+  return snapshot().costumes?.[`local:${id}`]
+}
+
+export function lifeScope(profile?: string) {
+  const current = snapshot()
+  return current.problem || (profile && current.scope !== companyKey(key, profile))
+    ? ''
+    : current.scope
 }
 
 export function dress(id: string, changes: Costume | null): void {
@@ -77,7 +149,11 @@ export function dress(id: string, changes: Costume | null): void {
     const costumes = { ...previous.costumes }
     const key = `local:${id}`
     if (changes) {
-      costumes[key] = { ...costumes[key], ...changes }
+      costumes[key] = {
+        ...costumes[key],
+        ...changes,
+        revision: changes.revision ?? costumes[key]?.revision ?? createNonSecureContextUuid()
+      }
     } else {
       delete costumes[key]
     }
@@ -91,12 +167,19 @@ export function useLifeMute() {
 }
 
 export function changeLife(update: (previous: Choices) => Choices): void {
-  const next = JSON.stringify(update(decode(read())))
+  const before = snapshot()
+  if (before.problem) {
+    return
+  }
+  const next = JSON.stringify(preferences.parse(update(preferences.parse(before))))
+  if (before !== snapshot()) {
+    return
+  }
   try {
-    window.localStorage.setItem(key, next)
-    temporary = undefined
+    window.localStorage.setItem(before.scope, next)
+    temporary.delete(before.scope)
   } catch {
-    temporary = next
+    temporary.set(before.scope, next)
   }
   window.dispatchEvent(new Event(key))
 }

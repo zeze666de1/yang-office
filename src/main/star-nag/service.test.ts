@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { PersistedUIState } from '../../shared/orca-profiles/persisted-ui-state-types'
+import { UPSTREAM_STAR_PROMPTS } from '../../shared/app-lifecycle/identity/app-identity'
 import type { IpcHandleListener } from '../ipc/lazy-ipc-handle-group'
 import type { Store } from '../persistence/loading-store/store'
 import type { StatsCollector } from '../stats/collector'
@@ -69,7 +70,7 @@ function makeEvent(senderId: number): IpcMainInvokeEvent {
   return { sender: { id: senderId } } as unknown as IpcMainInvokeEvent
 }
 
-function createHarness(initialUI: Partial<PersistedUIState> = {}) {
+function createHarness(initialUI: Partial<PersistedUIState> = {}, automaticPrompts = true) {
   let ui: Partial<PersistedUIState> = {
     starNagCompleted: false,
     starNagDeferredUntil: null,
@@ -94,12 +95,12 @@ function createHarness(initialUI: Partial<PersistedUIState> = {}) {
   const store = storeDouble as unknown as Store
   const statsDouble = {
     getTotalAgentsSpawned: () => 0,
-    onAgentStarted: () => () => {}
+    onAgentStarted: vi.fn(() => () => {})
   }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal StatsCollector double for StarNagService.
   const stats = statsDouble as unknown as StatsCollector
   const handlers = new Map<string, IpcHandleListener>()
-  const service = new StarNagService(store, stats)
+  const service = new StarNagService(store, stats, automaticPrompts)
   service.registerIpcHandlers({
     handle: (channel, listener) => {
       handlers.set(channel, listener)
@@ -112,7 +113,7 @@ function createHarness(initialUI: Partial<PersistedUIState> = {}) {
     }
     return await handler(makeEvent(senderId))
   }
-  return { invoke, getUI: () => ui }
+  return { invoke, getUI: () => ui, service, onAgentStarted: statsDouble.onAgentStarted }
 }
 
 describe('StarNagService hide broadcasts', () => {
@@ -157,6 +158,28 @@ describe('StarNagService agent value moment', () => {
     mocks.checkOrcaStarred.mockResolvedValue(false)
     mocks.mainWin = makeWindow(1)
     mocks.windows = [mocks.mainWin]
+  })
+
+  it('keeps automatic prompts off across Yang Office views without consuming the manual ask', async () => {
+    const { invoke, getUI, service, onAgentStarted } = createHarness(
+      { starNagCleanAgentRuns: 2 },
+      UPSTREAM_STAR_PROMPTS
+    )
+    const before = getUI()
+    service.start()
+    expect(onAgentStarted).not.toHaveBeenCalled()
+    for (const sender of [1, 1, 1, 1, 2]) {
+      await expect(invoke('star-nag:agentValueMoment', sender)).resolves.toEqual({
+        status: 'skipped'
+      })
+      await invoke('star-nag:showAgentValueMoment', sender)
+    }
+    expect(mocks.checkOrcaStarred).not.toHaveBeenCalled()
+    expect(getUI()).toEqual(before)
+    expect(mocks.mainWin?.webContents.send).not.toHaveBeenCalled()
+    await invoke('star-nag:forceShow', 1)
+    expect(mocks.mainWin?.webContents.send).toHaveBeenCalledWith('star-nag:show', { mode: 'gh' })
+    service.stop()
   })
 
   it('counts one copy per transition while the main window is closed and leaves the ask unspent', async () => {

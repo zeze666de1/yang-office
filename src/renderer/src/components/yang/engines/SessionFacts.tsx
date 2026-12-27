@@ -1,15 +1,20 @@
 import { useIntlLocale } from '@/i18n/use-translate'
 import { useEffect, useState } from 'react'
+import { useBotChatTree } from '@/components/bots/use-bot-chat-tree'
+import { openWorkspaceChatRow } from '@/components/bots/bot-session-open'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { StructuredRoomTools } from '@/components/native-chat/native-chat-view-types'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { inScope, type OfficeSession } from '../../../../../shared/yang-engines/ledger'
+import { isLeisureSession } from '../../../../../shared/yang-engines/leisure'
+import { isBotGroupMemberSession } from '../../../../../shared/bots/bot-group'
+import { contextTokensFromUsage } from '../../../../../shared/agent-session/conversation-context/agent-session-context-usage'
 import type { AgentSessionOptionsResult } from '../../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import { engineName, openSource, useOfficeSessions } from './use-office-sessions'
 
 const stages = {
-  active: '进行中',
+  active: '已设置',
   paused: '已暂停',
   blocked: '受阻',
   budgetLimited: '预算受限',
@@ -49,14 +54,18 @@ export function SessionFacts({ session }: { session?: StructuredRoomTools['sessi
               }
               const { choices, currentValue, reportedValue } = entry.kind
               const label =
-                entry.id === 'model' ? '模型' : entry.id === 'effort' ? '推理强度' : '下一轮模式'
+                entry.id === 'model'
+                  ? '下轮模型'
+                  : entry.id === 'effort'
+                    ? '下轮推理强度'
+                    : '下轮模式'
               const value = choices.find((c) => c.value === currentValue)?.label || currentValue
               return (
                 <div key={entry.id}>
                   <p>
                     {label} · {value || '未知'}（{provenance[entry.valueSource]}）
                   </p>
-                  {reportedValue && <p>引擎报告 · {reportedValue}</p>}
+                  {reportedValue && <p>引擎最近报告 · {reportedValue}</p>}
                 </div>
               )
             })}
@@ -124,18 +133,18 @@ function OptionReport({ id }: { id: string }) {
   const listed = models.filter((m) => m.id && listedModelIds?.includes(m.id))
   const context = read.contextUsage?.current.used
   return (
-    <div className="space-y-1 rounded-md bg-muted/50 p-3 text-xs leading-5">
+    <div className="space-y-1 rounded-md bg-muted/50 p-3 text-xs leading-5 wrap-anywhere">
       {read.sessionNeverStarted ? (
         <p>尚未开始执行</p>
       ) : !reported && !effort ? (
-        <p>引擎未单独回报实际模型和推理强度。</p>
+        <p>实际模型和推理强度未知，尚无引擎报告。</p>
       ) : (
         <p>
-          引擎实际报告 · {reported || '模型未知'} · {effort || '推理强度未知'}
+          引擎最近报告 · {reported || '模型未知'} · {effort || '推理强度未知'}（未必是本轮）
         </p>
       )}
       <p>
-        会话下一轮 · {current.model || '跟随默认'} · {current.effort || '未另设强度'}
+        下轮设置 · {current.model || '跟随默认'} · {current.effort || '未另设强度'}
       </p>
       <p>
         计划模式 ·{' '}
@@ -155,11 +164,21 @@ function OptionReport({ id }: { id: string }) {
           个词元
         </p>
       )}
-      {context?.kind === 'estimate' && (
+      {/* ACP can report only window occupancy, with zero placeholders for response counts. */}
+      {context?.kind === 'estimate' && context.usage.outputTokens === 0 && (
+        <p>
+          上下文占用约 {contextTokensFromUsage(context.usage).toLocaleString(locale)} 个词元。
+          本轮输入和输出用量未知。
+        </p>
+      )}
+      {context?.kind === 'estimate' && context.usage.outputTokens > 0 && (
         <p>
           最近一次主回复 · 输入 {context.usage.inputTokens.toLocaleString(locale)}，输出{' '}
-          {context.usage.outputTokens.toLocaleString(locale)} 个词元（另计缓存）
+          {context.usage.outputTokens.toLocaleString(locale)} 个词元（缓存另计，用于估算上下文占用）
         </p>
+      )}
+      {!read.sessionNeverStarted && (!context || context.kind === 'unknown') && (
+        <p>最近一次主回复用量未知</p>
       )}
       {context?.kind === 'percentage' && <p>上下文占用 · {context.percentage}%</p>}
       {context?.kind === 'report' && (
@@ -202,7 +221,7 @@ function SessionRow({ row }: { row: OfficeSession }) {
     <li className="space-y-1 break-words py-2">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span>
-          {row.title} · {engineName(summary.agent)} · {state}
+          {row.title} · 会话引擎 {engineName(summary.agent)} · {state}
         </span>
         <div className="flex gap-1">
           <Button
@@ -249,17 +268,32 @@ export function EmployeeSessions({
   personId: string
   projectId?: string
 }) {
-  const { sessions } = useOfficeSessions()
+  const locale = useIntlLocale()
+  const { sessions, people } = useOfficeSessions()
+  const owner = projectId ? null : (people.find((person) => person.id === personId) ?? null)
+  // A reset Home leaves the live status feed on restart. The host's chat tree keeps it.
+  const { chats } = useBotChatTree(owner)
+  const history = chats.filter(
+    (chat) =>
+      chat.closed &&
+      chat.origin === 'side' &&
+      !chat.person &&
+      !chat.homeOf &&
+      !chat.run &&
+      !isBotGroupMemberSession(chat.chatId) &&
+      !isLeisureSession(chat.chatId)
+  )
+  const closed = new Set(history.map((chat) => chat.chatId))
   const rows = sessions
-    .filter((row) => inScope(row, personId, projectId))
+    .filter((row) => inScope(row, personId, projectId) && !closed.has(row.summary.sessionId))
     .sort((a, b) => Number(b.home) - Number(a.home))
   const [all, setAll] = useState(false)
   return (
     <div className="space-y-1 text-xs">
       <h4 className="text-sm font-medium">
-        {projectId ? '项目中的会话' : '员工会话'} · {rows.length}
+        {projectId ? '项目中的会话' : '员工会话'} · {rows.length + history.length}
       </h4>
-      {rows.length === 0 ? (
+      {rows.length + history.length === 0 ? (
         <p className="text-muted-foreground">尚未收到匹配的会话记录。</p>
       ) : (
         <ul className="divide-y">
@@ -272,6 +306,33 @@ export function EmployeeSessions({
         <Button type="button" size="xs" variant="ghost" onClick={() => setAll(!all)}>
           {all ? '收起' : '查看全部会话'}
         </Button>
+      )}
+      {owner && history.length > 0 && (
+        <details>
+          <summary className="cursor-pointer py-1">已结束的会话 · {history.length}</summary>
+          <ul className="divide-y">
+            {history.map((chat) => (
+              <li key={chat.chatId} className="space-y-1 break-words py-2">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span>{chat.title}</span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => openWorkspaceChatRow(owner, chat)}
+                  >
+                    查看历史
+                  </Button>
+                </div>
+                <p className="text-muted-foreground">
+                  {new Date(chat.lastActiveAt).toLocaleString(locale)} · 会话尾号{' '}
+                  {chat.chatId.slice(-8)}
+                </p>
+                {chat.preview && <p>{chat.preview}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   )

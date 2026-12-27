@@ -14,6 +14,7 @@ import { lessonReceipts, type Seat } from './lesson'
 type Props = {
   seat: Seat
   row: Delivery
+  target?: Delivery
   onProject: (room: string) => void
   onDelivery?: (room: string, item: string) => void
 }
@@ -36,11 +37,14 @@ function receiptText(answer: string, turn: BotGroupTurn) {
   return [text, ...paths].join('\n')
 }
 
-export function Replies({ seat, row, onProject, onDelivery }: Props) {
+export function Replies({ seat, row, target, onProject, onDelivery }: Props) {
   const [error, setError] = useState<string | null>(null)
   const { data, loadEarlier } = useBotGroupTranscript(seat.group, seat.threadId, true, setError)
   const { deliveries } = useOfficeInbox()
-  const records = data ? lessonReceipts(data, seat, row, deliveries) : []
+  const records = data ? lessonReceipts(data, seat, row, target ? [target] : deliveries) : []
+  const visible = target
+    ? records.filter((r) => r.files.length && r.turn.outcome === 'success' && !r.turn.error)
+    : records
   if (error) {
     return <p role="alert">还没读到回执，可以回群核对。</p>
   }
@@ -49,8 +53,13 @@ export function Replies({ seat, row, onProject, onDelivery }: Props) {
   }
   return (
     <div className="space-y-1">
-      {records.map((event) => (
+      {visible.map((event) => (
         <div className="rounded-lg bg-muted p-2" key={event.id}>
+          {target && (
+            <p className="break-all">
+              已核对试用原帖和交件回合 · 第 {event.sequence} 条 · {event.id}
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-1">
             <strong className="mr-auto break-all">
               {event.name} · {receiptLabel(event.turn)}
@@ -80,12 +89,16 @@ export function Replies({ seat, row, onProject, onDelivery }: Props) {
                   </Button>
                 )}
               </div>
-              <DeliveryUse row={file} />
+              {!target && <DeliveryUse row={file} origin={row} />}
             </div>
           ))}
         </div>
       ))}
-      {!records.length && <p className="text-muted-foreground">这页还没有相关回帖。</p>}
+      {!visible.length && (
+        <p className="text-muted-foreground">
+          {target ? '本页未核到对应试用回执，仅有两版登记。' : '这页还没有相关回帖。'}
+        </p>
+      )}
       {data.hasEarlier && (
         <Button variant="link" size="xs" onClick={() => void loadEarlier()}>
           再往前翻
@@ -115,15 +128,36 @@ function excerpt(line?: string): string {
   return '请在群草稿中核对引用。'
 }
 
-export function References({ source }: { source: KnowledgeContext }) {
+export function References({
+  source,
+  only,
+  choose
+}: {
+  source: KnowledgeContext
+  only?: string
+  choose?: (line: string) => void
+}) {
   const lines = source.text.split('\n')
   return (
     <div className="scrollbar-sleek max-h-40 space-y-1 overflow-auto break-all">
       {source.references.map(({ sourceId, title, reference }, index) => (
         <details key={JSON.stringify([sourceId, reference])}>
-          <summary className="cursor-pointer font-semibold">{title}</summary>
+          <summary className="cursor-pointer font-semibold">
+            {only && only === lines[index + 1] ? '已选 · ' : ''}
+            <span>{title}</span> · {sourceId}
+          </summary>
           <p className="py-1 whitespace-pre-wrap">{excerpt(lines[index + 1])}</p>
           <span className="text-muted-foreground">出处 · {reference}</span>
+          {choose && lines[index + 1] && (only || source.references.length > 1) && (
+            <Button
+              variant="link"
+              size="xs"
+              disabled={only === lines[index + 1]}
+              onClick={() => choose(lines[index + 1])}
+            >
+              只带这一条
+            </Button>
+          )}
         </details>
       ))}
     </div>

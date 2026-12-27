@@ -108,6 +108,11 @@ it('retains one identity through temporary staffing, two projects, archive, prom
     department: '品牌与空间'
   })
   expect(cardOf(next, { id: 'another', name: roster[0].name }).alias).toBe('')
+  const returned = saveCard(next, roster, { ...cardOf(next, roster[0]), employment: 'temporary' })
+  const reopened = DirectorySchema.parse(JSON.parse(JSON.stringify(returned)))
+  expect(seated(reopened)).toBe(false)
+  expect(cardOf(reopened, roster[0])).toEqual(card)
+  expect(reopened.projects).toEqual(next.projects)
   expect(projectOf(next, { ...group, members: [group.members[1]] }).leadId).toBeNull()
   expect(DirectorySchema.safeParse({ ...next, cards: [card, card] }).success).toBe(false)
 })

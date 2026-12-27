@@ -88,6 +88,13 @@
   }
 }
 
+/* The painted gold centre stays on top of variant backgrounds, including on dark paper. */
+.yo-paper button.ga-button:is([aria-pressed='true'], [data-state='active']),
+.yo-paper button.ga-button:is([aria-pressed='true'], [data-state='active']) .text-muted-foreground {
+  color: var(--yang-ink);
+  text-shadow: none;
+}
+
 /* Painted nine-slice centres can conceal the OS contrast palette. */
 @media (forced-colors: active) {
   .yo-paper :is(.ga-bar, .ga-button, .ga-panel, .ga-input, .ga-slot, .ga-device, .ga-scroll) {

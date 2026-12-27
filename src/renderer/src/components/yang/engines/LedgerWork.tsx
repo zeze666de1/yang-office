@@ -2,6 +2,7 @@ import { useIntlLocale } from '@/i18n/use-translate'
 import { useState } from 'react'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
+import { nativeChatReplyQuoteOf } from '@/components/native-chat/composer/reply/native-chat-reply-quote'
 import { Button } from '@/components/ui/button'
 import { findBotGroupRoom, type BotGroup } from '../../../../../shared/bots/bot-group'
 import type { OfficeSession, UsageLine } from '../../../../../shared/yang-engines/ledger'
@@ -10,7 +11,10 @@ import { DeliveryUse } from '../DeliveryUse'
 import { DeliveryVersion } from '../DeliveryVersion'
 import { GameArt } from '../illustration'
 import { Reveal } from '../building/stations/editions'
+import { isPracticeRequest } from '../growth/lesson'
 import { roomRows, trialRows } from '../workshop/history'
+import { useWorkOrders } from '../works'
+import { reworkOperations } from './ledger-rework'
 import { openSource } from './use-office-sessions'
 
 type Scope = {
@@ -86,7 +90,6 @@ export function UsedVersions({ person, project, groups, since }: Scope) {
   )
 }
 
-// Use explicit sent requests. File names, repeated delivery and non-adoption don't identify rework.
 export function ActivityCosts({
   groups,
   person,
@@ -100,6 +103,8 @@ export function ActivityCosts({
 }) {
   const locale = useIntlLocale()
   const [expanded, expand] = useState(false)
+  const { deliveries } = useOfficeInbox()
+  const orders = useWorkOrders()
   const [error, setError] = useState<string | null>(null)
   const room = project ? findBotGroupRoom(groups, project) : null
   const transcript = useBotGroupTranscript(
@@ -108,23 +113,24 @@ export function ActivityCosts({
     expanded && !!room,
     setError
   )
-  const rows = roomRows(transcript.data, project).filter(
-    (r) => (!person || r.turn.botId === person) && r.post.createdAt >= since
-  )
+  const rows = roomRows(transcript.data, project)
+    .filter((r) => (!person || r.turn.botId === person) && r.post.createdAt >= since)
+    .map((row) => {
+      const quote = nativeChatReplyQuoteOf(row.post.text)
+      return quote ? { ...row, post: { ...row.post, text: quote.rest } } : row
+    })
   const trials = new Set(trialRows(rows))
+  const reworks = reworkOperations(rows, orders, deliveries)
   const sessions = new Map<
     string,
     { id: string; botId: string; name: string; work: number; trial: number }
   >()
   for (const row of rows) {
-    const { turn, post } = row
-    const text = post.text
-    const rework =
-      post.author.kind === 'owner' &&
-      !post.automationRun &&
-      (text.includes('请用绘图工具修改附图') ||
-        text.includes('Edit the attached image with the image tool.') ||
-        text.includes('修改后把配套版交回原话题'))
+    const { turn } = row
+    const rework = reworks.has(turn.operationId)
+    if (room && isPracticeRequest(room.group, row, deliveries)) {
+      trials.add(row)
+    }
     if (!rework && !trials.has(row)) {
       continue
     }
@@ -148,7 +154,7 @@ export function ActivityCosts({
   return (
     <details className="rounded-md border p-2" onToggle={(e) => expand(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">返工、探索与生活用量</summary>
-      <p>生活 · 茶水间的本地演出不调用模型，另开的聊天按原会话统计。</p>
+      <p>生活 · 茶水间演出不调用模型。员工自主玩乐单列娱乐用量，不摊入项目。</p>
       {!room ? (
         <p>选择项目或话题，可核对返工和探索记录。</p>
       ) : error ? (
@@ -163,7 +169,7 @@ export function ActivityCosts({
       ) : (
         <>
           <p className="text-muted-foreground">
-            按已发消息中的附图修改、配套修订和试用单文字识别，可能漏记或误认。按发起日期列出，词元沿用当前筛选的整段会话总量，不重复相加。
+            按本人发出的指定原稿修订、附图修改、配套修订、返修登记、试用单和带教试用识别，可能漏记或误认。按发起日期列出，词元沿用当前筛选的整段会话总量，不重复相加。
           </p>
           {!sessions.size && <p>已读记录中未找到对应的返工或探索。</p>}
           {[...sessions].map(([key, item]) => {

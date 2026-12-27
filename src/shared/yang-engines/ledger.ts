@@ -1,6 +1,7 @@
 import type { AgentSessionStatusSummary } from '../agent-session/agent-session-wire'
 import type { ReadonlyAutomationRun } from '../automations/history/automation-run'
 import type { Bot } from '../bot-types'
+import { isLeisureSession } from './leisure'
 import { isBotGroupMemberSession, type BotGroup } from '../bots/bot-group'
 import { LOCAL_EXECUTION_HOST_ID } from '../execution-host/execution-host'
 import { folderWorkspaceKey } from '../workspace/identity/workspace-scope'
@@ -59,7 +60,7 @@ export function officeSessions(
   }
   const result: OfficeSession[] = []
   for (const [id, summary] of summaries) {
-    if (summary.sessionId !== id) {
+    if (summary.sessionId !== id || isLeisureSession(id)) {
       continue
     }
     const seat = seats.get(id)

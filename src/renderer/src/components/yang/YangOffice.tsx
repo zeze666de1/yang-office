@@ -1,10 +1,11 @@
 import { BotFaceContext } from '../bots/bot-face-context'
+import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
 import { officeFaces } from './growth/Portrait'
 import { useRoomSignals } from './chat/room-signals'
 import Handset from './cube/Handset'
 import { usePaperAlert } from './workshop/paper-alert'
 import { useRoomQuestions } from './cube/use-room-questions'
-import { Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import { GameArt } from './illustration'
 import TopBar from './building/TopBar'
 import { RoomCompass } from './building/RoomCompass'
@@ -16,11 +17,21 @@ import { appStoreActions } from '@/store/actions'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { useCompany, useOfficePeople } from './company/roster'
 import { useGrowth } from './growth/use-growth'
+import { useLeisureRuntime } from './engines/Leisure'
+import { useSpace } from './space'
+import { LayoutButton, StudioHost } from './studio/StudioHost'
+import { useOfficeVisit, useWorksVisit } from './use-works-visit'
 import { useOfficeInbox } from './chat/inbox-store'
 import { roomLayout } from './rooms/catalog'
-import { onOfficeVisit, useDeskEscape } from './building/route'
+import { useDeskEscape } from './building/route'
 import { useBuilding, setBuilding } from './building/preferences'
-import { type Navigate, type Place, type Destination, spaces } from './building/places'
+import {
+  type Navigate,
+  type Place,
+  type Destination,
+  projectRoomId,
+  spaces
+} from './building/places'
 import type { PhoneState } from './building/Phone'
 
 const Room = lazy(() => import('./building/Room'))
@@ -35,13 +46,16 @@ export default function YangOffice(): React.JSX.Element {
   const questions = useRoomQuestions(signals)
   const people = useOfficePeople(questions)
   const growth = useGrowth(people)
+  useLeisureRuntime(company, growth)
   const faces = useMemo(() => officeFaces(people, (id) => growth.get(id)), [people, growth])
   const { room, name, quick, seen, opened } = useBuilding()
   const { requests, deliveries, issues } = useOfficeInbox()
   const [current, select] = useState<Destination>(previous)
   const [phone, setPhone] = useState<PhoneState>()
   const [lift, openLift] = useState(false)
-  const places = spaces(company, people)
+  const [studioBusy, setStudioBusy] = useState(false)
+  const space = useSpace()
+  const places = spaces(company, people, space)
   const { department, offices, place } = locateRoom(places, room, growth)
   const { desk, projectId } = current
   const host = place.parent && growth.get(place.seats[0])
@@ -59,7 +73,7 @@ export default function YangOffice(): React.JSX.Element {
     [requests, people, questions]
   )
   const fresh = deliveries.filter((r) => r.recorded > seen && !opened.includes(r.id))
-  const open = phone !== undefined || lift
+  const open = phone !== undefined || lift || studioBusy
   const direct = requests.length + questions.length
   const count = direct + people.filter((p) => p.bubble).length
   const paper = usePaperAlert()
@@ -89,6 +103,9 @@ export default function YangOffice(): React.JSX.Element {
     })
     nameRef.current?.focus({ preventScroll: true })
   }
+  const visitProjectRoom = (id: string) =>
+    places.filter((p) => p.id === projectRoomId(id)).forEach((next) => travel(next))
+  const { root, visit } = useWorksVisit(places, growth, desk || open ? undefined : place.id, travel)
   function answer(id: string) {
     openLift(false)
     setPhone({ page: 'letters', answer: id })
@@ -139,9 +156,7 @@ export default function YangOffice(): React.JSX.Element {
       case 'people':
       case 'company': {
         const tab = action === 'company' ? 'projects' : action
-        const stillHere = company.groups.find(
-          (g) => g.id === target.projectId || g.threads?.some((t) => t.id === target.projectId)
-        )
+        const stillHere = findBotGroupRoom(company.groups, target.projectId ?? '')?.group
         update({
           ...target,
           desk: 'company',
@@ -150,6 +165,7 @@ export default function YangOffice(): React.JSX.Element {
             personId: extra.personId,
             departmentId: place.departmentId,
             groupId: tab === 'projects' || tab === 'maintenance' ? stillHere?.id : undefined,
+            repairSite: tab === 'maintenance' ? extra.repairSite : undefined,
             subject: tab === 'maintenance' ? (extra.subject ?? place.title) : undefined
           }
         })
@@ -182,14 +198,7 @@ export default function YangOffice(): React.JSX.Element {
         update({ ...target, desk: action })
     }
   }
-  const visit = useEffectEvent((next: Destination & { answer?: string }) => {
-    if (next.answer) {
-      answer(next.answer)
-    } else if (next.desk) {
-      go(next.desk, next)
-    }
-  })
-  useEffect(() => onOfficeVisit(visit), [])
+  useOfficeVisit(company, places, growth, answer, go)
   useDeskEscape(!!desk && !open, close)
   const main = roomLayout(place.key).interactions[0]
   const loading = (
@@ -215,7 +224,7 @@ export default function YangOffice(): React.JSX.Element {
           close={close}
           count={badges}
         />
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <main ref={root} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <RecoverableRenderErrorBoundary
             boundaryId={`office.${desk ?? 'play'}`}
             surface="page"
@@ -254,6 +263,7 @@ export default function YangOffice(): React.JSX.Element {
                   go={go}
                   update={update}
                   close={close}
+                  onProjectRoom={visitProjectRoom}
                 />
               )}
             </Suspense>
@@ -299,6 +309,7 @@ export default function YangOffice(): React.JSX.Element {
             <span className="min-w-0 flex-1 truncate">
               {board ? `${board.working ? '正在跟进' : '在组'} · ${board.name}` : place.note}
             </span>
+            <LayoutButton />
             {company.state === 'ready' ? (
               <button type="button" onClick={() => go('growth')}>
                 <GameArt name="people" size={24} />
@@ -319,6 +330,14 @@ export default function YangOffice(): React.JSX.Element {
             </button>
           </footer>
         )}
+        <StudioHost
+          key={`${place.id}/${visit}`}
+          place={place}
+          places={places}
+          people={people}
+          go={go}
+          onBusy={setStudioBusy}
+        />
         {phone && (
           <Suspense fallback={null}>
             <Phone

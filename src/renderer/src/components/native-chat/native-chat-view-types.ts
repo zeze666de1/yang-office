@@ -13,6 +13,8 @@ export type StructuredRoomTools = {
   session: Pick<
     ReturnType<typeof useStructuredAgentSession>,
     | 'readCurrent'
+    | 'status'
+    | 'readRefusal'
     | 'threadGoal'
     | 'optionSurface'
     | 'optionSnapshot'

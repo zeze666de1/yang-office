@@ -2,10 +2,22 @@
 // Leaving bots puts back how the panel was before, so other workspaces keep their own choice; that choice
 // lives in the store (and is what persists), so a restart or an unmounted sidebar cannot lose it.
 import { useEffect, useRef } from 'react'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useAppStore } from '@/store'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { isTabWindow } from '@/lib/workspace/ownership/window-ownership-client'
+import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import {
+  isBotWindow,
+  isMainWindow,
+  isTabWindow
+} from '@/lib/workspace/ownership/window-ownership-client'
 import { selectRightSidebarOwnerWorktreeId } from '@/lib/workspace/creation/worktree-creation-surface'
+import {
+  RIGHT_SIDEBAR_MIN_NON_SIDEBAR_AREA,
+  RIGHT_SIDEBAR_MIN_WIDTH,
+  selectRightSidebarOccupiedWidth
+} from '../right-sidebar/layout/right-sidebar-width'
 import { useBotForWorkspace } from './bot-workspace'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
 
@@ -40,6 +52,7 @@ function rememberClosed(botId: string, closed: boolean): void {
 /** What the panel showed at one commit: the bot page (if any), open or closed, its tab, and the sidebar's last route request. */
 export type BotPanelFrame = {
   botId: string | null
+  compactRoom?: boolean
   open: boolean
   tab: ActiveRightSidebarTab
   routeRequestId: number
@@ -50,7 +63,7 @@ export type BotPanelStep = {
   open?: boolean
   /** Remember the owner opened or closed this bot's panel. */
   remember?: { botId: string; closed: boolean }
-  /** How the panel was before a bot's page took it over; null outside bots. */
+  /** Workspace choice while a bot page or a narrow room temporarily owns the panel. */
   beforeBots: boolean | null
 }
 
@@ -66,9 +79,18 @@ export function botPanelStep(
 ): BotPanelStep {
   const requested =
     current.routeRequestId !== previous.routeRequestId || current.open !== previous.open
-  // Off bots always clears it, so a remount after leaving a bot page cannot keep a stale choice.
+  // The normal width clamp bottoms out at the panel minimum. Yield that column
+  // once on entry. Explicit reveals and toggles still work while in this room.
+  if (current.compactRoom && !current.botId) {
+    const before = beforeBots ?? current.open
+    return previous.compactRoom || requested || !current.open
+      ? { beforeBots: before }
+      : { open: false, beforeBots: before }
+  }
+  // A tab-only route must not turn the temporary room fold into a workspace preference.
   if (!current.botId) {
-    return requested || beforeBots === null || beforeBots === current.open
+    const explicitOpenChange = previous.compactRoom ? current.open !== previous.open : requested
+    return explicitOpenChange || beforeBots === null || beforeBots === current.open
       ? { beforeBots: null }
       : { open: beforeBots, beforeBots: null }
   }
@@ -109,10 +131,49 @@ export function botTabStep(
 
 export function useBotPanelMemory(): void {
   // Creation is no bot's page: the panel from before bots shows there, and a cancel re-enters the bot's page.
-  const bot = useBotForWorkspace(useAppStore(selectRightSidebarOwnerWorktreeId))
+  const owner = useAppStore(selectRightSidebarOwnerWorktreeId)
+  const bot = useBotForWorkspace(owner)
   useResetOtherBotConnectorPage(bot)
   // Popped-out single-tab windows own their right sidebar per window without bot-panel auto-open.
   const botId = isTabWindow() ? null : (bot?.id ?? null)
+  // Use the same rail, sidebar and activity-strip accounting as the native
+  // panel clamp. Do not depend on rightSidebarOpen: folding must not retrigger it.
+  const roomMinimum = useAppStoreFields(
+    [
+      'activeView',
+      'activeWorkspaceKey',
+      'activeWorktreeId',
+      'activeGroupIdByWorktree',
+      'groupsByWorktree',
+      'unifiedTabsByWorktree',
+      'activityBarPosition',
+      'settings',
+      'appRailPreview',
+      'appRailIntroStage',
+      'sidebarOpen',
+      'sidebarWidth'
+    ],
+    (state) => {
+      const front = selectFrontTab(state)
+      // A locally opened room can omit executionHostId. Never fold a remote tab.
+      if (
+        front?.contentType !== 'room' ||
+        (front.executionHostId !== undefined && front.executionHostId !== 'local') ||
+        !owner ||
+        (!isMainWindow() && !isBotWindow()) ||
+        isPairedWebClientWindow()
+      ) {
+        return 0
+      }
+      return (
+        selectRightSidebarOccupiedWidth(state) +
+        RIGHT_SIDEBAR_MIN_WIDTH +
+        RIGHT_SIDEBAR_MIN_NON_SIDEBAR_AREA
+      )
+    }
+  )
+  const narrow = useMediaQuery(`(width < ${roomMinimum}px)`)
+  const compactRoom = roomMinimum > 0 && narrow && !botId
   const open = useAppStoreKey('rightSidebarOpen')
   const tab = useAppStoreKey('rightSidebarTab')
   const routeRequestId = useAppStoreKey('rightSidebarRouteRequestId')
@@ -120,12 +181,13 @@ export function useBotPanelMemory(): void {
 
   // Why an effect: the panel follows navigation, which arrives from many places outside this hook.
   useEffect(() => {
-    const current = { botId, open, tab, routeRequestId }
+    const current = { botId, compactRoom, open, tab, routeRequestId }
     const { rightSidebarOpenBeforeBots: beforeBots, rightSidebarTabBeforeBots: tabBeforeBots } =
       useAppStore.getState()
     const step = botPanelStep(last.current, current, beforeBots, readClosed())
     const tabStep = botTabStep(last.current, current, tabBeforeBots)
-    last.current = current
+    // Never mistake our temporary fold for an owner's toggle on the next navigation.
+    last.current = compactRoom && step.open === false ? { ...current, open: false } : current
     if (step.remember) {
       rememberClosed(step.remember.botId, step.remember.closed)
     }
@@ -143,5 +205,5 @@ export function useBotPanelMemory(): void {
         ...(tabStep.tab !== undefined && { rightSidebarTab: tabStep.tab })
       })
     }
-  }, [botId, open, tab, routeRequestId])
+  }, [botId, compactRoom, open, tab, routeRequestId])
 }

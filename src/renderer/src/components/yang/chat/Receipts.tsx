@@ -35,17 +35,17 @@ export function RoomStatus({
   )
 }
 
-export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
+export function Receipts({ tools, missed }: { tools: BotGroupRoomTools; missed?: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
         <Button
           size="xs"
           variant="outline"
-          aria-label="回执与取件"
-          title="查看交办、留版和工作文件"
+          aria-label={missed ? `${missed}有交接未启动，回执与取件` : '回执与取件'}
+          title={missed ? `${missed}有交接未启动，查看回执` : '查看交办、留版和工作文件'}
         >
-          回执
+          {missed ? '交接未启动 · 回执' : '回执'}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -61,6 +61,11 @@ export function Receipts({ tools }: { tools: BotGroupRoomTools }) {
           </Button>
         </div>
         <div className="scrollbar-sleek min-h-0 overflow-y-auto">
+          {missed && (
+            <p role="status" className="py-2 text-sm text-destructive">
+              重启时，{missed}有一条交接未启动。请先核对原群进展，避免重复交办。
+            </p>
+          )}
           <ReceiptList tools={tools} />
         </div>
       </PopoverContent>

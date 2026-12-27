@@ -6,6 +6,7 @@ import {
   type BotGroupMember
 } from '../../shared/bots/bot-group'
 import { turnGroupOperation } from './bot-group-turn-operation'
+import { groupMemberAgent } from './bot-group-turn-reservation'
 import { botGroupRoomTakesOver } from './bot-group-follow-up-delivery'
 import { startsBotGroupRequest, type BotGroupPeerScope } from '../../shared/bots/bot-group-schema'
 import type { MessageRow } from '../runtime/orchestration/db/orchestration-records'
@@ -251,7 +252,7 @@ export function reserveGroupMailTurn(
         avatar: bot.avatar,
         ...(bot.avatarColor ? { avatarColor: bot.avatarColor } : {}),
         ...(bot.avatarOutfit ? { avatarOutfit: bot.avatarOutfit } : {}),
-        agent: bot.agent,
+        agent: groupMemberAgent(bot, member.sessionId),
         sessionId: member.sessionId,
         mailbox: true
       }

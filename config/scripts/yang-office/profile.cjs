@@ -7,7 +7,7 @@ async function main(argv) {
   const usage = {
     inspect: ['source', 'homes', 'memory'],
     history: ['source', 'target', 'files'],
-    migrate: ['source', 'homes', 'target', 'directory', 'projects', 'memory'],
+    migrate: ['source', 'homes', 'target', 'directory', 'projects', 'memory', 'history', 'files'],
     verify: ['target'],
     backup: ['source', 'target'],
     restore: ['source', 'target']
@@ -17,10 +17,16 @@ async function main(argv) {
   }
   check(Object.hasOwn(usage, action), 'use inspect, history, migrate, verify, backup or restore')
   const options = Object.fromEntries(
-    usage[action].map((key) => [key, { type: key === 'memory' ? 'boolean' : 'string' }])
+    usage[action].map((key) => [
+      key,
+      { type: key === 'memory' || key === 'history' ? 'boolean' : 'string' }
+    ])
   )
   const { values, tokens } = parseArgs({ args, options, tokens: true })
   check(new Set(tokens.map((t) => t.name)).size === tokens.length, 'repeated option')
+  if (action === 'migrate' && values.files !== undefined) {
+    check(values.history, 'migrate --files requires --history')
+  }
   if (action === 'backup' || action === 'restore') {
     return saveOrRestore(root(values.source), root(values.target, true), action === 'restore')
   }

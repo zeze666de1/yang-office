@@ -154,13 +154,13 @@
   & [data-slot='tabs-trigger'][data-state='inactive']:enabled:not(:hover) {
     color: var(--muted-foreground);
   }
-  & [data-slot='button'][aria-pressed='true'],
+  & [data-slot='button'][aria-pressed='true']:not(.ga-button),
   & [data-slot='tabs-trigger'][data-state='active'] {
     color: var(--yang-parchment);
     background: linear-gradient(var(--yo-lacquer), var(--yang-ink));
     box-shadow: inset 0 -3px var(--yang-gold);
   }
-  & [data-slot='button'][aria-pressed='true'] .text-muted-foreground {
+  & [data-slot='button'][aria-pressed='true']:not(.ga-button) .text-muted-foreground {
     color: var(--yang-gold);
   }
   &

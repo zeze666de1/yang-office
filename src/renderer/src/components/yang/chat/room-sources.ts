@@ -14,14 +14,33 @@ import {
 } from '../../../../../shared/yang-company/directory'
 import { currentDirectory } from '../company/directory-store'
 import { getKnowledgeContext } from '../knowledge/context'
+import type { LessonOrigin } from '../growth/lesson-origin'
+
+/** Stable, display-only project-room directions for a native project order. */
+export function projectRoomContext(
+  group: Pick<BotGroup, 'id' | 'name'>,
+  projectId?: string | null
+) {
+  const roomName = group.name.trim().replaceAll('@', '＠') || '未命名项目房'
+  const linked = projectId?.trim()
+  return [
+    `项目房：${roomName}（groupId=${group.id}）`,
+    linked ? `关联项目：${linked}` : null,
+    '项目委托板和项目现场是房间入口，仅供定位。'
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join('\n')
+}
 
 type Assignment = {
   group: BotGroup
   team: readonly Member[]
   personId: string
+  lesson?: LessonOrigin
   addressed: string
   directory: Directory
   projectId?: string | null
+  projectRoom?: boolean
   taskId?: string
   intent: string
   previousText?: string
@@ -96,9 +115,11 @@ export async function withRoomSources({
   group,
   team,
   personId,
+  lesson,
   addressed,
   directory,
   projectId: selected,
+  projectRoom = false,
   taskId,
   intent,
   previousText,
@@ -107,23 +128,40 @@ export async function withRoomSources({
   const saved = directory.projects.find((p) => p.groupId === group.id)
   const projectId = selected === undefined ? saved?.projectId : selected
   const linked = projectId && group.hostId === 'local' && !group.remoteMembers?.length
-  const [location, context] = await Promise.all([
-    linked ? projectLocation(projectId, saved).catch(() => null) : null,
-    getKnowledgeContext({
-      personId,
-      projectId: group.id,
-      taskId,
-      intent,
-      previousText,
-      signal,
-      audience: 'project'
-    }).catch(() => null)
-  ])
-  signal?.throwIfAborted()
-  if (currentDirectory() !== directory) {
-    throw new Error('组织设置刚有变化，请重新核对。')
+  const location = linked ? await projectLocation(projectId, saved).catch(() => null) : null
+  const checkDirectory = () => {
+    signal?.throwIfAborted()
+    if (currentDirectory() !== directory) {
+      throw new Error('组织设置刚有变化，请重新核对。')
+    }
   }
+  checkDirectory()
+  // A lesson already includes the owner's choice of excerpts, including an explicit opt-out.
+  if (lesson) {
+    const { reviewLesson } = await import('../growth/review-lesson')
+    addressed = await reviewLesson(
+      addressed,
+      directory,
+      group,
+      taskId ?? group.id,
+      localProjectLink,
+      lesson
+    )
+  }
+  const context = lesson
+    ? null
+    : await getKnowledgeContext({
+        personId,
+        projectId: group.id,
+        taskId,
+        intent,
+        previousText,
+        signal,
+        audience: 'project'
+      }).catch(() => null)
+  checkDirectory()
   const shared = [
+    projectRoom ? projectRoomContext(group, projectId) : null,
     linked ? (location ?? '原项目未连接，涉及原稿先问我。') : null,
     context?.text.replaceAll('@', '＠')
   ]

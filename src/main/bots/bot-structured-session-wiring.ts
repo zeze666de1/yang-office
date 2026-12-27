@@ -12,6 +12,8 @@ import type { botEffectiveLaunchOptions } from './bot-start-options'
 import type { BotChatRow } from '../../shared/bots/bot-chat-row'
 import { createBotLookupIndex } from '../../shared/bots/bot-lookup-index'
 import type { BotLookAroundStore } from './bot-look-around-store'
+import { isLeisureSession } from '../../shared/yang-engines/leisure'
+import { backgroundReadMode } from './bot-background-run-records'
 import type { BotTurnNoteRead } from './bot-active-work'
 import {
   createSessionLaunchedToolsStore,
@@ -114,10 +116,8 @@ export function botStructuredSessionWiring(
   const lookup = createBotLookupIndex(() => deps.store().getBots?.() ?? [])
   const botById = (botId: string): Bot | undefined => lookup.byId(botId)
   /** The projects & disabled skills each session's launch scanned, so a later change is detected. */
-  const launchScans = new Map<
-    string,
-    { ids: readonly string[] | null; disabled?: ReadonlySet<string> }
-  >()
+  type Scan = { ids: readonly string[] | null; disabled?: ReadonlySet<string> }
+  const launchScans = new Map<string, Scan>()
   /** The tools each chat's running agent launched with; a chat with none here never refreshes.
    *  Zero-server launches are tracked separately so they cannot evict warm chats with MCP tools. */
   const launchedTools = createSessionLaunchedToolsStore()
@@ -177,8 +177,7 @@ export function botStructuredSessionWiring(
         )
       )
   })
-  const botOfRecord = (record: AgentSessionRecord): Bot | null =>
-    lookup.byHome(record.location.workspaceId)
+  const botOfRecord = (r: AgentSessionRecord): Bot | null => lookup.byHome(r.location.workspaceId)
   /** The bot's linked-skills folder brought up to date; rejects when it can't be. */
   const syncLinkedSkills = async (bot: Bot) => {
     const store = deps.store()
@@ -198,6 +197,9 @@ export function botStructuredSessionWiring(
   const mentions = createBotSessionMentions({ botById, ...deps })
   return {
     resolveSessionInstructions: async (record, launchDirectory, linkedSkills, eachStart) => {
+      if (isLeisureSession(record.sessionId)) {
+        return null
+      }
       const bot = botOfRecord(record)
       const base = await botSessionInstructions(
         turnContext,
@@ -223,6 +225,9 @@ export function botStructuredSessionWiring(
       if (bot) {
         const agent = botSessionAgent(bot.agent, record.provider)
         await deps.scrubToolSecrets?.(bot, agent)
+        if (isLeisureSession(record.sessionId)) {
+          return
+        }
         await linkBotOwnSkills(botHomeFolder(bot), { agent }).catch((error: unknown) => {
           console.warn("[bots] the bot's own skills could not be linked", bot.id, error)
         })
@@ -316,14 +321,9 @@ export function botStructuredSessionWiring(
         deps.turnReplied(sessionId, turnId)
       }
     },
-    // A look reads through its allow-list; a tidy-up only replies, its new memory in its reply.
-    readOnlySession: (sessionId) =>
-      deps.lookAround.botOfLook(sessionId) !== null
-        ? 'look-around'
-        : deps.lookAround.botOfTidyUp(sessionId) !== null
-          ? 'reply-only'
-          : null,
+    readOnlySession: (sessionId) => backgroundReadMode(deps.lookAround, sessionId),
     quietTurnEnd: (sessionId, outcome, usageLimited) =>
+      isLeisureSession(sessionId) ||
       deps.lookAround.lookTurnIsQuiet(sessionId, outcome, usageLimited === true),
     isBotHome: (workspaceId) => lookup.byHome(workspaceId) !== null
   }

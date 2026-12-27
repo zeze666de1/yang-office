@@ -3400,8 +3400,7 @@
     "mainWindow": "Hauptfenster",
     "moveWorkspaceToNewWindow": "Arbeitsbereich in neues Fenster verschieben",
     "moveTabToNewWindow": "Tab in neues Fenster verschieben",
-    "moveBackToMainWindow": "Zurück ins Hauptfenster verschieben",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "Zurück ins Hauptfenster verschieben"
   },
   "tray": {
     "openOrca": "Orca öffnen",
@@ -32878,7 +32877,6 @@
       "saving": "Wird gespeichert…",
       "allBots": "Alle Bots",
       "onlyWhenMentioned": "Nur bei Erwähnung",
-      "stopValue": "{{value0}} stoppen",
       "replyToValue": "{{value0}} antworten",
       "manageMembersMenu": "Mitglieder verwalten…",
       "removingDefault": "Wenn du {{name}} entfernst, wechselt die Einstellung „Antworten“ zu „Nur bei Erwähnung“.",

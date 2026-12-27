@@ -1,7 +1,6 @@
 // The group composer's structured transport: routes sends and attachment uploads to the room's host
 // using a stable member session id, and falls back to text-only on older paired servers.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 import { botTarget, callBotRpc } from '@/lib/bot-hosts'
 import { useStructuredAgentSessionHostCapabilityState } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
@@ -31,6 +30,7 @@ import {
 } from './bot-group-room-tools'
 import type { BotGroupSession } from './BotGroupSessionReader'
 import { useBotHostLabel } from './use-bot-host-label'
+import { useBotGroupFollowUps } from './use-bot-group-follow-ups'
 import {
   type BotGroupPendingPost,
   type PendingUploadControl,
@@ -54,10 +54,8 @@ export function useBotGroupComposerTransport(props: {
 }) {
   const { roomId, threadId, group, bots, chosen, onSent, onError, onSubmitted } = props
   const t = useTranslate()
-  const defaultFollowUps = useAppStoreKey('settings', (settings) =>
-    settings ? (settings.botFollowUps ?? 'steer') : undefined
-  )
-  const followUps = props.followUps ?? defaultFollowUps
+  const draft = useBotGroupFollowUps(group?.hostId, roomId)
+  const followUps = props.followUps ?? draft.mode
   const [pendingPost, setPendingPost] = useState<BotGroupPendingPost | null>(null)
   const activeRef = useRef<PendingUploadControl | null>(null)
   const suppressNextSyntheticErrorRef = useRef(false)
@@ -132,6 +130,7 @@ export function useBotGroupComposerTransport(props: {
         return false
       }
     }
+    draft.accepted()
     onSent(message)
     onError(null)
     return true

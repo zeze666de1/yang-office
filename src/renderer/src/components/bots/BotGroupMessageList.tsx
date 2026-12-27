@@ -7,8 +7,11 @@ import {
   useLayoutEffect,
   useRef
 } from 'react'
-import { defaultRangeExtractor, elementScroll, type Range } from '@tanstack/react-virtual'
-import { useWindowedVirtualizer } from '@/lib/list-interaction/use-windowed-command-virtualizer'
+import { elementScroll, type Range } from '@tanstack/react-virtual'
+import {
+  rangeWithActiveIndex,
+  useWindowedVirtualizer
+} from '@/lib/list-interaction/use-windowed-command-virtualizer'
 import type { ProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
 import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-group'
 import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
@@ -27,6 +30,7 @@ import { BotGroupRemoteAsk } from './BotGroupRemoteAsk'
 
 const BOT_GROUP_WINDOW_OVERSCAN = 6
 export const BotGroupOwnerTextContext = createContext<UserTextDetails | undefined>(undefined)
+export type BotGroupOwnerRow = { post: BotGroupMessage; row: NativeChatMessage }
 
 type TimelineMessage = BotGroupMessage & { detached?: true }
 type BotGroupReadingAnchor =
@@ -43,17 +47,18 @@ export function BotGroupMessageList({
   tabId,
   isVisible,
   findActive,
+  revealIndex = -1,
   scrollRef,
   programmaticScrollMarks,
   readerAtEnd,
   leaveEnd,
   ownerRows,
+  renderOwnerAction,
   roomContext,
   fileContexts,
   roomLinks,
   roomRows,
   sessions,
-  onStop,
   onReply,
   scrollMessageToTop
 }: {
@@ -64,17 +69,18 @@ export function BotGroupMessageList({
   tabId: string
   isVisible: boolean
   findActive: boolean
+  revealIndex?: number
   scrollRef: React.RefObject<HTMLDivElement | null>
   programmaticScrollMarks: ProgrammaticScrollMarks
   readerAtEnd: () => boolean
   leaveEnd: () => void
-  ownerRows: ReadonlyMap<string, NativeChatMessage>
+  ownerRows: ReadonlyMap<string, BotGroupOwnerRow>
+  renderOwnerAction?: (post: BotGroupMessage) => React.ReactNode
   roomContext: BotGroupFileContext | null
   fileContexts: ReadonlyMap<string, BotGroupFileContext>
   roomLinks: BotGroupRoomLinks
   roomRows: BotGroupTranscriptRows
   sessions: ReadonlyMap<string, BotGroupSession>
-  onStop: (botId?: string) => void
   onReply: (botId: string) => void
   scrollMessageToTop: (row: HTMLElement, edge?: 'start' | 'end', inset?: number) => void
 }): React.JSX.Element {
@@ -102,8 +108,8 @@ export function BotGroupMessageList({
     (range: Range) =>
       findActive
         ? Array.from({ length: range.count }, (_, index) => index)
-        : defaultRangeExtractor(range),
-    [findActive]
+        : rangeWithActiveIndex(range, revealIndex),
+    [findActive, revealIndex]
   )
   const restoredAnchorKeyRef = useRef<string | null>(null)
   const { virtualizer, virtualItems, totalSize } = useWindowedVirtualizer(
@@ -201,6 +207,11 @@ export function BotGroupMessageList({
     if (restoredAnchorRef.current || !isVisible || messages.length === 0) {
       return
     }
+    // Consume the old anchor before attachment, even if the requested row mounts later.
+    if (revealIndex >= 0 && revealIndex < messages.length) {
+      restoredAnchorRef.current = true
+      return
+    }
     const element = scrollRef.current
     if (!attachedScrollElement || !element) {
       return
@@ -231,6 +242,7 @@ export function BotGroupMessageList({
     messages,
     programmaticScrollMarks,
     readingAnchorMemory.saved,
+    revealIndex,
     scrollMargin,
     scrollRef,
     virtualizer
@@ -252,6 +264,8 @@ export function BotGroupMessageList({
           return null
         }
         const previousEnd = virtualItems[position - 1]?.end ?? scrollMargin
+        const owner =
+          !message.detached && message.author.kind === 'owner' && ownerRows.get(message.id)
         return (
           <Fragment key={item.key}>
             <div aria-hidden style={{ height: Math.max(0, item.start - previousEnd) }} />
@@ -263,9 +277,9 @@ export function BotGroupMessageList({
                     : 'space-y-5 empty:hidden'
                 }
               >
-                {message.detached ? null : ownerRows.has(message.id) ? (
+                {message.detached ? null : owner ? (
                   <MessageRow
-                    message={ownerRows.get(message.id)!}
+                    message={owner.row}
                     expandSignal={false}
                     structuredAttachments
                     userTextDetails={
@@ -277,6 +291,7 @@ export function BotGroupMessageList({
                 ) : message.fromItems && message.turns.length === 1 ? null : (
                   <BotGroupPeerRequestLine message={message} />
                 )}
+                {owner && !owner.post.automationRun && renderOwnerAction?.(owner.post)}
                 {message.turns.map((turn) => (
                   <BotGroupTurn
                     key={turn.operationId}
@@ -292,7 +307,6 @@ export function BotGroupMessageList({
                     roomLinks={roomLinks}
                     roomRows={roomRows}
                     session={sessions.get(turn.sessionId)}
-                    onStop={onStop}
                     onReply={onReply}
                     scrollMessageToTop={scrollMessageToTop}
                   />

@@ -17,11 +17,14 @@ const reader = `
 const fs = require('node:fs')
 const { moduleUrl, root, project, vaultId, privacy, query, hit, projects,noteIds,verify,methods,methodVersions,cacheable,previous } = JSON.parse(fs.readFileSync(0,'utf8'))
 ${publicationReader}
-function reusable(d){
- return ['active','accepted','current'].includes(d.status) &&
-   ['experience_pattern','long_term_memory','preference','standard_operating_procedure','method','guideline'].includes(d.type) &&
+function current(d){
+ return (!d.status||['active','accepted','current'].includes(d.status)) &&
    (!d.temporal_status||d.temporal_status==='current') &&
-   !d.owner_only && !d.local_only &&
+   d.source_online!==false && d.coverage_status!=='stale_offline' && !d.owner_only && !d.local_only
+}
+function reusable(d){
+ return current(d) && !!d.status &&
+   ['experience_pattern','long_term_memory','preference','standard_operating_procedure','method','guideline'].includes(d.type) &&
    !/owner.only|local.only|restricted|private|personal|profile|受限|隐私|个人|私人|人物|画像|客史|名单|密码|密钥|联系方式|身份证|手机号码|1[3-9][0-9]{9}|@|https?:/i.test([d.note_id,d.relative_path,d.title,d.body_text].join('/'))
 }
 async function run() {
@@ -31,7 +34,7 @@ async function run() {
   if(methods){
     const matches=[]
     for(const s of methods.sources){
-      const eligible=index.documents.filter(d=>d.vault_id===s.vaultId && d.source_online!==false && d.coverage_status!=='stale_offline' &&
+      const eligible=index.documents.filter(d=>d.vault_id===s.vaultId &&
         (d.privacy==='public'||(s.privacy==='internal'&&d.privacy==='internal'&&['internal','restricted','strict'].includes(index.privacy_default))) &&
         (s.noteIds?s.noteIds.includes(d.note_id):d.project===s.project) &&
         (!s.methodVersions||s.methodVersions[d.note_id]===d.content_hash) &&
@@ -50,8 +53,8 @@ async function run() {
     }
     return matches
   }
-  const documents = index.documents.filter(d=>d.source_online!==false && d.coverage_status!=='stale_offline' &&
-    !d.owner_only && !d.local_only && (!methodVersions||(reusable(d)&&methodVersions[d.note_id]===d.content_hash)) &&
+  const documents = index.documents.filter(d=>
+    (methodVersions?reusable(d)&&methodVersions[d.note_id]===d.content_hash:current(d)) &&
     (noteIds?noteIds.includes(d.note_id):projects||d.project===project) && d.vault_id===vaultId &&
     (d.privacy==='public'||(internal && d.privacy==='internal')))
   if (projects) return Array.from(new Set(documents.map(d=>d.project).filter(p=>typeof p==='string'&&p.trim()&&p.length<=256))).sort()

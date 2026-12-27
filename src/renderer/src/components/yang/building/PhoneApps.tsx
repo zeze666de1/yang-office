@@ -2,10 +2,16 @@ import { useState } from 'react'
 import { appStoreActions } from '@/store/actions'
 import { GameArt, type GameArtName } from '../illustration'
 import { Key } from '../cube/Keys'
+import { LeisureControl } from '../engines/Leisure'
+import { openChange, openLayout } from '../studio'
 import type { Cube } from '../cube/navigation'
 import type { Action } from './places'
 
-type App = readonly [Action | 'schedule' | 'settings', string, GameArtName]
+type App = readonly [
+  Action | 'schedule' | 'settings' | 'layout' | 'closet' | 'idea',
+  string,
+  GameArtName
+]
 const apps = [
   ['projects', '项目大厅', 'project'],
   ['people', '摇人办', 'department'],
@@ -13,6 +19,9 @@ const apps = [
   ['art', '画张图', 'design'],
   ['knowledge', '翻档案', 'book'],
   ['growth', '工牌册', 'people'],
+  ['closet', '造型室', 'wand'],
+  ['layout', '布置房间', 'build'],
+  ['idea', '我有想法', 'pen'],
   ['discovery', '今日捡宝', 'spark'],
   ['gear', '装技能', 'gear'],
   ['wiring', '接插件', 'tool'],
@@ -56,7 +65,15 @@ export function PhoneApps({
 }: Pick<Cube, 'go' | 'places' | 'visit' | 'close'>) {
   const [walk, change] = useState(false)
   const launch = (act: App[0]) => {
-    if (act === 'schedule') {
+    if (act === 'layout') {
+      close()
+      openLayout()
+    } else if (act === 'closet') {
+      go('growth', { subject: 'closet' })
+    } else if (act === 'idea') {
+      close()
+      openChange({ kind: 'software', id: 'yang-office', label: '杨氏楼' }, { intent: 'make' })
+    } else if (act === 'schedule') {
       close()
       appStoreActions.openAutomationsPage()
     } else if (act === 'settings') {
@@ -120,16 +137,19 @@ export function PhoneApps({
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-3 gap-1">
-          {apps.map(([act, label, icon]) => (
-            <button type="button" className={tile} key={act} onClick={() => launch(act)}>
-              <span className="ga-slot p-1.5">
-                <GameArt name={icon} size={38} />
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
+        <>
+          <LeisureControl compact />
+          <div className="grid grid-cols-3 gap-1">
+            {apps.map(([act, label, icon]) => (
+              <button type="button" className={tile} key={act} onClick={() => launch(act)}>
+                <span className="ga-slot p-1.5">
+                  <GameArt name={icon} size={38} />
+                </span>
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
     </>
   )

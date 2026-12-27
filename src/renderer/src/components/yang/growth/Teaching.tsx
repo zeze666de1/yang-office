@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { findBotGroupRoom } from '../../../../../shared/bots/bot-group'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
+import { header } from '../../../../../shared/yang-knowledge/context'
 import { handoffCopies } from '../building/stations/editions'
-import { updateDesk } from '../chat/inbox-store'
-import { prepareGroupDraft } from '../company/project-draft'
+import { confirmVersion, draftReady, prepareLessonDraft, useAction } from './lesson-actions'
 import { useCompany, type Company } from '../company/roster'
 import { References, Replies } from './LessonReceipts'
 import { GameArt } from '../illustration'
@@ -15,6 +14,8 @@ import { getKnowledgeContext, type KnowledgeContext } from '../knowledge/context
 import { Picker } from '../knowledge/Picker'
 import { directDraft } from '../workshop/commission'
 import { lessonOrder, practice, reflection, roomsFor, teaching, type Seat } from './lesson'
+import { useLessonRooms } from './use-lesson-rooms'
+import { PendingLessons } from './PendingLessons'
 
 export type LessonLinks = {
   onPerson: (id: string) => void
@@ -25,54 +26,6 @@ export type LessonLinks = {
   onDelivery?: (room: string, item: string) => void
 }
 type Props = LessonLinks & { row: Delivery }
-
-function useAction() {
-  const pending = useRef<AbortController | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [problem, report] = useState('')
-  useEffect(() => () => pending.current?.abort(), [])
-  async function run(job: (signal: AbortSignal) => Promise<void>) {
-    if (pending.current) {
-      return
-    }
-    const controller = new AbortController()
-    pending.current = controller
-    report('')
-    setBusy(true)
-    try {
-      await job(controller.signal)
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        report(error instanceof Error ? error.message : '未完成，请回到原会话核对。')
-      }
-    }
-    pending.current = null
-    if (!controller.signal.aborted) {
-      setBusy(false)
-    }
-  }
-  return { busy, run, problem }
-}
-
-async function confirmVersion(row: Delivery, signal: AbortSignal) {
-  const rows = await updateDesk({ action: 'list' })
-  signal.throwIfAborted()
-  const found = rows.find((r) => r.id === row.id)
-  if (
-    !found ||
-    found.person !== row.person ||
-    found.room !== row.room ||
-    found.operation !== row.operation ||
-    found.adopted !== row.adopted ||
-    found.filename !== row.filename
-  ) {
-    throw new Error('作品或采用情况刚有变化，请重新核对这一版。')
-  }
-}
-
-function draftReady() {
-  toast.success('已放入原生草稿。核对收件人和内容后再发送。')
-}
 
 function TryOut({
   seat,
@@ -85,6 +38,8 @@ function TryOut({
   const [subject, setSubject] = useState('')
   const [method, setMethod] = useState('')
   const [source, setSource] = useState<KnowledgeContext>()
+  const [include, setInclude] = useState(true)
+  const [only, choose] = useState<string>()
   const { run, busy, problem } = useAction()
   const learner = company.bots.find((b) => b.id === seat.personId)
   const available = !!learner && !learner.paused && !seat.archived
@@ -101,13 +56,25 @@ function TryOut({
     return context
   }
   async function write(signal: AbortSignal) {
-    await confirmVersion(row, signal)
-    if (source?.text && (await read(signal)).text !== source.text) {
+    const context = include ? await read(signal) : undefined
+    if (include && only && !context?.text.split('\n').slice(1).includes(only)) {
+      setSource(context)
+      throw new Error('选定的做法已变化或不可用，请重新选择。没有改用其他引用。')
+    }
+    if (!only && source && context?.text !== source.text) {
       setSource(undefined)
       throw new Error('新项目的资料刚有变化。请重新取用核对。')
     }
-    const body = practice(row, seat, subject, method, source?.text ?? '')
-    await prepareGroupDraft(lessonOrder(company, seat, body), signal)
+    setSource(context)
+    const single = include && !!only
+    const body = practice(
+      row,
+      seat,
+      subject,
+      method,
+      single ? `${header}\n${only}` : (context?.text ?? '')
+    )
+    await prepareLessonDraft(row, seat, lessonOrder(company, seat, body), signal, single)
     signal.throwIfAborted()
     draftReady()
     onProject(seat.roomId)
@@ -147,10 +114,22 @@ function TryOut({
               size="xs"
               variant="outline"
               disabled={busy}
-              onClick={() => void run(async (signal) => setSource(await read(signal)))}
+              aria-pressed={include}
+              onClick={() => {
+                setInclude(!include)
+                setSource(undefined)
+              }}
             >
               <GameArt name="book" size={16} />
-              取新项目资料
+              {include ? '按新项目偏好附引用 · 开' : '本次不附引用'}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={busy || !include}
+              onClick={() => void run(async (signal) => setSource(await read(signal)))}
+            >
+              预览引用
             </Button>
             {onKnowledge && (
               <Button
@@ -159,24 +138,43 @@ function TryOut({
                 disabled={busy}
                 onClick={() => onKnowledge(seat.personId, seat.roomId)}
               >
-                管来源
+                管来源和自动引用
               </Button>
             )}
           </div>
+          {include && only && (
+            <div className="flex flex-wrap items-center gap-1">
+              <strong>
+                {!source
+                  ? '已选一条，填入前会重新核对'
+                  : source.text.split('\n').slice(1).includes(only)
+                    ? '只附选定的一条'
+                    : '原选择已不可用，请重新选择'}
+              </strong>
+              <Button size="xs" variant="link" disabled={busy} onClick={() => choose(undefined)}>
+                恢复全部引用
+              </Button>
+            </div>
+          )}
           {source && (
             <div className="rounded-lg bg-muted p-2">
               {source.text ? (
                 <>
-                  <strong>随草稿附上 · {source.references.length} 条</strong>
+                  <strong>
+                    {only ? '可选引用' : '随草稿附上'} · {source.references.length} 条
+                  </strong>
                   <Button
                     size="xs"
                     variant="link"
                     disabled={busy}
-                    onClick={() => setSource(undefined)}
+                    onClick={() => {
+                      setInclude(false)
+                      setSource(undefined)
+                    }}
                   >
                     撤下
                   </Button>
-                  <References source={source} />
+                  <References source={source} only={only} choose={busy ? undefined : choose} />
                 </>
               ) : (
                 '没查到可用资料。可以手填通用做法。'
@@ -190,7 +188,7 @@ function TryOut({
           <Button
             size="sm"
             surface="office"
-            disabled={busy || !(method.trim() || source?.text)}
+            disabled={busy || !(method.trim() || source?.text || (include && subject.trim()))}
             onClick={() => void run(write)}
           >
             <GameArt name="chat" size={18} />
@@ -225,9 +223,9 @@ export function Teaching(props: Props) {
     original && roomsFor([original], directory, row.person).find((r) => r.roomId === row.room)
   const ready = company.state === 'ready' && !company.problem && company.groupsLoaded
   const mentor = ready && author && !author.paused && owner?.seated
-  const learners = people.filter((p) => p.id !== row.person)
+  const learners = people
   const other = learners.find((p) => p.id === student)
-  const rooms = original && other ? roomsFor(groups, directory, other.id, original) : []
+  const rooms = useLessonRooms(company, original, other?.id)
   const selected = rooms.find((r) => r.roomId === target)
   async function ask(signal: AbortSignal) {
     if (!author || !mentor) {
@@ -243,10 +241,10 @@ export function Teaching(props: Props) {
     if (!home || !mentor) {
       return
     }
-    await confirmVersion(row, signal)
     const [reference] = await handoffCopies(home.roomId, [row])
     signal.throwIfAborted()
-    await prepareGroupDraft(lessonOrder(company, home, teaching(row, home, reference)), signal)
+    const order = lessonOrder(company, home, teaching(row, home, reference))
+    await prepareLessonDraft(row, home, order, signal)
     signal.throwIfAborted()
     draftReady()
     onProject(home.roomId)
@@ -293,6 +291,7 @@ export function Teaching(props: Props) {
           {problem}
         </p>
       )}
+      {ready && <PendingLessons key={row.id} row={row} company={company} onProject={onProject} />}
       {!ready ? (
         <p>
           {company.state === 'loading' || !company.groupsLoaded
@@ -309,11 +308,15 @@ export function Teaching(props: Props) {
           )}
           <div className="flex items-center gap-1 pt-1">
             <GameArt name="people" size={22} />
-            <strong>带新人 · 换个项目试</strong>
+            <strong>自己再用或教同事 · 换个项目试</strong>
           </div>
+          <p className="text-muted-foreground">
+            {row.adopted == null ? '这份留版目前未采用。' : '采用留版不会把原稿写进知识库。'}
+            下次项目交办按经办人和话题设置查找获准的方法。撤销采用不会撤销原库授权。
+          </p>
           {!learners.length ? (
             <p>
-              还没有其他同事。
+              暂无在岗员工。
               {props.onCompany && (
                 <Button size="xs" variant="link" onClick={() => props.onCompany?.()}>
                   请人入职
@@ -333,6 +336,7 @@ export function Teaching(props: Props) {
                   id: p.id,
                   name: [
                     p.name,
+                    p.id === row.person ? '本人再用' : '',
                     p.department,
                     p.profile.employment === 'temporary' ? '临时' : '',
                     learners.some((q) => q.id !== p.id && q.name === p.name) ? p.id : ''

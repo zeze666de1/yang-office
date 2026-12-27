@@ -5,7 +5,7 @@ import {
   type WorkspaceIdentity
 } from '../../shared/window-ownership/window-claims'
 import { installBotWindowTitleNeedsYouSync } from './bot-window-title-needs-you'
-import { mainI18n, translateMain } from '../i18n/main-i18n'
+import { mainI18n } from '../i18n/main-i18n'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { mainProcessState } from '../startup/main-process-state'
 import { appWindowByKey, fullAppWindows, onAppWindowsChanged } from './app-window-registry'
@@ -14,6 +14,7 @@ import { parsePaneKey } from '../../shared/workspace-layout/stable-pane-id'
 import {
   WindowTitleStatusCoordinator,
   classifyAgentPayloadTitleStatus,
+  formatFullWindowBaseTitle,
   formatWindowTitleWithStatus,
   shouldInvalidateWindowBaseTitles,
   type WindowTitleStatusLevel,
@@ -60,11 +61,6 @@ export function notifyWindowTitleAgentStatusEvent(
 export const clearWindowTitleAgentStatus = (paneKey: string): void =>
   activeCoordinator?.clearPaneStatus(paneKey)
 
-const formatFullWindowBaseTitle = (windowKey: string, ownedTitle: string): string =>
-  windowKey === MAIN_WINDOW_KEY || !ownedTitle || ownedTitle === windowKey
-    ? 'Orca'
-    : translateMain('menu.windowTitleFormat', '{{title}} — Orca', { title: ownedTitle })
-
 export function installWindowTitleStatusSync(runtime: OrcaRuntimeService): { dispose(): void } {
   const guardedTitleWindows = new WeakSet<BrowserWindow>()
   const preventHtmlTitleOverwrite = (window: BrowserWindow): void => {
@@ -81,7 +77,9 @@ export function installWindowTitleStatusSync(runtime: OrcaRuntimeService): { dis
     getBaseTitle: (windowKey) =>
       formatFullWindowBaseTitle(windowKey, runtime.windowOwnership.describeWindowTitle(windowKey)),
     getAllBaseTitles: () => {
-      const titles = new Map<string, string>([[MAIN_WINDOW_KEY, 'Orca']])
+      const titles = new Map<string, string>([
+        [MAIN_WINDOW_KEY, formatFullWindowBaseTitle(MAIN_WINDOW_KEY)]
+      ])
       for (const [windowKey, ownedTitle] of runtime.windowOwnership.describeAllWindowTitles()) {
         titles.set(windowKey, formatFullWindowBaseTitle(windowKey, ownedTitle))
       }

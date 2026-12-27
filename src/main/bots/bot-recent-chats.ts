@@ -4,9 +4,16 @@
 import { quietBotResultText } from '../../shared/bot-quiet-result'
 import type { BotAgent } from '../../shared/bot-types'
 import { BOT_CHAT_ID_PREFIX } from '../../shared/bots/bot-chat-row'
+import {
+  type BotGroup,
+  botGroupRoomMembers,
+  findBotGroupRoomOfSession,
+  isBotGroupMemberSession
+} from '../../shared/bots/bot-group'
 import { botAddressArgument } from '../../shared/bot-roster'
 import { fenceQuotedText, inlineUntrusted, quotedFor } from '../../shared/quoted-text-fence'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { createChatOrcaSessionIdResolver } from '../runtime/orchestration/addressing/session-lineage/canonical-orca-session-id'
 import { readBotChats } from '../runtime/rpc/methods/bots-chats'
 import { readSharedBotChatTreeParts } from './bot-chat-tree-host'
 import { BOT_ORCA_CLI } from './bot-preamble'
@@ -30,13 +37,35 @@ export type BotRecentChat = {
   self: boolean
 }
 
-/** The other chats a turn hears of, whoever it is for: newest first, within the window. */
+function recent(chat: BotRecentChat, now: number) {
+  return !chat.self && now - chat.lastActivityAt <= BOT_RECENT_CHATS.windowMs
+}
+
+/** Group turns may hear only this bot's current seats in this project, before the top-ten cut. */
 export function visibleBotRecentChats(
   chats: readonly BotRecentChat[],
-  now: number
+  now: number,
+  room?: { groups: readonly BotGroup[]; root: string; botId: string }
 ): BotRecentChat[] {
+  if (room) {
+    const found = findBotGroupRoomOfSession(room.groups, room.root)
+    if (!found) {
+      return []
+    }
+    // The history lookup also recognizes former seats, which grant no access here.
+    const seats = new Set(
+      botGroupRoomMembers(found.group)
+        .flat()
+        .filter((seat) => seat.botId === room.botId)
+        .map((seat) => seat.sessionId)
+    )
+    if (!seats.delete(room.root)) {
+      return []
+    }
+    chats = chats.filter((chat) => seats.has(chat.id))
+  }
   return chats
-    .filter((chat) => !chat.self && now - chat.lastActivityAt <= BOT_RECENT_CHATS.windowMs)
+    .filter((chat) => recent(chat, now))
     .toSorted((a, b) => b.lastActivityAt - a.lastActivityAt)
     .slice(0, BOT_RECENT_CHATS.max)
 }
@@ -105,14 +134,20 @@ export async function readBotRecentChats(
     workers: [],
     self: row.self
   }))
-  const shown = visibleBotRecentChats(candidates, now)
-  if (shown.length === 0) {
+  if (!candidates.some((chat) => recent(chat, now))) {
     return null
   }
-  // Only a chat that will be shown needs its workers; an unreadable tree shows none.
   const tree = await readSharedBotChatTreeParts(runtime, { botId })
     .then((parts) => parts.tree)
     .catch(() => null)
+  // Rows use /clear roots. Resolve membership after the asynchronous reads.
+  const root = rows.find((row) => row.self)?.id ?? createChatOrcaSessionIdResolver()(sessionId)
+  let room
+  if (isBotGroupMemberSession(root)) {
+    const { runtimeBotGroups } = await import('./bot-group-runtime')
+    room = { botId, root, groups: runtimeBotGroups(runtime).store.list() }
+  }
+  const shown = visibleBotRecentChats(candidates, now, room)
   const running = new Map(
     (tree?.chats ?? []).map((chat) => [chat.chatId, chat.running.map((worker) => worker.title)])
   )

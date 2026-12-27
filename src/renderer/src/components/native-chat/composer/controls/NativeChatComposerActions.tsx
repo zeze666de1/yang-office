@@ -131,6 +131,10 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   })
   // Like Enter, a typed draft sends while the agent works; Esc still stops.
   const stops = isWorking && !hasDraft
+  const roomStop =
+    stops && roomReplies
+      ? t('bots.groups.stopRoom', 'Stop everyone in this topic, including queued work')
+      : undefined
   const handleCriticalAction = (event: React.MouseEvent<HTMLButtonElement>): void => {
     // Ignore a double-click’s second press after Send becomes Stop so it cannot cancel the newly started turn.
     if (event.detail > 1) {
@@ -194,12 +198,13 @@ export const NativeChatComposerActions = memo(function NativeChatComposerActions
   ) : (
     <NativeChatComposerPrimaryButton
       data-native-chat-critical-action={stops ? 'stop' : undefined}
+      title={roomStop}
       focusComposer={focusComposer}
       aria-label={
         stops
           ? isStopping
             ? t('components.native-chat.status.stopping', 'Stopping…')
-            : t('components.native-chat.stop', 'Stop the agent')
+            : (roomStop ?? t('components.native-chat.stop', 'Stop the agent'))
           : (sendReason ?? t('components.native-chat.composer.send', 'Send'))
       }
       disabled={sendDisabled || (stops && isStopping)}

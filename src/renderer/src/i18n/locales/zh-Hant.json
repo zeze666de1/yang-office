@@ -7,6 +7,43 @@
       "manual": "請從 GitHub 發行頁面下載新版安裝程式。應用程式不會自動下載或安裝更新。",
       "open": "開啟發行頁面",
       "restart": "重新啟動楊氏集團"
+    },
+    "art": {
+      "menu": "畫圖和改圖",
+      "hint": "先填草稿，能否產生圖片取決於目前的引擎",
+      "create": "畫張新圖",
+      "noImages": "目前的對話不支援附圖",
+      "edit": "修改已附的圖",
+      "attach": "附圖改圖"
+    },
+    "notices": {
+      "approval": "{{name}} 想請你確認一件事",
+      "question": "{{name}} 有個問題等你回覆",
+      "respond": "立即回覆",
+      "delivery": "{{author}} 交了「{{filename}}」",
+      "colleague": "同事",
+      "viewDelivery": "取件",
+      "groupQuestion": "{{name}} 在群組裡等你回覆",
+      "viewMessage": "看原話",
+      "backToGroup": "回群組",
+      "report": "今日發現到了 · 本機原稿",
+      "backToOfficeGroup": "回總辦群組",
+      "discovery": "去撿寶臺",
+      "directoryUnavailable": "無法還原部門名冊，仍可在工作臺查看員工。"
+    },
+    "chat": {
+      "answerUnconfirmed": "回覆尚未確認，請在原卡片核對答覆。"
+    },
+    "work": {
+      "backToItem": "回到原件",
+      "itemTitle": "回到原件 · {{label}} · 第 {{revision}} 版",
+      "assignmentChanged": "原交辦內容有變，請重新查看這則訊息。",
+      "itemUnavailable": "原件已收起或與當時的紀錄不符，已開啟原工單。",
+      "recordChanged": "目前的公司或工單紀錄已變更，請回原群組核對。"
+    },
+    "lessons": {
+      "changed": "帶教原件、採用狀態或工位已變更。請回工牌撤下舊草稿，重新核對。",
+      "referenceChanged": "原知識庫的引用已變更或撤回。請回工牌撤下舊草稿，再選用現行方法。"
     }
   },
   "agentLaunch": {
@@ -3400,8 +3437,7 @@
     "mainWindow": "主視窗",
     "moveWorkspaceToNewWindow": "將工作區移至新視窗",
     "moveTabToNewWindow": "將分頁移至新視窗",
-    "moveBackToMainWindow": "移回主視窗",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "移回主視窗"
   },
   "tray": {
     "openOrca": "開啟 Orca",
@@ -32890,7 +32926,6 @@
       "saving": "儲存中…",
       "allBots": "所有機器人",
       "onlyWhenMentioned": "僅在被提及時",
-      "stopValue": "停止 {{value0}}",
       "replyToValue": "回覆 {{value0}}",
       "manageMembersMenu": "管理成員…",
       "removingDefault": "移除 {{name}} 會將「回覆」改為「僅在被提及時」。",

@@ -7,7 +7,7 @@ export function bindBotGroupPeerMail(
 ): void {
   this.db
     .prepare(
-      'INSERT OR IGNORE INTO bot_group_peer_mail_operations(message_id, operation_id) VALUES (?, ?)'
+      'INSERT OR IGNORE INTO bot_group_peer_mail_operations(message_id, operation_id) SELECT ?, operation_id FROM active_bot_group_operations WHERE operation_id = ?'
     )
     .run(messageId, operationId)
 }
@@ -17,7 +17,33 @@ export function getBotGroupPeerMailOperation(
   messageId: string
 ): string | null {
   const row = this.db
-    .prepare('SELECT operation_id FROM bot_group_peer_mail_operations WHERE message_id = ?')
+    .prepare(
+      'SELECT operation_id FROM bot_group_peer_mail_operations p JOIN active_bot_group_operations USING(operation_id) WHERE p.message_id = ?'
+    )
     .get(messageId)
+  return row ? String(row.operation_id) : null
+}
+
+export function bindBotGroupWorker(
+  this: OrchestrationDbConnection,
+  dispatchId: string,
+  operationId: string
+): void {
+  this.db
+    .prepare(
+      'INSERT OR IGNORE INTO bot_group_worker_operations(dispatch_id, operation_id) SELECT ?, operation_id FROM active_bot_group_operations WHERE operation_id = ?'
+    )
+    .run(dispatchId, operationId)
+}
+
+export function getBotGroupWorkerOperation(
+  this: OrchestrationDbConnection,
+  dispatchId: string
+): string | null {
+  const row = this.db
+    .prepare(
+      'SELECT operation_id FROM bot_group_worker_operations JOIN active_bot_group_operations USING(operation_id) WHERE dispatch_id = ?'
+    )
+    .get(dispatchId)
   return row ? String(row.operation_id) : null
 }

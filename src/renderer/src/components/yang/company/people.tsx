@@ -1,10 +1,15 @@
+import { badgeName } from './badges'
 import { DepartmentEditor } from './departments'
 import { useState } from 'react'
 import { ArrowLeft, Building2, Contact, MessageCircle, UserPlus } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { openInOffice } from '../building/route'
+import { GameArt } from '../illustration'
 import { BotAvatar } from '@/components/bots/BotAvatar'
-import { LazyNewBotDialog } from '@/components/bots/lazy-bot-dialogs'
+import { BotFaceContext } from '@/components/bots/bot-face-context'
+import { useIdentityFaces } from './identity-faces'
+import { OfficeHire } from './office-hire'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import {
   isReleased,
@@ -37,7 +42,8 @@ function CardEditor({
   report
 }: Route & { person: Person; close: () => void }) {
   const [original] = useState(company.directory)
-  const [card, setCard] = useState(person.profile)
+  const [initial] = useState(person.profile)
+  const [card, setCard] = useState(initial)
   const [error, setError] = useState<string | null>(null)
   const bot = company.bots.find((b) => b.id === person.id)
   const projects = company.groups.filter((g) => g.members.some((m) => m.botId === person.id))
@@ -56,7 +62,7 @@ function CardEditor({
           <ArrowLeft /> 名册
         </Button>
         {bot && <BotAvatar bot={bot} />}
-        <h3 className={heading}>{bot?.name}</h3>
+        <h3 className={heading}>{badgeName(person)}</h3>
         <Button size="sm" variant="outline" onClick={() => onPerson(person.id)}>
           <MessageCircle /> 私聊
         </Button>
@@ -105,7 +111,7 @@ function CardEditor({
       </div>
       <p className={hint}>
         项目交办可用工牌名，原生群点名仍用「{bot?.name}
-        」。调岗和转正保留原身份、会话与工作记录，不改变权限。
+        」。调岗、转正或退回临时岗都保留原身份、会话与工作记录，不改变权限。
       </p>
       {card.employment === 'temporary' && (
         <p className={hint}>
@@ -120,8 +126,20 @@ function CardEditor({
       <Button size="sm" onClick={save} disabled={Boolean(company.problem)}>
         {person.profile.employment === 'temporary' && card.employment === 'regular'
           ? '确认转正'
-          : '保存工牌'}
+          : person.profile.employment === 'regular' && card.employment === 'temporary'
+            ? '确认退回临时岗'
+            : '保存工牌'}
       </Button>
+      {card === initial && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => openInOffice({ desk: 'growth', personId: person.id, subject: 'closet' })}
+        >
+          <GameArt name="wand" size={22} />
+          去造型室
+        </Button>
+      )}
       <div className="space-y-2 border-t pt-3">
         <h4 className={heading}>参与的项目群</h4>
         {projects.map((g) => (
@@ -153,6 +171,15 @@ function CardEditor({
 }
 
 export function People(props: Route) {
+  const faces = useIdentityFaces(props.company.directory, props.company.bots)
+  return (
+    <BotFaceContext.Provider value={faces}>
+      <Roster {...props} />
+    </BotFaceContext.Provider>
+  )
+}
+
+function Roster(props: Route) {
   const { company, onPerson } = props
   const [mode, setMode] = useState<'list' | 'hire' | 'departments'>('list')
   const [editing, setEditing] = useState<string | null>(props.personId ?? null)
@@ -172,7 +199,7 @@ export function People(props: Route) {
   const visible = people.filter(
     (p, i) =>
       (filter === '*' || (p.profile.departmentId ?? '-') === filter) &&
-      normalized([p.name, p.department, bots[i].name].join(' ')).includes(normalized(query))
+      normalized([badgeName(p), p.department, bots[i].name].join(' ')).includes(normalized(query))
   )
   if (person) {
     return (
@@ -296,7 +323,7 @@ export function People(props: Route) {
                     <BotAvatar bot={bot} className="size-8 shrink-0" />
                     <span className="grid min-w-0 gap-0.5">
                       <strong className="truncate font-medium">
-                        {p.name}
+                        {badgeName(p)}
                         {bot.paused ? ' · 已暂停' : ''}
                       </strong>
                       <span className={hint}>
@@ -326,8 +353,8 @@ export function People(props: Route) {
         </>
       )}
       {hire && (
-        <LazyNewBotDialog
-          open
+        <OfficeHire
+          temporary={hire.temporary}
           hosts={[LOCAL_EXECUTION_HOST_ID]}
           initialName={hire.name}
           initialPurpose={hire.purpose}

@@ -208,11 +208,11 @@
     width: 32px;
   }
 }
-.yp-room button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter, .yp-hit, .yp-object) {
+/* Keep overlapping actors and props hittable at the edges throughout a press. */
+.yp-room button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter) {
   transition: scale 110ms ease-out;
 }
-.yp-room
-  button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter, .yp-hit, .yp-object):active {
+.yp-room button:is(.yp-name, .yp-door, .yp-letter, .yp-envelope, .yp-banter):active {
   scale: 0.94;
 }
 .yp-room .yp-object:is(:active, [data-active='true']) .yp-icon {

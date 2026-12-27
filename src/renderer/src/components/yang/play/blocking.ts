@@ -1,5 +1,6 @@
 import { stateOf } from '../scene/layout'
 import { distance } from './floor'
+import { guestPose } from './reception'
 import type { Room } from './room'
 import type { Foot, PlayPerson } from './types'
 import type { Actor } from './cast'
@@ -128,6 +129,7 @@ export function choreograph(room: Room) {
   for (const [id, actor] of room.people) {
     actor.partner = undefined
     actor.gesture = undefined
+    actor.visitPose = guestPose(room, actor)
     if (id === room.target) {
       if (
         receiving &&

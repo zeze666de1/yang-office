@@ -56,7 +56,7 @@ export function FloorStrip({ floor, here, selected, detail, choose, children }: 
         data-doors={doors.length}
         data-offices={offices || undefined}
       >
-        {children}
+        {doors.length ? children : <span className="self-center px-3">空楼层 · 可迁入办公室</span>}
       </div>
     </>
   )

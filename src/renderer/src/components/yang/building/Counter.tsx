@@ -1,8 +1,10 @@
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { badgeName } from '../company/badges'
 import { Button } from '@/components/ui/button'
 import { ChevronRight } from 'lucide-react'
 import { GameArt } from '../illustration'
 import { ChatRail } from './ChatRail'
+import { keepComposerClear } from '../skin/chat-notifications'
 import type { Company, OfficePerson } from '../company/roster'
 import type { Growth } from '../growth/use-growth'
 import GrowthPortrait from '../growth/Portrait'
@@ -32,6 +34,7 @@ type Props = {
   go: Navigate
   close: () => void
   update: (next: Destination) => void
+  onProjectRoom: (groupId: string) => void
 }
 export default function Counter({
   company,
@@ -41,7 +44,8 @@ export default function Counter({
   target,
   go,
   close,
-  update
+  update,
+  onProjectRoom
 }: Props) {
   const { desk, personId, projectId, direct, entry, itemId } = target
   if (!desk) {
@@ -96,7 +100,7 @@ export default function Counter({
                   <option value="">{desk === 'ledger' ? '全部员工' : '选择员工'}</option>
                   {roster.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {badgeName(p)}
                       {!p.name.includes(p.department) && ` · ${p.department}`}
                     </option>
                   ))}
@@ -177,7 +181,10 @@ export default function Counter({
             </Button>
           </header>
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          ref={desk === 'chat' ? keepComposerClear : undefined}
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        >
           {desk === 'chat' && (
             <Chat
               personId={direct ? personId : undefined}
@@ -202,10 +209,12 @@ export default function Counter({
               entry={entry}
               onPerson={person}
               onProject={group}
+              onProjectRoom={onProjectRoom}
             />
           )}
           {desk === 'growth' && (
             <GrowthPanel
+              closet={target.subject === 'closet'}
               people={people}
               growth={growth}
               personId={personId}
@@ -275,7 +284,7 @@ export default function Counter({
               onClick={() => profile(actor.id)}
             >
               <GrowthPortrait className="size-7" person={actor} growth={growth.get(actor.id)} />
-              <b className="truncate">{actor.name}</b>
+              <b className="truncate">{badgeName(actor)}</b>
               <ChevronRight className="size-4" />
             </button>
             <span className="min-w-0 flex-1 truncate text-muted-foreground">

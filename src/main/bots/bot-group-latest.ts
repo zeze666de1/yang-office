@@ -17,6 +17,8 @@ import { runtimeBotGroups, type BotGroupRuntime } from './bot-group-runtime'
 import { handOffGroupMentions } from './bot-group-mention-handoffs'
 import { settleContinuedGroupTurns } from './bot-group-continued-turns'
 import { botGroupRoomTakesOver } from './bot-group-follow-up-delivery'
+import { automaticSend, canResumeGroupPost } from './bot-group-continuation'
+import { turnGroupOperation } from './bot-group-turn-operation'
 
 const owners = new WeakMap<BotGroupRuntime, () => boolean>()
 const drains = new WeakMap<BotGroupRuntime, { retry: boolean; wakes: boolean }>()
@@ -173,9 +175,21 @@ async function settleReply(
       : null
   // A person post that joined a turn a person's post opened takes its reply from there on.
   const takesOver = botGroupRoomTakesOver(groups, { groupId, threadId })
-  const operationId = ended
-    ? botGroupTurnOperation(snapshot, ended.itemId, undefined, takesOver)
-    : null
+  const direct = ended ? botGroupTurnOperation(snapshot, ended.itemId, undefined, takesOver) : null
+  if (!direct || !ended || snapshot.sessionId !== sessionId) {
+    return
+  }
+  // A host continuation has a new send but no new room post. Resolve ownership separately
+  // from the rows: looking up the reply on the owner would read the interrupted turn again.
+  const resumed = automaticSend(snapshot, direct) && !groups.store.operationMessage(direct)
+  const operationId = resumed
+    ? await turnGroupOperation(
+        groups,
+        sessionId,
+        await (await requireStructuredHost(groups.runtime)).journalReads(sessionId),
+        ended.itemId
+      )
+    : direct
   // Found by its operation, however far back in the room its post is.
   const message = operationId ? groups.store.operationMessage(operationId) : null
   const turn = message?.turns.find(
@@ -183,23 +197,25 @@ async function settleReply(
   )
   if (
     !operationId ||
-    !ended ||
     !current(groups) ||
     !message ||
     !turn ||
+    turn.resumedBy ||
     message.groupId !== groupId ||
     message.threadId !== threadId ||
-    (restoring && !message.mailFollowUp)
+    (restoring && !message.mailFollowUp) ||
+    (resumed && !canResumeGroupPost(groups, message, turn))
   ) {
     return
   }
   const rawFinished = ended.completed
-    ? botGroupCompletedReply(
-        botGroupTurnItems(snapshot, operationId, turn.workerDispatchIds, takesOver)
-      )
+    ? botGroupCompletedReply(botGroupTurnItems(snapshot, direct, turn.workerDispatchIds, takesOver))
     : null
   // Guard quiet wakes so a NO_REPLY marker is never saved as visible reply text when rows age out.
   const finished = rawFinished && !isQuietBotResult(rawFinished.text) ? rawFinished : null
+  if (resumed && !finished) {
+    return
+  }
   const at = Math.max(1, finished?.completedAt ?? row?.observedAt ?? endedAt)
   const anchor =
     finished && message.mailFollowUp
@@ -231,6 +247,7 @@ async function settleReply(
     }
     const nextTurn = {
       ...currentTurn,
+      ...(resumed ? { resumedBy: direct } : {}),
       reply: nextReply,
       ...(ended.outcome !== undefined ? { outcome: ended.outcome } : {}),
       ...(ended.durationMs !== undefined ? { durationMs: ended.durationMs } : {})

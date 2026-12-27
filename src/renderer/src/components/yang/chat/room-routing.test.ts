@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest'
 import { addressedGroupDraft } from '@/components/bots/bot-group-room-tools'
+import { useAppStore } from '@/store'
 import type { BotGroup, BotGroupMessage } from '../../../../../shared/bots/bot-group'
 import { botGroupAudience } from '../../../../../shared/bots/bot-group-mentions'
 import { commitDirectory, currentDirectory } from '../company/directory-store'
@@ -9,7 +10,7 @@ import { getKnowledgeContext } from '../knowledge/context'
 import { addressedAnswer, officeRouting } from './room-routing'
 import { carryProjectStateThroughIdentityChange } from '../../../../../shared/project/catalog/project-identity-succession'
 import { projectHostSetupProjectionFromRepos } from '../../../../../shared/project/host-setup/project-host-setup-projection'
-import { localProjectLink, withRoomSources } from './room-sources'
+import { localProjectLink, projectRoomContext, withRoomSources } from './room-sources'
 
 vi.mock('../knowledge/context', () => ({ getKnowledgeContext: vi.fn() }))
 const members = [
@@ -71,7 +72,18 @@ const prior: BotGroupMessage = {
 function route() {
   return officeRouting(currentDirectory(), group, group.id, members)
 }
+
+it('builds explicit project-room directions without adding a second mention', () => {
+  const text = projectRoomContext({ id: group.id, name: '看稿 @设计' }, 'repo:hotel')
+  expect(text).toBe(
+    '项目房：看稿 ＠设计（groupId=team）\n关联项目：repo:hotel\n项目委托板和项目现场是房间入口，仅供定位。'
+  )
+  expect(text).not.toContain('@')
+})
+
 beforeEach(() => {
+  const activeOrcaProfileId = useAppStore.getState().activeOrcaProfileId
+  useAppStore.setState({ activeOrcaProfileId: 'local-routing-test' })
   const before = currentDirectory()
   vi.mocked(getKnowledgeContext).mockReset().mockResolvedValue({
     text: '引用里有 @小尺',
@@ -82,6 +94,7 @@ beforeEach(() => {
     if (currentDirectory() !== before) {
       commitDirectory(currentDirectory(), before)
     }
+    useAppStore.setState({ activeOrcaProfileId })
   }
 })
 it('matches the local intent against only the recipient and the original room', async () => {
@@ -147,11 +160,37 @@ it('attaches only ready local folders of the bound native project and keeps the 
     expect(body.match(/工坊/g)).toHaveLength(1)
     expect(body).not.toMatch(/remote|another|offline|ssh/)
     expect(botGroupAudience(body, group, members)).toEqual(['design'])
+    const projectBody = await withRoomSources({
+      ...request,
+      projectId: setup.projectId,
+      projectRoom: true
+    })
+    expect(projectBody).toContain('项目房：看稿（groupId=team）')
+    expect(projectBody).toContain('项目委托板')
+    expect(projectBody).toContain('项目现场')
+    expect(projectBody).not.toContain('设计工位')
+    const checkIn = await withRoomSources({
+      ...request,
+      projectRoom: true,
+      addressed: '@小砚 核算签到胸牌',
+      intent: '核算签到胸牌'
+    })
+    expect(checkIn).toContain('核算签到胸牌')
+    expect(checkIn).not.toMatch(/先打开|核对设计工位/)
+    expect(botGroupAudience(checkIn, group, members)).toEqual(['design'])
+    const explicit = await withRoomSources({
+      ...request,
+      projectRoom: true,
+      addressed: '@小砚 核对设计工位',
+      intent: '核对设计工位'
+    })
+    expect(explicit.match(/核对设计工位/g)).toHaveLength(1)
+    expect(botGroupAudience(projectBody, group, members)).toEqual(['design'])
     const missing = await withRoomSources({ ...request, projectId: 'gone' })
     expect(missing).toContain('原项目未连接')
     expect(missing).not.toContain('工坊')
     expect(await withRoomSources(request)).not.toContain('项目目录')
-    expect(listHostSetups).toHaveBeenCalledTimes(2)
+    expect(listHostSetups).toHaveBeenCalledTimes(3)
   } finally {
     vi.unstubAllGlobals()
   }

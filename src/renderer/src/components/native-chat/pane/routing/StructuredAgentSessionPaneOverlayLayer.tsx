@@ -21,9 +21,7 @@ import { forgetChatLayer, reportChatLayerTabs } from './native-chat-closed-tab-r
 import { appStoreActions } from '@/store/actions'
 
 const NativeChatView = lazy(() => import('../../NativeChatView'))
-const BotGroupChat = lazy(() =>
-  import('../../../bots/BotGroupChat').then((module) => ({ default: module.BotGroupChat }))
-)
+const BotGroupChat = lazy(() => import('../../../yang/growth/WorkbenchGroupChat'))
 
 type StructuredAgentSessionTab = Tab & {
   contentType: 'agent-session'

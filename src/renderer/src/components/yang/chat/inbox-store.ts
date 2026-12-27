@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type {
   Delivery,
+  DeliveryBridge,
   DeliveryRequest,
   DeliverySource
 } from '../../../../../shared/yang-deliveries'
@@ -70,9 +71,13 @@ export function reportPrompt(sessionId: string, request: OfficeRequest | null) {
   update({ requests, pending })
 }
 
+export function isCurrentOfficeRequest(id: string) {
+  return state.requests.some((request) => request.id === id)
+}
+
 // An accepted answer stays locked through phone closure until its exact revision retires.
 export async function answerOnce(id: string, send: () => Promise<unknown>) {
-  if (state.pending.has(id) || !state.requests.some((r) => r.id === id)) {
+  if (state.pending.has(id) || !isCurrentOfficeRequest(id)) {
     return
   }
   update({ pending: new Set(state.pending).add(id) })
@@ -81,6 +86,10 @@ export async function answerOnce(id: string, send: () => Promise<unknown>) {
       throw new Error('原会话未确认答复，请核对后再试。')
     }
   } catch (error) {
+    // reportPrompt already released a retired card. Don't ask the user to retry its replacement.
+    if (!isCurrentOfficeRequest(id)) {
+      return
+    }
     const pending = new Set(state.pending)
     pending.delete(id)
     update({ pending })
@@ -106,13 +115,46 @@ export function onManualReceipt(listener: (source: DeliverySource) => void) {
   return () => receipts.delete(listener)
 }
 
+// Some hosts verify only active reuse records on list. For an otherwise unchecked
+// self-reference, the existing reference read verifies the exact copy without saving it.
+async function verifyMentions(deliveries: Delivery[], readCopy: DeliveryBridge) {
+  const checked = deliveries.slice()
+  for (const [index, row] of deliveries.entries()) {
+    if (
+      row.integrity ||
+      !row.sha256 ||
+      !row.relays?.some((r) => r.original && r.person === row.person)
+    ) {
+      continue
+    }
+    const [copy] = await readCopy({ action: 'reference', room: row.room, id: row.id }).catch(
+      () => []
+    )
+    if (
+      copy?.fileReference &&
+      copy.id === row.id &&
+      copy.room === row.room &&
+      copy.person === row.person &&
+      copy.filename === row.filename &&
+      copy.sha256 === row.sha256
+    ) {
+      checked[index] = { ...row, integrity: 'verified' }
+    }
+  }
+  return checked
+}
+
 export function updateDesk(request: DeliveryRequest) {
   const run = tail.then(async () => {
     if (!window.api.yangDeliveries) {
       throw new Error('请在桌面应用中取件。')
     }
-    const deliveries = await window.api.yangDeliveries(request)
+    if (request.action === 'directories') {
+      throw new Error('请单独核验目录。')
+    }
+    let deliveries = await window.api.yangDeliveries(request)
     if (request.action !== 'preview' && request.action !== 'reference') {
+      deliveries = await verifyMentions(deliveries, window.api.yangDeliveries)
       update({ deliveries, deskLoaded: true })
     }
     if (request.action === 'save' && request.userSelected) {

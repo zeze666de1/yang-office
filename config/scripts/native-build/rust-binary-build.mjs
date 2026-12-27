@@ -125,6 +125,15 @@ function hasInstalledMuslSysrootOnDisk(muslTarget) {
   return false
 }
 
+// Keep source diagnostics useful without embedding the builder's home or checkout.
+function windowsPathFlags(platform, root) {
+  if (platform !== 'win32' || process.env.YANG_OFFICE_WINDOWS_DISTRIBUTION !== '1') {
+    return []
+  }
+  const cargo = resolve(process.env.CARGO_HOME || join(homedir(), '.cargo'))
+  return [`--remap-path-prefix=${root}=/build`, `--remap-path-prefix=${cargo}=/cargo`]
+}
+
 function cargoRustflagsTag(targetTriple, platform, arch) {
   const effectiveTriple =
     targetTriple === 'host-musl'
@@ -194,7 +203,8 @@ export function rustBinaryFingerprint(
 ) {
   const deployTag = platform === 'darwin' ? `:macos=${MACOS_DEPLOYMENT_TARGET}` : ''
   const floorTag = platform === 'linux' ? `:glibc-floor=${glibcFloor}` : ''
-  const rustflagsTag = cargoRustflagsTag(targetTriple, platform, arch)
+  const rustflagsTag =
+    cargoRustflagsTag(targetTriple, platform, arch) + windowsPathFlags(platform, root).join('\x1f')
   const hash = createHash('sha256').update(
     `${platform}:${arch}:${targetTriple}${deployTag}${floorTag}${rustflagsTag}`
   )
@@ -368,6 +378,17 @@ export function buildRustBinary(
     targetDir,
     ...(buildTarget ? ['--target', buildTarget] : [])
   ]
+  const remaps = windowsPathFlags(platform, root)
+  if (remaps.length) {
+    // Global Rust flags take precedence over Cargo config. Otherwise extend the
+    // crate's MSVC settings, preserving static CRT and DLL search restrictions.
+    if (env.CARGO_ENCODED_RUSTFLAGS || env.RUSTFLAGS) {
+      const flags = env.CARGO_ENCODED_RUSTFLAGS || env.RUSTFLAGS.trim().split(/ +/).join('\x1f')
+      env.CARGO_ENCODED_RUSTFLAGS = [flags, ...remaps].join('\x1f')
+    } else {
+      args.push('--config', `target.'cfg(windows)'.rustflags=${JSON.stringify(remaps)}`)
+    }
+  }
   const res = spawnSync('cargo', args, { cwd: crateRoot, env, stdio: 'inherit' })
   if (res.status !== 0) {
     if (optional) {

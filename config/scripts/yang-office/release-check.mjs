@@ -146,6 +146,35 @@ function sourceCheck() {
   }
 }
 
+// Run the very same comparison against development output before spending time on NSIS.
+function rendererInputs(assets) {
+  const hashes = new Set(
+    readdirSync(assets)
+      .filter(rendererAsset)
+      .map((n) => digest(join(assets, n)))
+  )
+  const missing = []
+  let checked = 0
+  for (const dir of assetFolders) {
+    const art = join(project, 'resources/yang', dir)
+    if (!existsSync(art)) {
+      continue
+    }
+    const names = readdirSync(art, { recursive: true, encoding: 'utf8' })
+    for (const name of names.filter(rendererAsset)) {
+      // motor/NOTICE.txt identifies the old helmet as a source-only comparison.
+      if (dir === 'motor' && name === 'helmet.png') {
+        continue
+      }
+      checked++
+      if (!hashes.has(digest(join(art, name)))) {
+        missing.push(`${dir}/${name}`)
+      }
+    }
+  }
+  return { checked, missing }
+}
+
 export function verifyPackage(folder, commit) {
   const asar = require('@electron/asar')
   const resources = join(folder, 'resources')
@@ -176,32 +205,14 @@ export function verifyPackage(folder, commit) {
   )
   assert(
     !contents.some((s) =>
-      /(?:^|\/)(?:yang-office-import|\.env|\.git|private-map\.json)(?:\/|$)|\.private\.json$/.test(
+      /(?:^|\/)(?:yang-office-import|\.env|\.git|private-map\.json)(?:\/|$)|\.(?:private|yang)\.json$/i.test(
         s
       )
     ),
     'Unexpected private files'
   )
-  const assets = join(resources, 'app.asar.unpacked/out/renderer/assets')
-  const hashes = new Set(
-    readdirSync(assets)
-      .filter(rendererAsset)
-      .map((n) => digest(join(assets, n)))
-  )
-  for (const dir of assetFolders) {
-    const art = join(project, 'resources/yang', dir)
-    if (!existsSync(art)) {
-      continue
-    }
-    for (const name of readdirSync(art, { recursive: true }).filter(rendererAsset)) {
-      // motor/NOTICE.txt identifies the old helmet as a source-only comparison.
-      // The renderer imports helmet-ant.png and roadster.png from this folder.
-      if (dir === 'motor' && name === 'helmet.png') {
-        continue
-      }
-      assert(hashes.has(digest(join(art, name))), `Missing renderer input ${String(name)}`)
-    }
-  }
+  const { missing } = rendererInputs(join(resources, 'app.asar.unpacked/out/renderer/assets'))
+  assert.equal(missing.length, 0, `Missing renderer input ${missing.join(', ')}`)
   assert(
     !readdirSync(join(resources, 'licenses/yang-office'), { recursive: true }).some(rendererAsset),
     'Duplicate artwork in notices'
@@ -300,11 +311,19 @@ if (import.meta.main) {
       installer: { type: 'string' },
       target: { type: 'string' },
       'seven-zip': { type: 'string' },
+      'renderer-assets': { type: 'string' },
       unpacked: { type: 'string' }
     }
   })
   const source = sourceCheck()
-  if (values.unpacked) {
+  if (values['renderer-assets']) {
+    assert.equal(Object.keys(values).length, 1)
+    const inputs = rendererInputs(resolve(values['renderer-assets']))
+    console.log(JSON.stringify({ ...source, ...inputs }))
+    if (inputs.missing.length) {
+      process.exitCode = 1
+    }
+  } else if (values.unpacked) {
     assert.equal(Object.keys(values).length, 1)
     console.log(
       JSON.stringify({ ...source, asar: verifyPackage(resolve(values.unpacked), source.commit) })

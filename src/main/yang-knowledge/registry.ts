@@ -75,6 +75,11 @@ async function servers(context: NonNullable<ReturnType<typeof botContext>>): Pro
 
 export function createRegistry(root: string, store?: Store) {
   const path = join(root, 'yang-knowledge-managed.json')
+  // A restored binding can be byte-identical. Only fresh requests may use it.
+  let revision = 0
+  const restored = new Map<string, number>()
+  const key = (s: Target) => JSON.stringify([s.personId, s.projectId, s.id])
+  const generation = (s?: Target) => (s ? (restored.get(key(s)) ?? 0) : revision)
   const picks = new Map<
     string,
     { scope: KnowledgeScope; workspaceRoot: string; vaults: Choice[]; expires: number }
@@ -286,7 +291,10 @@ export function createRegistry(root: string, store?: Store) {
     if (!(await saveProfileFile(path, raw, text))) {
       throw new Error('Concurrent change')
     }
+    if (r.action === 'restore') {
+      restored.set(key({ ...scope, id: r.sourceId }), ++revision)
+    }
     return { action: 'saved' }
   }
-  return { load, manage }
+  return { load, manage, generation }
 }

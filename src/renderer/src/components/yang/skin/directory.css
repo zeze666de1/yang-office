@@ -1,3 +1,9 @@
+/* The lift already moves the camera on arrival. The map and its matching Radix scrim
+   can unmount on close without waiting for a backgrounded window's animation clock. */
+.yo-map[role='dialog'][data-state='closed'],
+[data-slot='dialog-overlay'][data-state='closed']:has(+ .yo-map[role='dialog']) {
+  animation-name: none;
+}
 .yo-map[role='dialog'] {
   --yt-night: color-mix(in srgb, var(--yang-ink) 92%, black);
   --yt-shadow: color-mix(in srgb, var(--yang-ink) 72%, black);

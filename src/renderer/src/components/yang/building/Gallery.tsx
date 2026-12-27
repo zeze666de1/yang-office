@@ -14,6 +14,8 @@ import { formatBytesOneDecimal } from '../../../../../shared/text/format-bytes'
 import { TextProof } from '../TextProof'
 import { DeliveryUse } from '../DeliveryUse'
 import { DeliveryVersion } from '../DeliveryVersion'
+import { ChangeButton } from '../studio'
+import { deliveryTarget } from '../studio/targets'
 import { ArtProof } from '../art/ArtProof'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
 import { usePicture } from './use-picture'
@@ -82,6 +84,7 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
         </Button>
         <TextProof row={row} />
         <ArtProof row={row} rows={rows} />
+        <ChangeButton target={deliveryTarget(row)} />
         <Button size="sm" variant="outline" onClick={() => go('growth', { personId: row.person })}>
           找作者
         </Button>

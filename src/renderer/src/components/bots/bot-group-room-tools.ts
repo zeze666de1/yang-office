@@ -13,8 +13,66 @@ export const NO_ROOM_OPTIONS: NativeChatStructuredComposerTransport['optionsSurf
   invokeAction: async () => ({ snapshot: [] })
 }
 
+export type MemberStop = {
+  botId: string
+  expectedMember: { sessionId: string; throughSequence: number }
+}
+
+function uniqueRoomMember(group: BotGroup, botId: string, sessionId: string) {
+  return group.members.filter((m) => m.botId === botId || m.sessionId === sessionId).length === 1
+}
+
+// A retained transcript can still belong to the previous topic. The same bot in two
+// topics has different sessions, even when neither transcript contains a post yet.
+export function roomQuestionSeats(group: BotGroup, activeRoom: BotGroup | undefined) {
+  if (!activeRoom || activeRoom.hostId !== group.hostId || activeRoom.id !== group.id) {
+    return []
+  }
+  return group.members.filter(
+    ({ botId, sessionId }) =>
+      uniqueRoomMember(group, botId, sessionId) &&
+      uniqueRoomMember(activeRoom, botId, sessionId) &&
+      activeRoom.members.some((m) => m.botId === botId && m.sessionId === sessionId)
+  )
+}
+
+// A Stop acts on a member's whole queue in this room. Never derive its target from a transcript card.
+export function roomMemberStops(
+  group: BotGroup,
+  threadId: string | undefined,
+  messages: readonly BotGroupMessage[],
+  sessions: ReadonlyMap<string, BotGroupSession>,
+  bots: readonly Bot[]
+): MemberStop[] {
+  let throughSequence = 0
+  for (const message of messages) {
+    if (message.groupId !== group.id || message.threadId !== threadId) {
+      return []
+    }
+    throughSequence = Math.max(throughSequence, message.sequence)
+  }
+  if (!throughSequence) {
+    return []
+  }
+  return group.members.flatMap(({ botId, sessionId }) => {
+    const session = sessions.get(sessionId)
+    if (
+      !session?.readCurrent ||
+      (!session.isWorking &&
+        !session.prompts.length &&
+        !session.queuedMessages.cards.some((card) => card.state === 'waiting')) ||
+      !bots.some((bot) => bot.id === botId && bot.hostId === group.hostId) ||
+      !uniqueRoomMember(group, botId, sessionId)
+    ) {
+      return []
+    }
+    return [{ botId, expectedMember: { sessionId, throughSequence } }]
+  })
+}
+
 export type BotGroupRoomTools = {
-  stop: (botId: string) => void
+  stops: readonly MemberStop[]
+  stop: (target: MemberStop) => void
   composerRef: React.RefObject<NativeChatComposerHandle | null>
   recipientSessionId: string | undefined
   blocked: boolean

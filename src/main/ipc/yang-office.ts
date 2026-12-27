@@ -36,6 +36,7 @@ export function registerOfficeHandlers(store: Store): void {
     'yang:deliveries',
     'yang:directory',
     'yang:history',
+    'yang:leisure',
     'yang:discovery'
   ]) {
     ipcMain.removeHandler(channel)
@@ -54,6 +55,10 @@ export function registerOfficeHandlers(store: Store): void {
       if (channel === 'yang:history') {
         const { handleHistory } = await import('./yang-history')
         return handleHistory(store, request)
+      }
+      if (channel === 'yang:leisure') {
+        const { handleLeisure } = await import('../yang-leisure/host')
+        return handleLeisure(store, event.sender, request)
       }
       if (channel === 'yang:directory') {
         return importedDirectory(store)

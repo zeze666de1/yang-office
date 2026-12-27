@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Wrench } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,6 +15,16 @@ import { postOrder } from './native-group'
 import { prepareGroupDraft } from './project-draft'
 import type { CompanyEntry } from './index'
 import type { ProjectProps } from './project-page'
+import { ManagerDispatch } from '../works/ManagerDispatch'
+import { WorkCard } from '../works/WorkActions'
+import { submitWorksRequest, useWorkOrders } from '../works/store'
+import { workStatusLabel } from '../works/model'
+import { sendRequest } from '../works/orders'
+import { SeatRequests } from '../works/SeatRequests'
+import { orderTitle, staffLabel } from '../works/identity'
+import { reportScreen, runningBuild } from '../works/runtime'
+import { toolRequest } from '../works/tool-link'
+import type { WorkshopRequest } from '../workshop/improvement'
 
 export function Maintenance({
   company,
@@ -24,10 +33,13 @@ export function Maintenance({
   hire,
   onProject
 }: Pick<ProjectProps, 'company' | 'inspect' | 'onProject'> & {
-  source?: CompanyEntry
+  source?: CompanyEntry & { tool?: WorkshopRequest }
   hire: () => void
 }) {
   const { directory, bots, groups, people } = company
+  const orders = useWorkOrders()
+  const [selected, select] = useState(source?.workOrderId)
+  const selectedOrder = orders.find((o) => o.id === selected)
   const [kind, setKind] = useState<RequestKind>(
     source?.groupId && !source.subject && !source.personId ? 'conflict' : 'repair'
   )
@@ -77,8 +89,7 @@ export function Maintenance({
   function setDescription(value: string) {
     setDrafts((previous) => new Map(previous).set(draftKey, value))
   }
-  const affected =
-    person && (person.profile.alias ? `${person.name}（${person.nativeName}）` : person.name)
+  const affected = staffLabel(company, personId)
   const context = [
     original && `来源群「${original.name}」`,
     affected && `相关同事「${affected}」`,
@@ -91,10 +102,44 @@ export function Maintenance({
   const brief = [issue, context, description.trim()].filter(Boolean).join('\n')
   const unavailable = company.state !== 'ready' || !!company.problem || !company.groupsLoaded
   const missing = personId !== '-' && !person
-  async function submit(draft = false) {
+  const tool = kind === 'repair' && source?.tool?.personId === personId ? source.tool : undefined
+  async function makeOrder(signal: AbortSignal) {
+    const link = tool && toolRequest(company, tool, subject.trim() || issue)
+    const site = subject.trim() === source?.subject ? source.repairSite : undefined
+    const reportedScreen = link ? undefined : reportScreen()
+    const reportedBuild = link ? undefined : await runningBuild()
+    signal.throwIfAborted()
+    const request = submitWorksRequest({
+      target: {
+        ...(link?.target ?? {
+          kind: 'software',
+          ...site,
+          id:
+            site?.instanceId ||
+            (!source?.repairSite && source?.subject) ||
+            subject.trim() ||
+            'maintenance',
+          label: subject.trim() || issue,
+          botId: person?.id,
+          projectId: threadId ?? destination?.room.id
+        }),
+        groupId: destination?.room.id,
+        threadId
+      },
+      source:
+        link?.source && (threadId ?? destination?.room.id) === tool?.room ? link.source : undefined,
+      reportedBuild,
+      reportedScreen,
+      description: brief,
+      intent: kind === 'structure' ? 'structure' : 'repair'
+    })
+    select(request.id)
+    return request
+  }
+  async function submit(draft: 'local' | 'group' | 'send' = 'send') {
     if (
       current.current ||
-      !destination ||
+      (!destination && draft !== 'local') ||
       !description.trim() ||
       missing ||
       unavailable ||
@@ -102,197 +147,225 @@ export function Maintenance({
     ) {
       return
     }
-    const { room, meta, manager } = destination
     const controller = new AbortController()
     current.current = controller
     setPending(true)
     setError(null)
-    try {
-      const project: Project = { ...meta, leadId: manager.id, brief, due: '', acceptance: '' }
-      const order = { room, project, peer: null, kind, directory, threadId }
-      const deliver = draft ? prepareGroupDraft : postOrder
-      await deliver(order, controller.signal)
+    async function execute() {
+      if (draft === 'local') {
+        await makeOrder(controller.signal)
+        return
+      }
+      if (!destination) {
+        return
+      }
+      const { room, meta, manager } = destination
+      if (draft === 'send' && kind !== 'conflict') {
+        const request = await makeOrder(controller.signal)
+        if (request.posted) {
+          return
+        }
+        const seat = (room.threads?.find((t) => t.id === threadId) ?? room).members.find(
+          (m) => m.botId === manager.id
+        )
+        if (!seat) {
+          throw new Error('总经理不在原话题，已保留工务单。')
+        }
+        await sendRequest(
+          request,
+          {
+            group: room,
+            threadId,
+            botId: manager.id,
+            sessionId: seat.sessionId,
+            name: manager.name
+          },
+          company,
+          [],
+          controller.signal
+        )
+      } else {
+        const project: Project = { ...meta, leadId: manager.id, brief, due: '', acceptance: '' }
+        const order = { room, project, peer: null, kind, directory, threadId }
+        const deliver = draft === 'group' ? prepareGroupDraft : postOrder
+        await deliver(order, controller.signal)
+      }
       if (!controller.signal.aborted) {
-        if (!draft) {
+        if (draft === 'send') {
           setPosted(brief)
         }
         onProject(threadId ?? room.id)
       }
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setError(explain(err))
-      }
     }
-    current.current = null
-    if (!controller.signal.aborted) {
-      setPending(false)
-    }
+    await execute()
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(explain(err))
+        }
+      })
+      .finally(() => {
+        current.current = null
+        if (!controller.signal.aborted) {
+          setPending(false)
+        }
+      })
   }
   return (
     <>
-      <fieldset disabled={pending} className={box}>
-        <h3 className={heading}>工务间 · 找总经理</h3>
-        <p className={hint}>
-          常规故障由总经理批准和安排。设计管画面和动作，工务管逻辑与施工，使用部门试用。实质改变底层架构才请你决定。
-        </p>
-        <div className="grid gap-3 @lg:grid-cols-2">
-          <Choice
-            label="需要什么帮助"
-            value={kind}
-            onChange={(v) => setKind(v === 'conflict' || v === 'structure' ? v : 'repair')}
-            options={[
-              ['repair', '报修或改进'],
-              ['conflict', '协调资源冲突'],
-              ['structure', '疑似涉及底层改造']
-            ]}
+      {orders.length > 0 && (
+        <Choice
+          label="工务间 · 原单与进展"
+          value={selectedOrder?.id ?? '-'}
+          onChange={(id) => {
+            select(id === '-' ? undefined : id)
+            setError(null)
+          }}
+          options={[
+            ['-', '新报修或安排工位'],
+            ...orders.map((item): [string, string] => [
+              item.id,
+              [
+                orderTitle(item, company),
+                `第 ${item.revision} 版`,
+                workStatusLabel(item.status),
+                item.description.split('\n').at(-1)?.slice(0, 35)
+              ].join(' · ')
+            ])
+          ]}
+        />
+      )}
+      {selected && !selectedOrder && <Problem message="当前公司未找到这张原单，请核对来源。" />}
+      {selectedOrder ? (
+        <>
+          <WorkCard
+            key={`${selectedOrder.id}/${selectedOrder.revision}`}
+            company={company}
+            order={selectedOrder}
+            onProject={onProject}
           />
-          <Choice
-            label="相关同事"
-            value={personId}
-            onChange={setPerson}
-            options={[
-              ['-', '未指定'],
-              ...people.map((p): [string, string] => [
-                p.id,
-                [p.profile.alias, p.nativeName, p.department].filter(Boolean).join(' · ')
-              ])
-            ]}
-          />
-        </div>
-        <Field label="位置或物件">
-          <Input
-            value={subject}
-            maxLength={120}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="例如设计部靠窗的椅子"
-          />
-        </Field>
-        <Field label="发生了什么">
-          <Textarea
-            rows={3}
-            maxLength={1000}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={
-              kind === 'conflict' ? '说说两边需要什么，哪里冲突' : '例如坐下后，头发被椅背挡住了'
-            }
-          />
-        </Field>
-        {context && <p className={hint}>随单带上 · {context}</p>}
-        {missing && <Problem message="原同事已不在本机名册，请重新选择。" />}
-        {source?.groupId && !original && <p className={hint}>未找到来源群，未附原群资料。</p>}
-        {!managers.length ? (
-          <div className={row}>
-            <span className={hint}>
-              需要一位在岗的正式总经理。可用岗位样例，或将正式负责人的部门设为总经理。
-            </span>
-            <Button size="sm" variant="outline" onClick={hire}>
-              去名册
-            </Button>
-          </div>
-        ) : (
-          <>
-            <Choice
-              label="发往总经理所在群"
-              value={target}
-              onChange={setChosen}
-              options={[
-                ['-', '选择一个群'],
-                ...candidates.map(({ room, manager }): [string, string] => [
-                  room.id,
-                  `${room.name} · ${manager.name}`
-                ])
-              ]}
-            />
-            {destination && suggestion && !description.includes(quoteLabel) && (
-              <div className="space-y-2 rounded-lg border p-2 text-xs leading-relaxed">
-                <blockquote className="wrap-anywhere">{suggestion}</blockquote>
-                <div className={row}>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={withSuggestion.length > 1000}
-                    onClick={() => setDescription(withSuggestion)}
-                  >
-                    把这句填进工单
-                  </Button>
-                  <span className={hint}>
-                    {withSuggestion.length > 1000
-                      ? '工单放不下这句了，可以先精简上面的说明。'
-                      : '只带这句，填入后还能改。'}
-                  </span>
-                </div>
+          <Problem message={error} />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              select(undefined)
+              setError(null)
+            }}
+          >
+            新报修或安排工位
+          </Button>
+        </>
+      ) : (
+        <>
+          <SeatRequests company={company} select={select} />
+          <fieldset disabled={pending} className={box}>
+            <h3 className={heading}>工务间 · 找总经理</h3>
+            <p className={hint}>
+              常规故障由总经理批准和安排。设计管画面和动作，工务管逻辑与施工，使用部门试用。实质改变底层架构才请你决定。
+            </p>
+            <div className="grid gap-3 @lg:grid-cols-2">
+              <Choice
+                label="需要什么帮助"
+                value={kind}
+                onChange={(v) => setKind(v === 'conflict' || v === 'structure' ? v : 'repair')}
+                options={[
+                  ['repair', '报修或改进'],
+                  ['conflict', '协调资源冲突'],
+                  ['structure', '疑似涉及底层改造']
+                ]}
+              />
+              <Choice
+                label="相关同事"
+                value={personId}
+                onChange={setPerson}
+                options={[
+                  ['-', '未指定'],
+                  ...people.map((p): [string, string] => [
+                    p.id,
+                    [staffLabel(company, p.id), p.department].filter(Boolean).join(' · ')
+                  ])
+                ]}
+              />
+            </div>
+            <Field label="位置或物件">
+              <Input
+                value={subject}
+                maxLength={120}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="例如设计部靠窗的椅子"
+              />
+            </Field>
+            <Field label="发生了什么">
+              <Textarea
+                rows={3}
+                maxLength={1000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={
+                  kind === 'conflict'
+                    ? '说说两边需要什么，哪里冲突'
+                    : '例如坐下后，头发被椅背挡住了'
+                }
+              />
+            </Field>
+            {context && <p className={hint}>随单带上 · {context}</p>}
+            {kind !== 'conflict' && (
+              <div className={row}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={unavailable || missing || !description.trim()}
+                  onClick={() => void submit('local')}
+                >
+                  只存本机工单
+                </Button>
+                <span className={hint}>
+                  {tool
+                    ? '保留本人、原工具和工位，不发群。'
+                    : '记录现象、当前版本和窗口大小，不发群。之后可补图和交办。'}
+                </span>
               </div>
             )}
-            {destination ? (
-              <p className={hint}>
-                本次只点名「{destination.manager.name}」。群内可见 ·{' '}
-                {botGroupMemberBots(destination.room, bots)
-                  .map((b) => b.name)
-                  .join('、')}
-                。不转发私聊或项目正文。
-              </p>
-            ) : (
-              <p className={hint}>
-                请选择含一位总经理的本机群。也可新建群，先选总经理，再选工务和使用部门。
-              </p>
-            )}
-            {destination && (
-              <p className={hint}>
-                {kind === 'conflict'
-                  ? '由总经理协调人手和工序，再把决定带回原经办人。'
-                  : kind === 'structure'
-                    ? '先由总经理核实影响与回退方案。确认要改底层架构时，相关施工暂停，等你决定。'
-                    : '先请总经理决定是否批准。获批后由设计、工务分工，使用部门试用并回报。'}
-              </p>
-            )}
-            <div className={row}>
-              <Button
-                size="sm"
-                disabled={
-                  unavailable || missing || !destination || !description.trim() || posted === brief
-                }
-                onClick={() => void submit()}
-              >
-                <Wrench />
-                请总经理统筹
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={
-                  unavailable || missing || !destination || !description.trim() || posted === brief
-                }
-                onClick={() => void submit(true)}
-              >
-                保存工务草稿
-              </Button>
-              <p className={hint}>
-                草稿只放进原群输入框，已有内容会保留。点「请总经理统筹」会直接发到所选群。
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={unavailable || bots.length < 2}
-                onClick={() => setCreating(true)}
-              >
-                组建协调群
-              </Button>
-              {destination && (
-                <Button size="sm" variant="ghost" onClick={() => inspect(destination.room.id)}>
-                  看原群分工
+            {missing && <Problem message="原同事已不在本机名册，请重新选择。" />}
+            {source?.groupId && !original && <p className={hint}>未找到来源群，未附原群资料。</p>}
+            {!managers.length ? (
+              <div className={row}>
+                <span className={hint}>
+                  需要一位在岗的正式总经理。可用岗位样例，或将正式负责人的部门设为总经理。
+                </span>
+                <Button size="sm" variant="outline" onClick={hire}>
+                  去名册
                 </Button>
-              )}
-            </div>
-          </>
-        )}
-        <Problem message={error} />
-        {posted === brief && (
-          <p className={hint} role="status">
-            原群已收件，批准和处理结果以原群回复为准。
-          </p>
-        )}
-      </fieldset>
+              </div>
+            ) : (
+              <ManagerDispatch
+                company={company}
+                kind={kind}
+                target={target}
+                candidates={candidates}
+                destination={destination}
+                unavailable={unavailable}
+                blocked={
+                  unavailable || missing || !destination || !description.trim() || posted === brief
+                }
+                suggestion={description.includes(quoteLabel) ? '' : suggestion}
+                withSuggestion={withSuggestion}
+                setChosen={setChosen}
+                setDescription={setDescription}
+                submit={submit}
+                create={() => setCreating(true)}
+                inspect={inspect}
+              />
+            )}
+            <Problem message={error} />
+            {posted === brief && (
+              <p className={hint} role="status">
+                原群已收件，批准和处理结果以原群回复为准。
+              </p>
+            )}
+          </fieldset>
+        </>
+      )}
       {creating && (
         <LazyBotGroupMembersDialog
           availableBots={bots}

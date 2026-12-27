@@ -8,6 +8,7 @@ import { groupHistory } from '../../../../../shared/yang-company/collaboration'
 import { GameArt } from '../illustration'
 import { dress } from '../life/preferences'
 import { Teaching, type LessonLinks } from './Teaching'
+import { CrewEvidencePanel } from './CrewEvidencePanel'
 import { ArtProof } from '../art/ArtProof'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
 import { receiptLabel } from '../chat/room-receipts'
@@ -49,10 +50,11 @@ export function Works({
     setPending(undefined)
   }
   if (!card.deliveriesKnown) {
-    return null
+    return <CrewEvidencePanel personId={card.id} onDelivery={onDelivery} onProject={onProject} />
   }
   return (
     <section className="space-y-2">
+      <CrewEvidencePanel personId={card.id} onDelivery={onDelivery} onProject={onProject} />
       <div className="flex flex-wrap items-center gap-1">
         <h4 className="mr-auto font-semibold">
           {all ? '全部留版' : '代表作'} · {documents.length}

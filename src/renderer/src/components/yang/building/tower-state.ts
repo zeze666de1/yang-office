@@ -1,4 +1,5 @@
 import type { OfficeRequest } from '../chat/inbox-store'
+import { badgeName } from '../company/badges'
 import type { RoomSignal } from '../chat/room-signals'
 import type { OfficePerson } from '../company/roster'
 import type { Growth } from '../growth/profile'
@@ -157,8 +158,9 @@ export function towerSnapshot(input: Snapshot): TowerView {
     const visitors = place === here ? seats.filter((id) => !own.includes(id)) : []
     const present = fromIds([...own, ...visitors])
     const away = place.seats.find((id) => location.get(id) !== place)
+    const guest = away && residents.get(away)?.person
     const note =
-      away && here ? `${residents.get(away)?.person.name ?? '同事'}在${current.title}` : place.note
+      away && here ? `${guest ? badgeName(guest) : '同事'}在${current.title}` : place.note
     rooms.set(place.id, cluster(present, note))
   }
   for (const place of places) {
@@ -195,7 +197,7 @@ export function towerSnapshot(input: Snapshot): TowerView {
   const remarks = [card?.aside || line[1], line[1], line[5]]
   result.murmur = {
     room: room.id,
-    person: person.name,
+    person: badgeName(person),
     text: remarks[Math.floor(round / free.length) % remarks.length]
   }
   return result

@@ -380,8 +380,14 @@
   display: grid;
   place-items: center;
 }
-.yp-object:is(:focus-visible, :hover),
-.yp-object[data-active='true'] {
+/* The desk can light up without taking the next click from a piece on it. */
+.yp-object:is(:focus-visible, :hover, [data-active='true']) {
+  z-index: 1;
+}
+.yp-object[data-parent] {
+  z-index: 2;
+}
+.yp-object[data-parent]:is(:focus-visible, :hover, [data-active='true']) {
   z-index: 3;
 }
 .yp-icon {
@@ -471,7 +477,7 @@
 .yp-room[data-marks='true']
   .yp-object[data-binding]:not(:hover, :focus-visible, [data-active='true'])
   .yp-tag {
-  opacity: 0;
+  display: none;
 }
 .yp-object[data-item] .yp-icon img {
   position: absolute;
@@ -514,9 +520,18 @@
 .yp-object[data-side='right'] .yp-tag {
   right: 0;
 }
-.yp-object:is(:hover, :focus-visible) .yp-tag,
-.yp-object[data-active='true'] .yp-tag,
-.yp-room[data-marks='true'] .yp-tag,
+/* Resizing from display:none lets the room's label observer place the hint before paint. */
+.yp-tag {
+  display: none;
+}
+.yp-object:is(:hover, :focus-visible, [data-active='true']) .yp-tag,
+.yp-room[data-marks='true'] .yp-tag {
+  display: flex;
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
+}
 .yp-room[data-marks='true'] .yp-door span:not(.ga-art),
 .yp-door:is(:hover, :focus-visible) span:not(.ga-art) {
   opacity: 1;
@@ -660,6 +675,12 @@
   }
   .yp-people[data-shared='true'] .yp-name > .ga-art {
     display: none;
+  }
+}
+@container room-art (570px < width <= 1120px) {
+  /* Leave room for the file icon beside a short name in the stacked visitor badge. */
+  .yp-people[data-shared='true'] .yp-pawn[data-guest] .yp-name:has(.yp-brief[data-file]) {
+    max-width: clamp(13.5cqw, 10em, 16cqw);
   }
 }
 @container room-art (max-width: 570px) {

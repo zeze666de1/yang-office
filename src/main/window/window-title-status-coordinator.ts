@@ -1,4 +1,5 @@
 import type { AgentStatusPayload } from '../../shared/agent-status/contracts/agent-status-types'
+import { DESKTOP_PRODUCT_NAME } from '../../shared/app-lifecycle/identity/app-identity'
 import {
   MAIN_WINDOW_KEY,
   type WorkspaceIdentity
@@ -14,6 +15,15 @@ export type WindowTitleStatusLevel = 'idle' | 'working' | 'attention'
 
 const ATTENTION_GLYPH = '●'
 const WORKING_GLYPH = '◌'
+
+// Native windows own their titles even when the renderer updates document.title.
+export function formatFullWindowBaseTitle(windowKey: string, ownedTitle?: string | null): string {
+  const label = ownedTitle?.trim()
+  if (windowKey === MAIN_WINDOW_KEY || !label || label === windowKey) {
+    return DESKTOP_PRODUCT_NAME
+  }
+  return `${label} — ${DESKTOP_PRODUCT_NAME}`
+}
 
 export function classifyAgentPayloadTitleStatus(payload: {
   readonly state: AgentStatusPayload['state']

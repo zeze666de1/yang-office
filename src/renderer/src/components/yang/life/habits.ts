@@ -121,10 +121,35 @@ const routines: readonly Routine[] = [
   ]
 ]
 
+// Give new departments a mix of complete exchanges without inferring food preferences.
+const sharedBreaks = [
+  routines[0][2], // 听脚步
+  routines[1][1], // 描云边
+  routines[2][2], // 盯秒针
+  routines[3][2], // 转铅笔
+  routines[4][1], // 靠椅背
+  routines[5][0], // 看绿萝
+  routines[6][2], // 抚平书角
+  routines[7][0], // 听水壶
+  routines[9][2] // 弹橡皮筋
+]
+
+function routineFor(person: OfficePerson, seed?: number): Routine {
+  const role = roleOf(person)
+  const own = routines[role]
+  if (role !== 10) {
+    return own
+  }
+  const key = seed ?? Number.parseInt(englishTextHash(person.id), 16)
+  const pause = (offset: number) => sharedBreaks[(key + offset) % sharedBreaks.length]
+  const late = routines[Math.floor(key / sharedBreaks.length) % routines.length][4]
+  return [own[key % 3], pause(1), pause(2), pause(0), late]
+}
+
 export function idleMood(person: OfficePerson, now: number) {
-  const routine = routines[roleOf(person)]
   // Stable per colleague, including after a rename or restart. Stagger breaks by ±20 minutes.
   const seed = Number.parseInt(englishTextHash(person.id), 16)
+  const routine = routineFor(person, seed)
   const clock = new Date(now + ((seed % 41) - 20) * 60_000)
   const hour = clock.getHours()
   if (hour === 12) {
@@ -139,11 +164,11 @@ export function idleMood(person: OfficePerson, now: number) {
 
 export function spareHabit(person: OfficePerson, spoken: ReadonlySet<string>) {
   const available = ([, text]: Habit, index: number) => index < 3 && !spoken.has(text)
-  return routines[roleOf(person)].find(available) ?? routines[10].find(available)
+  return routineFor(person).find(available) ?? routines[10].find(available)
 }
 
 export function habitOf(person: OfficePerson, mood: string) {
-  const own = routines[roleOf(person)]
+  const own = routineFor(person)
   const routine = own.some(([name]) => name === mood) ? own : routines[10]
   const index = routine.findIndex(([name]) => name === mood)
   if (index === -1) {

@@ -7,6 +7,7 @@ import type {
   AgentJournalRenderItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalTurnOutcome } from '../../shared/agent-status/lifecycle/agent-turn-outcome'
+import { botGroupTurnChain } from '../../shared/bots/bot-group-turn-chain.test-fixture'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { BOT_GROUP_METHODS } from '../runtime/rpc/methods/bot-groups'
@@ -75,6 +76,7 @@ function turnSnapshot(
     body
   }))
   return {
+    sessionId: SESSION,
     items,
     submissions: [journalSubmission({ clientMessageId: id, providerItemId: userItemId })]
   }
@@ -125,6 +127,27 @@ function seedGroup(groups: ReturnType<typeof openRuntime>['groups'], id = 'room-
 }
 
 describe('ended group turn persistence and bounded room reads', () => {
+  it('ignores an end from another member session even when the operation and turn ids match', async () => {
+    const { groups, changed } = openRuntime()
+    seedGroup(groups)
+    const post = groups.store.append({
+      id: 'post',
+      groupId: 'room-1',
+      author: { kind: 'owner' },
+      text: 'Check the release',
+      createdAt: 10,
+      turns: [{ ...TURN, operationId: 'op' }]
+    })
+    const snapshot = turnSnapshot('op', { outcome: 'success' }, say('Other member'))
+    journal.mockResolvedValueOnce({
+      snapshot: { ...snapshot, sessionId: 'bot-group-member-other' }
+    })
+    await noteBotGroupMemberReply(groups.runtime, SESSION, 'op')
+    expect(journal).toHaveBeenCalledWith({ turnIds: ['op'], withoutToolOutput: true })
+    expect(groups.store.message(post.id)?.turns).toEqual(post.turns)
+    expect(changed).not.toHaveBeenCalled()
+  })
+
   it('recovers each follow-up boundary when the turn ended before its reply was saved', async () => {
     const { groups } = openRuntime()
     seedGroup(groups)
@@ -457,9 +480,13 @@ describe('ended group turn persistence and bounded room reads', () => {
     })
     expect(journal).not.toHaveBeenCalled()
 
-    // Reads matching thread turn through bounded operationWindow (throughAnchoredTurns + anchorsOnly).
+    // Eight newer turns put the requested turn outside the continuation window.
+    const recent = {
+      sessionId: SESSION,
+      ...botGroupTurnChain(Array.from({ length: 8 }, (_, i) => `newer-${i}`))
+    }
     const snap = turnSnapshot('op-thread', { outcome: 'success', durationMs: 3_000 }, say('Done'))
-    journal.mockResolvedValueOnce({ snapshot: snap })
+    journal.mockResolvedValueOnce({ snapshot: recent }).mockResolvedValueOnce({ snapshot: snap })
     await expect(
       call({
         groupId: 'room-1',
@@ -467,6 +494,12 @@ describe('ended group turn persistence and bounded room reads', () => {
         operationId: 'op-thread'
       })
     ).resolves.toEqual({ items: snap.items })
+    expect(journal).toHaveBeenCalledTimes(2)
+    expect(journal).toHaveBeenNthCalledWith(
+      1,
+      { latestTurns: 8, turnShape: true, withoutToolOutput: true },
+      { signal: undefined }
+    )
     expect(journal).toHaveBeenCalledWith(
       {
         operationIds: ['op-thread'],

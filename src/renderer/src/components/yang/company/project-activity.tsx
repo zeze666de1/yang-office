@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { deliveryLinks, receiptLabel } from '../chat/room-receipts'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botGroupSessionIds, type BotGroup } from '../../../../../shared/bots/bot-group'
-import { botGroupStatus } from '../../../../../shared/bots/bot-group-status'
+import { botGroupActivity } from '../../../../../shared/bots/bot-group-status'
+import { botItemInChats } from '../../../../../shared/bots/bot-item-groups'
 import { botItemAssignee, type BotItemStatus } from '../../../../../shared/bots/bot-items'
 import { groupHistory } from '../../../../../shared/yang-company/collaboration'
 import { Choice, Problem, box, heading, hint, row } from './elements'
@@ -22,6 +23,44 @@ const itemStates: Record<BotItemStatus, string> = {
   canceled: '已取消'
 }
 const filter = { botIds: null, needsYou: false }
+const chatStates = {
+  working: '同事正在处理群消息',
+  monitoring: '群里还有后台任务在运行',
+  permission: '群聊进度待核对'
+}
+
+export type ProjectWorkNotice = { text: string; status: boolean } | null
+
+export function projectWorkNotice(input: {
+  blocked?: string | null
+  ready: boolean
+  progress: string
+  accepted: boolean
+  hasItems: boolean
+}): ProjectWorkNotice {
+  if (input.blocked) {
+    return { text: `已阻断 · ${input.blocked}`, status: true }
+  }
+  if (!input.ready) {
+    return {
+      text: input.hasItems ? '仅显示已读事项，最新进度待核对。' : '当前成员的事项尚未全部核实。',
+      status: false
+    }
+  }
+  if (input.progress) {
+    return { text: input.progress, status: false }
+  }
+  if (input.accepted && !input.hasItems) {
+    return {
+      text: '已收到原群接单回执，尚未读到原生事项节点，请回原群核对执行状态。',
+      status: true
+    }
+  }
+  if (!input.hasItems) {
+    return { text: '暂无单独登记的事项。群聊记录见下方「交接与回复」。', status: false }
+  }
+  return null
+}
 
 export function useProjectWork(room: BotGroup, members: readonly Bot[]) {
   const clock = useNow(60_000)
@@ -29,10 +68,10 @@ export function useProjectWork(room: BotGroup, members: readonly Bot[]) {
   const channel = useCallback(() => sessionIds, [sessionIds])
   const merged = useBotGroupItems(members, filter, clock, channel)
   const status = useAppStoreFields(['agentStatusByPaneKey', 'agentStatusEpoch'], (s) =>
-    botGroupStatus(room, s.agentStatusByPaneKey, getAgentStatusEpochNow(s.agentStatusEpoch))
+    botGroupActivity(room, s.agentStatusByPaneKey, getAgentStatusEpochNow(s.agentStatusEpoch))
   )
   const items = merged.shown.filter(
-    (item) => sessionIds.includes(item.chat.id) && members.some((m) => m.id === item.owner.botId)
+    (item) => botItemInChats(item, sessionIds) && members.some((m) => m.id === item.owner.botId)
   )
   const ready =
     merged.ready && !merged.offline && !merged.failedRetry && members.length === room.members.length
@@ -45,30 +84,48 @@ export function useProjectWork(room: BotGroup, members: readonly Bot[]) {
   return { items, merged, status, ready, busy }
 }
 
-export function WorkList({ work }: { work: ReturnType<typeof useProjectWork> }) {
+export function WorkList({
+  work,
+  accepted = false,
+  blocked = null
+}: {
+  work: ReturnType<typeof useProjectWork>
+  /** A native group receipt was verified, while the item reader has not exposed a work item yet. */
+  accepted?: boolean
+  /** A send or room read failed. Keep this explicit instead of presenting an empty list as success. */
+  blocked?: string | null
+}) {
   const { merged, items, ready, status } = work
+  // A live group conversation need not have any dispatched work or registered items.
+  const progress = [
+    merged.working > 0 && `${merged.working} 项分工进行中`,
+    merged.needsYou > 0 && `${merged.needsYou} 件事等你处理`
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const notice = projectWorkNotice({
+    blocked,
+    ready,
+    progress,
+    accepted,
+    hasItems: items.length > 0
+  })
   return (
     <section className={box}>
       <div className={row}>
         <h4 className={heading}>本群事项与分工</h4>
-        {status && (
-          <span className={hint}>
-            {status === 'permission' ? '有状态待核对' : '检测到正在执行的群回合'}
-          </span>
-        )}
+        {status && <span className={hint}>{chatStates[status]}</span>}
       </div>
-      {merged.failedRetry ? (
+      {merged.failedRetry && (
         <Button variant="outline" size="sm" onClick={merged.failedRetry}>
           重新读取事项
         </Button>
-      ) : !ready ? (
-        <p className={hint}>当前成员的事项尚未全部核实。</p>
-      ) : (
-        <p className={hint}>
-          本机成员 · {merged.working} 项工作中 · {merged.needsYou} 件待答
+      )}
+      {notice && (
+        <p className={hint} {...(notice.status ? { role: 'status' } : {})}>
+          {notice.text}
         </p>
       )}
-      {ready && !items.length && <p className={hint}>尚未读到关联事项，群内分工可查下方回执。</p>}
       {items.map((item) => {
         const assignee = botItemAssignee(item)
         return (
@@ -83,6 +140,9 @@ export function WorkList({ work }: { work: ReturnType<typeof useProjectWork> }) 
               </span>
             </div>
             <p>{item.title}</p>
+            {item.status === 'waiting' && item.wait?.text && (
+              <p className={hint}>等待原因 · {item.wait.text}</p>
+            )}
             {item.doneMeans && <p className={hint}>验收要求 · {item.doneMeans}</p>}
             {item.closeNote && <p className={hint}>结项说明 · {item.closeNote}</p>}
           </div>

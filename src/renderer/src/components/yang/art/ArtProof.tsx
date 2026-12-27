@@ -33,8 +33,13 @@ type Props = {
 }
 const picture = (row: Delivery) => /\.(png|webp|gif|jpe?g)$/i.test(row.filename)
 
-function usePreview(id: string) {
-  const [shown, setShown] = useState<{ id: string; url?: string; error?: string }>()
+function usePreview(id: string, attempt: number) {
+  const [shown, setShown] = useState<{
+    id: string
+    attempt: number
+    url?: string
+    error?: string
+  }>()
   useEffect(() => {
     if (!id || !window.api.yangDeliveries) {
       return
@@ -48,19 +53,26 @@ function usePreview(id: string) {
           throw new Error('没有收到该版本的预览。')
         }
         if (live) {
-          setShown({ id, url })
+          setShown({ id, attempt, url })
         }
       })
       .catch((e: unknown) => {
         if (live) {
-          setShown({ id, error: e instanceof Error ? e.message : '请定位文件查看。' })
+          setShown({
+            id,
+            attempt,
+            error: e instanceof Error && e.message ? e.message : '请定位文件查看。'
+          })
         }
       })
     return () => {
       live = false
     }
-  }, [id])
-  return shown?.id === id ? shown : undefined
+  }, [id, attempt])
+  if (id && !window.api.yangDeliveries) {
+    return { error: '请在桌面应用中核对这一版。', url: undefined }
+  }
+  return shown?.id === id && shown.attempt === attempt ? shown : undefined
 }
 
 function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => void }) {
@@ -69,8 +81,10 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
   const [other, setOther] = useState('')
   const [amount, setAmount] = useState(50)
   const [working, setWorking] = useState(false)
-  const current = usePreview(row.id)
-  const reference = usePreview(other)
+  const [attempt, retry] = useState(0)
+  const current = usePreview(row.id, attempt)
+  const reference = usePreview(current?.url ? other : '', attempt)
+  const error = current?.error || (reference?.error && `对比版本：${reference.error}`)
   const edit = async () => {
     const box = composerRef?.current
     if (!box?.attachGeneratedImage || !box.acceptsText() || box.isComposing?.() || !current?.url) {
@@ -120,34 +134,52 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
           </SelectContent>
         </Select>
       )}
-      {(current?.error || reference?.error) && (
-        <p role="alert">{current?.error || reference?.error}</p>
+      {error && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="w-full break-words">
+            {error}
+          </p>
+          <Button variant="outline" onClick={() => retry((n) => n + 1)}>
+            重新核对
+          </Button>
+          {window.api.yangDeliveries && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                void updateDesk({ action: 'reveal', id: current?.error ? row.id : other }).catch(
+                  () => toast.error('未能定位文件，请在成品柜核对这一版。')
+                )
+              }
+            >
+              定位原件
+            </Button>
+          )}
+        </div>
       )}
-      <div className="relative h-[45vh] overflow-hidden rounded-md bg-muted">
-        {current?.url ? (
+      {!current && <p role="status">正在核对留版…</p>}
+      {current?.url && (
+        <div className="relative h-[45vh] overflow-hidden rounded-md bg-muted">
           <img
             src={current.url}
             alt="当前留版"
             className="absolute inset-0 size-full object-contain"
           />
-        ) : (
-          <p>正在核对留版…</p>
-        )}
-        {reference?.url && (
-          <>
-            <img
-              src={reference.url}
-              alt="对比版本"
-              className="absolute inset-0 size-full bg-muted object-contain"
-              style={{ clipPath: `inset(0 ${100 - amount}% 0 0)` }}
-            />
-            <span
-              className="absolute inset-y-0 border-l-2 border-primary"
-              style={{ left: `${amount}%` }}
-            />
-          </>
-        )}
-      </div>
+          {reference?.url && (
+            <>
+              <img
+                src={reference.url}
+                alt="对比版本"
+                className="absolute inset-0 size-full bg-muted object-contain"
+                style={{ clipPath: `inset(0 ${100 - amount}% 0 0)` }}
+              />
+              <span
+                className="absolute inset-y-0 border-l-2 border-primary"
+                style={{ left: `${amount}%` }}
+              />
+            </>
+          )}
+        </div>
+      )}
       {reference?.url && (
         <>
           <p className="text-xs">左边为对比版本，右边为当前留版。拖动滑块查看差异。</p>
@@ -164,16 +196,18 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
             用当前留版改图
           </Button>
         )}
-        <Button
-          variant="outline"
-          onClick={() =>
-            void updateDesk({ action: 'adopt', id: row.id, value: !row.adopted }).catch(() =>
-              toast.error('采用状态未确认。')
-            )
-          }
-        >
-          {row.adopted ? '撤销采用' : '采用当前留版'}
-        </Button>
+        {(row.adopted != null || (row.sha256 && current?.url && !error)) && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              void updateDesk({ action: 'adopt', id: row.id, value: row.adopted == null }).catch(
+                () => toast.error('采用状态未确认。')
+              )
+            }
+          >
+            {row.adopted != null ? '撤销采用' : '采用当前留版'}
+          </Button>
+        )}
       </div>
     </>
   )

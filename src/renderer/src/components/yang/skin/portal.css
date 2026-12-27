@@ -110,6 +110,128 @@
   }
 }
 
+.yo-paper[data-yo-portal='hire'][data-slot='dialog-content'] {
+  --dialog-surface: var(--background);
+  max-width: 33rem;
+  max-height: min(92dvh, 100dvh - var(--yo-top-space) - 1.25rem);
+  overflow: hidden;
+  padding-bottom: 0;
+  gap: 0;
+  background: var(--yo-page-texture), var(--background);
+  & [data-slot='dialog-title'] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    @media (forced-colors: none) {
+      &::before {
+        content: '';
+        width: 1.65rem;
+        height: 1.65rem;
+        background: var(--yo-icon-people);
+      }
+    }
+  }
+  & > [data-slot='dialog-close'] {
+    top: 0.48rem;
+  }
+  & > form {
+    gap: 0;
+    min-width: 0;
+    & > .overflow-y-auto {
+      margin: 0 calc(-1 * var(--yo-gutter));
+      padding: 0.7rem var(--yo-gutter) 1rem;
+      scroll-padding-block: 0.75rem;
+      overscroll-behavior: contain;
+    }
+  }
+  & input[autocomplete='off'] {
+    height: 2.6rem;
+    padding-inline: 0.7rem;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-md);
+    background: var(--card);
+    color: var(--foreground);
+    font: 700 1.125rem/1.4 var(--yo-title);
+    &::placeholder {
+      color: var(--muted-foreground);
+    }
+    &[aria-invalid='true'] {
+      border-color: var(--destructive);
+    }
+  }
+  & [role='alert'] {
+    color: color-mix(in srgb, var(--destructive) 62%, var(--foreground));
+  }
+  & button.group\/picture {
+    box-shadow:
+      0 0 0 2px var(--yo-brass),
+      0 3px var(--yo-oak);
+    & > span[aria-hidden='true']:last-child {
+      color: var(--yang-gold);
+      background: var(--yo-fascia);
+      border-color: var(--yo-brass);
+    }
+  }
+  & textarea {
+    color: var(--foreground);
+    line-height: 1.5;
+  }
+  & :is(button, input, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  & .yang-hire-desk button:focus-visible {
+    outline-color: var(--yo-lacquer);
+    outline-offset: -2px;
+  }
+  & [data-slot='dialog-footer'] {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.7rem;
+    margin-inline: calc(-1 * var(--yo-gutter));
+    padding: 0.62rem var(--yo-gutter) 0.75rem;
+    background: var(--yo-wash);
+    border-top: 1px solid var(--yo-brass);
+    & [data-slot='button'] {
+      min-height: 2.12rem;
+      font-weight: 660;
+      color: var(--yang-parchment);
+      background: var(--yo-fascia);
+      border: 1px solid var(--yang-ink);
+      box-shadow:
+        inset 0 1px var(--yo-lacquer),
+        0 2px var(--yang-ink);
+      &[type='submit'] {
+        padding-inline: 1rem;
+        border: 0;
+        color: var(--yang-ink);
+        background: transparent;
+        box-shadow: none;
+        border-image: url('../../../../../../resources/yang/interface/button.png') 460 294 250
+          fill / 25px 12px 13px / 6px 1px 5px stretch;
+        & > span:first-child {
+          font-size: var(--text-sm);
+        }
+        & > [aria-hidden='true'] {
+          color: inherit;
+          border-color: var(--yo-oak);
+        }
+      }
+      &:enabled:hover {
+        filter: brightness(1.12);
+      }
+      &:enabled:active {
+        translate: 0 2px;
+        filter: brightness(0.95);
+      }
+      &:disabled {
+        filter: grayscale(0.75);
+      }
+    }
+  }
+}
+
 .yo-reader {
   & .yo-reader-find,
   & .yo-reader-foot {

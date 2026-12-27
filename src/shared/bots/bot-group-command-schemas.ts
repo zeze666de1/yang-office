@@ -76,7 +76,13 @@ export const BotGroupSend = lazyZodSchema(() =>
 )
 
 export const BotGroupStop = lazyZodSchema(() =>
-  Room.extend({ botId: z.string().min(1).optional() })
+  Room.extend({
+    botId: z.string().min(1).optional(),
+    // Older callers stop the current room. A member control can pin the seat and visible cutoff.
+    expectedMember: z
+      .object({ sessionId: z.string().min(1), throughSequence: z.number().int().positive() })
+      .optional()
+  })
 )
 
 export const BotGroupNewThread = lazyZodSchema(() => GroupId.extend({}))

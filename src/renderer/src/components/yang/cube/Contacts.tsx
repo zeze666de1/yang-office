@@ -149,7 +149,7 @@ export function Recent({
     (r) => (!only || r.unread) && isMatch([r.title, r.by, r.text, ...r.working].join(' '))
   )
   const colleagues = [...growth.values()].filter((p) =>
-    isMatch(`${p.name} ${p.department} ${p.role}`)
+    isMatch(`${cube.names.get(p.id) ?? p.name} ${p.department} ${p.role}`)
   )
   const unread = all.filter((r) => r.unread).length
   return (
@@ -284,7 +284,7 @@ export function People({ cube, query, write }: Props) {
   const { places, visit, go, chat, growth, inbox, open, signals } = cube
   const isMatch = matches(query)
   const roster = [...growth.values()].filter((p) =>
-    isMatch([p.name, p.department, p.role, ...p.interests].join(' '))
+    isMatch([cube.names.get(p.id) ?? p.name, p.department, p.role, ...p.interests].join(' '))
   )
   return (
     <div className="space-y-2">
@@ -332,6 +332,14 @@ export function People({ cube, query, write }: Props) {
                   </span>
                 </span>
               </button>
+              <Key
+                icon="wand"
+                label={`换装 · ${cube.names.get(p.id) ?? p.name}`}
+                className="gap-0 min-[438px]:flex-col"
+                onClick={() => go('growth', { personId: p.id, subject: 'closet' })}
+              >
+                换装
+              </Key>
               {room && (
                 <Key
                   icon="lift"

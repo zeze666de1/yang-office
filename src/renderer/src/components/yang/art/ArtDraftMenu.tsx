@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useIntlLocale } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { prefillArtDraft, type ArtAction } from './art-draft'
 
 export function ArtDraftMenu({
@@ -32,8 +32,8 @@ export function ArtDraftMenu({
   closeOverflow?: () => void
 }): React.JSX.Element {
   const locale = useIntlLocale()
-  const zh = locale.startsWith('zh')
-  const label = zh ? '画图和改图' : 'Create or edit an image'
+  const t = useTranslate()
+  const label = t('yangOffice.art.menu', 'Create or edit an image')
   const { triggerRef, notePick, onInteractOutside, onCloseAutoFocus } =
     useNativeChatPickerFocusReturn(focusComposer)
   const pick = (action: ArtAction): void => {
@@ -76,25 +76,22 @@ export function ArtDraftMenu({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DropdownMenuLabel>
-          {zh ? '先填草稿，出图取决于当前引擎' : 'Draft a request for the current agent'}
+          {t(
+            'yangOffice.art.hint',
+            'Start with a draft. Image generation depends on the current engine.'
+          )}
         </DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => pick('draw')}>
           <ImagePlus />
-          {zh ? '画张新图' : 'Create an image'}
+          {t('yangOffice.art.create', 'Create an image')}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!acceptsImages} onSelect={() => pick('edit')}>
           <ImageUp />
           {!acceptsImages
-            ? zh
-              ? '当前会话不支持附图'
-              : 'Images unavailable in this chat'
+            ? t('yangOffice.art.noImages', 'Images unavailable in this chat')
             : hasImage
-              ? zh
-                ? '修改已附的图'
-                : 'Edit attached image'
-              : zh
-                ? '附图改图'
-                : 'Attach and edit an image'}
+              ? t('yangOffice.art.edit', 'Edit attached image')
+              : t('yangOffice.art.attach', 'Attach and edit an image')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -149,6 +149,7 @@ export function growthMap(
     const person: OfficePerson = {
       id: p.id,
       name: p.name,
+      badgeNumber: p.badgeNumber,
       department: p.department,
       departmentId: p.profile.departmentId,
       employment: p.profile.employment,

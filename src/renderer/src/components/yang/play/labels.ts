@@ -1,0 +1,261 @@
+import type { PlayPerson } from './types'
+import type { Actor } from './cast'
+import { badgeName, badgeNumbers } from '../company/badges'
+
+function original(person: PlayPerson) {
+  return (
+    ('nativeName' in person && typeof person.nativeName === 'string' && person.nativeName.trim()) ||
+    person.name
+  )
+}
+
+export function pawnLabel(person: PlayPerson, actors: Actor[]) {
+  const number =
+    person.badgeNumber ??
+    badgeNumbers(actors.flatMap((a) => (a.person ? [a.person] : []))).get(person.id)
+  if (!number) {
+    return { short: person.name, full: person.name }
+  }
+  const native = original(person)
+  const full = native === person.name ? person.name : `${person.name}（${native}）`
+  return { short: badgeName(person, number), full: `${full} · 同名第${number}位` }
+}
+
+type Box = { x: number; y: number; w: number; h: number }
+function overlap(a: Box, b: Box) {
+  return (
+    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
+    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+  )
+}
+
+// The overlay lives above Pixi. Read geometry in one pass, then move only labels,
+// never the hit target, sprite, path or seat. CSS translate already clamps to the scene.
+export function pawnLabels(host: HTMLElement) {
+  const prior = new WeakMap<HTMLElement, [number, number]>()
+  const tags = new Set<HTMLElement>()
+  let pawns: HTMLElement[] = []
+  let nearby: HTMLElement | null = null
+  let crown: HTMLElement | null = null
+  let last = ''
+  function arrange() {
+    const bounds = host.getBoundingClientRect()
+    const scale = bounds.width / host.offsetWidth
+    if (!scale || !Number.isFinite(scale)) {
+      return
+    }
+    function measure(el: HTMLElement): Box {
+      const rect = el.getBoundingClientRect()
+      const [dx, dy] = prior.get(el) ?? [0, 0]
+      return {
+        x: rect.left - bounds.left - dx * scale,
+        y: rect.top - bounds.top - dy * scale,
+        w: rect.width,
+        h: rect.height
+      }
+    }
+    const used: Box[] = []
+    const figures = pawns.map((node) => {
+      const rect = node.getBoundingClientRect()
+      const w = rect.width * 0.51
+      const x = rect.left - bounds.left + (rect.width - w) / 2
+      const y = rect.top - bounds.top
+      used.push({ x, y: y - 1, w, h: rect.height * 0.85 })
+      return { node, x, y, w, h: rect.height }
+    })
+    // The floating owner marker can cover the face across a desk. Keep its layout
+    // box measurable while hidden, including the full swing of yp-hover.
+    let hideCrown = false
+    if (crown) {
+      const box = measure(crown)
+      const swing = box.h * 0.11
+      const marker = { ...box, y: box.y - swing, h: box.h + 2 * swing }
+      hideCrown = figures.some(
+        ({ node }, i) => node.dataset.playPawn !== 'player' && overlap(used[i], marker) > 0
+      )
+      if (!hideCrown) {
+        used.push(marker)
+      }
+    }
+    const labels = figures.flatMap((owner) =>
+      [...owner.node.querySelectorAll<HTMLElement>('.yp-name,.yp-speech,.yp-caption')]
+        .map((el) => ({ el, owner, speech: !el.classList.contains('yp-name'), ...measure(el) }))
+        .filter((label) => label.w && label.h)
+    )
+    // Reserve footplates first. Hover text must make room for the names already on screen.
+    labels.sort((a, b) => Number(a.speech) - Number(b.speech))
+    // A badge can move above its owner onto a wall control when the desk is occupied.
+    const centres: Box[] = []
+    const reserved: Box[] = []
+    for (const el of host.querySelectorAll<HTMLElement>('.yp-object')) {
+      const { x, y, w, h } = measure(el)
+      const size = Math.min(8 * scale, w, h)
+      centres.push({
+        x: x + (w - size) / 2,
+        y: y + (h - size) / 2,
+        w: size,
+        h: size
+      })
+      // The edit button needs a wider margin than the labels.
+      if (nearby) {
+        const inset = el.hasAttribute('data-item') ? 0 : 0.32
+        reserved.push({
+          x: x + w * inset,
+          y: y + h * inset,
+          w: w * (1 - 2 * inset),
+          h: h * (1 - 2 * inset)
+        })
+      }
+    }
+    // The exit sits above the pawns. Reserve its caption even before hover so badges stay put.
+    for (const el of host.querySelectorAll<HTMLElement>('.yp-door, .yp-door > span:not(.ga-art)')) {
+      centres.push(measure(el))
+    }
+    used.push(...centres)
+    const controls: Box[] = []
+    if (nearby && !nearby.matches(':active')) {
+      const { x, y, w, h } = measure(nearby)
+      if (w && h) {
+        const owner = { node: nearby, x: x + w / 4, y, w: w / 2, h }
+        labels.push({ el: nearby, owner, speech: true, x, y, w, h })
+      }
+    }
+    if (nearby || tags.size) {
+      const scope = host.closest('.yang-office') ?? host.closest('.yp-room') ?? host
+      const targets = [
+        '.yp-hit,.yp-envelope,.yp-state',
+        '.yp-controls,.yo-compass,.yo-page,.yo-push,.yo-handset'
+      ]
+      for (const el of scope.querySelectorAll(targets.join(','))) {
+        const r = el.getBoundingClientRect()
+        controls.push({ x: r.left - bounds.left, y: r.top - bounds.top, w: r.width, h: r.height })
+      }
+      for (const el of tags) {
+        const node = el.parentElement
+        if (!node) {
+          continue
+        }
+        const owner = { node, ...measure(node) }
+        labels.push({ el, owner, speech: true, ...measure(el) })
+      }
+    }
+    if (crown) {
+      const visibility = hideCrown ? 'hidden' : ''
+      if (crown.style.visibility !== visibility) {
+        crown.style.visibility = visibility
+      }
+    }
+    for (const { el, owner, x, y, w, h, speech } of labels) {
+      const { x: left, y: top, w: width, h: height } = owner
+      const foot = top + height
+      const above = top - h - 4
+      const center = left + (width - w) / 2
+      const options = [
+        [x, y],
+        [center, speech ? above : foot],
+        [left - w - 3, y],
+        [left + width + 3, y],
+        [center, speech ? foot : above],
+        [left - w - 3, foot - h],
+        [left + width + 3, foot - h],
+        [left - w - 3, above],
+        [left + width + 3, above],
+        [center, foot + h + 3],
+        [center, above - h - 3]
+      ]
+      // Slide a footplate just past the item instead of jumping a whole row in compact rooms.
+      if (!speech) {
+        for (const r of centres) {
+          if (overlap({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }, r)) {
+            options.push([r.x - w - 2, y], [r.x + r.w + 2, y])
+            if (r.y + r.h + 2 - y <= r.h) {
+              options.push([x, r.y + r.h + 2])
+            }
+          }
+        }
+      }
+      if (el === nearby || tags.has(el)) {
+        used.push(...controls)
+        controls.length = 0
+        for (const side of [-1, 1]) {
+          for (const step of [1, 1.5]) {
+            const u = x + side * (w + 4) * step
+            options.push([u, y], [u, above], [u, foot + 4], [u, above - h - 4], [u, foot + h + 4])
+          }
+        }
+      }
+      let score = Infinity
+      let offset: [number, number] = [0, 0]
+      const obstacles = el === nearby ? used.concat(reserved) : used
+      for (const [u, v] of options) {
+        const a = Math.max(2, Math.min(bounds.width - w - 2, u))
+        const b = Math.max(2, Math.min(bounds.height - h - 2, v))
+        const box = { x: a - 1, y: b - 1, w: w + 2, h: h + 2 }
+        const cost =
+          obstacles.reduce(
+            (sum, r, i) => sum + overlap(r, box) * (i < pawns.length ? 100 : 10),
+            0
+          ) + Math.hypot(a - x, b - y)
+        if (cost < score) {
+          score = cost
+          offset = [(a - x) / scale, (b - y) / scale]
+        }
+        if (cost < 1) {
+          break
+        }
+      }
+      const [dx, dy] = offset
+      used.push({ x: x + dx * scale, y: y + dy * scale, w, h })
+      const old = prior.get(el)
+      if (!old || Math.abs(dx - old[0]) > 0.25 || Math.abs(dy - old[1]) > 0.25) {
+        el.style.transform = Math.abs(dx) + Math.abs(dy) < 0.25 ? '' : `translate(${dx}px,${dy}px)`
+        prior.set(el, offset)
+      }
+    }
+  }
+  const resize = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) {
+      if (target instanceof HTMLElement && target.classList.contains('yp-tag')) {
+        if (contentRect.width) {
+          tags.add(target)
+        } else {
+          tags.delete(target)
+        }
+      }
+    }
+    arrange()
+  })
+  return {
+    sync(nodes: NodeListOf<HTMLElement>) {
+      pawns = [...nodes]
+      crown = host.querySelector<HTMLElement>('.yp-player .yp-crown')
+      resize.disconnect()
+      tags.clear()
+      resize.observe(host)
+      host.querySelectorAll('.yp-tag').forEach((el) => resize.observe(el))
+      nearby = host.querySelector<HTMLElement>('.ys-near')
+      if (nearby) {
+        resize.observe(nearby)
+        host
+          .closest('.yang-office')
+          ?.querySelectorAll('.yo-compass,.yo-page,.yo-handset')
+          .forEach((control) => resize.observe(control))
+      }
+      for (const node of pawns) {
+        node.querySelectorAll('.yp-name,.yp-speech,.yp-caption').forEach((el) => resize.observe(el))
+      }
+      last = ''
+    },
+    move() {
+      const key = pawns.map((el) => el.style.left + el.style.top).join('|')
+      if (key !== last) {
+        last = key
+        arrange()
+      }
+    },
+    dispose() {
+      resize.disconnect()
+      tags.clear()
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import type { Directory } from '../shared/yang-company/directory'
 import type { DiscoveryBridge } from '../shared/yang-discovery'
 import type { HistoryBridge } from '../shared/yang-history'
+import type { LeisureBridge, LeisureWatch } from '../shared/yang-engines/leisure'
 import type { DeliveryBridge } from '../shared/yang-deliveries'
 import type { KnowledgeBridge } from '../shared/yang-knowledge'
 import type {
@@ -114,6 +115,8 @@ export type PreloadApi = {
   yangDirectory?: () => Promise<Directory | null>
   yangDiscovery?: DiscoveryBridge
   yangHistory?: HistoryBridge
+  yangLeisure?: LeisureBridge
+  onYangLeisure?: LeisureWatch
   yangDeliveries?: DeliveryBridge
   yangKnowledge?: KnowledgeBridge
   app: AppApi

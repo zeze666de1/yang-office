@@ -7,9 +7,11 @@ import {
   type BotGroupTurn
 } from '../../shared/bots/bot-group'
 import { botGroupTurnEndFields } from '../../shared/bots/bot-group-turn-end'
+import type { BotGroupTranscript } from '../../shared/bots/bot-group-transcript'
 import { ellipsizeCodeUnits } from '../../shared/text/surrogate-safe-text-slice'
 import { botGroupRoomTakesOver } from './bot-group-follow-up-delivery'
 import { botChatReads } from './bot-chat-reads'
+import { readGroupContinuation } from './bot-group-continuation'
 import type { BotGroupRuntime } from './bot-group-runtime'
 
 const BOT_GROUP_PAGE_REPLY_LIMIT = 4_000
@@ -45,6 +47,50 @@ export function presentBotGroupPageMessage({
   return { ...message, turns: message.turns.map(presentBotGroupPageTurn) }
 }
 
+// A missing or unavailable continuation must not hide the original journal or block a room read.
+function continuation(
+  groups: BotGroupRuntime,
+  message: BotGroupMessage,
+  turn: BotGroupTurn,
+  signal?: AbortSignal
+) {
+  return readGroupContinuation(groups, message, turn, signal).catch(() => {
+    signal?.throwIfAborted()
+    return undefined
+  })
+}
+
+/** At most one bounded check per unfinished seat. Read-only even on pre-recovery rooms. */
+export async function readGroupPageContinuations(
+  groups: BotGroupRuntime,
+  page: BotGroupTranscript,
+  signal?: AbortSignal
+) {
+  const latest = new Map<string, { message: BotGroupMessage; turn: BotGroupTurn }>()
+  for (const message of page.messages) {
+    for (const turn of message.turns) {
+      latest.set(turn.sessionId, { message, turn })
+    }
+  }
+  const updates = new Map<BotGroupTurn, BotGroupTurn>()
+  await Promise.all(
+    [...latest.values()].map(async ({ message, turn }) => {
+      const recovered = await continuation(groups, message, turn, signal)
+      if (recovered) {
+        updates.set(turn, presentBotGroupPageTurn(recovered))
+      }
+    })
+  )
+  if (!updates.size) {
+    return page
+  }
+  const messages = page.messages.map((message) => ({
+    ...message,
+    turns: message.turns.map((t) => updates.get(t) ?? t)
+  }))
+  return { ...page, messages }
+}
+
 /** One turn's journal rows, resolved through the room's stored operation rather than a client sessionId. */
 export async function readBotGroupTurnRows(
   groups: BotGroupRuntime,
@@ -69,11 +115,13 @@ export async function readBotGroupTurnRows(
   if (!isBotGroupMemberSession(turn.sessionId)) {
     return []
   }
+  const resumed = turn.resumedBy ?? (await continuation(groups, message, turn, signal))?.resumedBy
+  const target = resumed ?? operationId
   const items = await botChatReads(groups.runtime).turnItems(
     turn.sessionId,
-    [turn],
+    [{ operationId: target, workerDispatchIds: turn.workerDispatchIds }],
     signal,
     botGroupRoomTakesOver(groups, message)
   )
-  return items.get(operationId)?.items ?? []
+  return items.get(target)?.items ?? []
 }

@@ -568,6 +568,7 @@ describe("a room worker's follow-up reports", () => {
         turns: []
       })
       const snapshot = {
+        sessionId: SESSION,
         items,
         submissions: [
           { clientMessageId: 'op-report', providerItemId: 'report', dispatchState: 'accepted' }

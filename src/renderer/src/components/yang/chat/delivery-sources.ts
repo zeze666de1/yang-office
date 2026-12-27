@@ -3,7 +3,12 @@ import type { NativeChatFileLinkContext } from '@/components/native-chat/links/a
 import { isGeneratedImageOperation } from '../../../../../shared/native-chat/transcript/images/native-chat-generated-image'
 import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { botGroupCompletedReply, type BotGroupTurn } from '../../../../../shared/bots/bot-group'
-import type { Delivery, DeliverySource } from '../../../../../shared/yang-deliveries'
+import {
+  DELIVERY_PATH_BATCH,
+  type Delivery,
+  type DeliveryReceipt,
+  type DeliverySource
+} from '../../../../../shared/yang-deliveries'
 import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
 import { deliveryLinks } from './room-receipts'
 
@@ -65,24 +70,70 @@ export function deliverySources(
   return [...files.values()]
 }
 
-export function deliveredBy(row: Delivery, person: string, operation: string, image = false) {
+// Only explicit Markdown links need a folder check. Generated images use a separate
+// authorization path, and must never put their inline bytes in a metadata request.
+export async function deliveryDirectories(paths: string[], signal: AbortSignal) {
+  const directories = new Set<string>()
+  const read = window.api?.yangDeliveries
+  if (!read) {
+    return directories
+  }
+  for (let i = 0; i < paths.length; i += DELIVERY_PATH_BATCH) {
+    if (signal.aborted) {
+      break
+    }
+    const batch = paths.slice(i, i + DELIVERY_PATH_BATCH)
+    const result = await read({ action: 'directories', paths: batch }).catch(() => null)
+    if (result && !Array.isArray(result)) {
+      for (const path of result.directories) {
+        directories.add(path)
+      }
+    }
+  }
+  return directories
+}
+
+function fromReply(receipt: DeliveryReceipt, person: string, operation: string, image: boolean) {
   // A collapsed transcript can retain only the turn link, not its native image item.
-  return [row, ...(row.relays ?? [])].some(
-    (receipt) =>
-      receipt.person === person &&
-      (receipt.operation === operation || (!image && receipt.operation.startsWith(`${operation}#`)))
+  return (
+    receipt.person === person &&
+    (receipt.operation === operation || (!image && receipt.operation.startsWith(`${operation}#`)))
   )
+}
+
+export function deliveredBy(row: Delivery, person: string, operation: string, image = false) {
+  return [row, ...(row.relays ?? [])].some((r) => fromReply(r, person, operation, image))
 }
 
 export function frozenDelivery(rows: readonly Delivery[], source: DeliverySource) {
   const key = sourceKey(source.original)
-  return rows.find(
-    (row) =>
-      row.room === source.room &&
-      deliveredBy(row, source.person, source.operation, source.image) &&
-      (sourceKey(row.original) === key ||
-        (!row.original && source.original.startsWith('data:image/')))
-  )
+  const { person, operation, image = false } = source
+  return rows.find((row) => {
+    if (row.room !== source.room) {
+      return false
+    }
+    const original =
+      sourceKey(row.original) === key || (!row.original && key.startsWith('data:image/'))
+    if (original && fromReply(row, person, operation, image)) {
+      return true
+    }
+    return row.relays?.some((relay) => {
+      // A cabinet mention has its own path. Never combine one relay's author or
+      // operation with another relay's path, or with the original workspace path.
+      if (relay.original === undefined) {
+        return original && fromReply(relay, person, operation, image)
+      }
+      return (
+        row.person === person &&
+        relay.person === person &&
+        relay.operation === operation &&
+        !!row.sha256 &&
+        row.integrity === 'verified' &&
+        sourceKey(relay.original) === key &&
+        key.split('/').at(-2) === row.id
+      )
+    })
+  })
 }
 
 /** The explicit receipt action names one current file, even if several replies linked it. */

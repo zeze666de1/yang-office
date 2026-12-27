@@ -2,6 +2,17 @@ import { englishTextHash } from '../../../../../shared/text/english-text-hash'
 import { isManager } from '../../../../../shared/yang-company/dispatch'
 import type { Company } from '../company/roster'
 import type { SessionRow, WorkshopItem, WorkRecord } from './history'
+import { usableTool } from './facility'
+
+export type WorkshopRequest = {
+  itemId: string
+  station: WorkshopItem['station']
+  personId: string
+  room?: string
+  sessionId?: string
+  operationId?: string
+  proposed: boolean
+}
 
 export type Suggestion = {
   title: string
@@ -154,6 +165,24 @@ export function maintenanceEntry(
   const works = head(company, 'works', '工务')
   const origin = desk ? head(company, desk, department) : department
   const source = plan.record ? `来源群第 ${plan.record.post.sequence} 条` : '当前工具设置'
+  const record = plan.record
+  const turn = record?.turn
+  const sameOwner =
+    !!turn && turn.botId === personId && !turn.revoked && !turn.error && turn.outcome === 'success'
+  const tool: WorkshopRequest | undefined =
+    usableTool(item, personId) &&
+    (!record || sameOwner) &&
+    !(record && 'calls' in record && failedUse(record))
+      ? {
+          itemId: item.id,
+          station: item.station,
+          personId,
+          room: record?.room ?? groupId,
+          sessionId: turn?.sessionId,
+          operationId: turn?.operationId,
+          proposed: !!turn && item.proposal?.record.turn.operationId === turn.operationId
+        }
+      : undefined
   const description = [
     `${tag} ${plan.title}。依据为${source}，${clean(plan.reason)}。`,
     `请总经理先看现成做法，确认是否批准接入。${plan.action}`,
@@ -163,6 +192,7 @@ export function maintenanceEntry(
   ].join('\n')
   return {
     tab: 'maintenance' as const,
+    tool,
     personId,
     groupId: plan.record?.room ?? groupId,
     subject: `${department} · ${item.kind}「${clean(item.title)}」`.slice(0, 120),

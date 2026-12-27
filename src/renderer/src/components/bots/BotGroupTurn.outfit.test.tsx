@@ -35,7 +35,6 @@ function renderTurn(shown: Turn) {
         roomRows={new BotGroupTranscriptRows()}
         tabId="room-tab"
         isVisible
-        onStop={() => {}}
         onReply={() => {}}
         scrollMessageToTop={() => {}}
       />

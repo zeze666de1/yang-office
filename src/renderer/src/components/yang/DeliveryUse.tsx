@@ -4,17 +4,21 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DELIVERY_USE_MAX, type Delivery } from '../../../../shared/yang-deliveries'
 import { updateDesk } from './chat/inbox-store'
+import { ReuseEditor } from './growth/ReuseEditor'
 
-export function DeliveryUse({ row }: { row: Delivery }) {
+export function DeliveryUse({ row, origin }: { row: Delivery; origin?: Delivery }) {
   if (row.adopted == null) {
     return null
   }
   return (
-    <UseNote
-      key={JSON.stringify([row.id, row.adopted, row.useNote])}
-      row={row}
-      adopted={row.adopted}
-    />
+    <>
+      <UseNote
+        key={JSON.stringify([row.id, row.adopted, row.useNote])}
+        row={row}
+        adopted={row.adopted}
+      />
+      <ReuseEditor key={JSON.stringify([row.id, row.adopted])} row={row} origin={origin} />
+    </>
   )
 }
 

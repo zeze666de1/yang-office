@@ -6,7 +6,6 @@ import { useHostBots } from '@/lib/bot-catalog'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { botTarget } from '@/lib/bot-hosts'
 import { NativeChatQuestionCard } from '@/components/native-chat/prompts/NativeChatQuestionCard'
-import { formatAskAnswer } from '../../../../../shared/native-chat/input/questions/native-chat-ask-answer'
 import { useOfficePrompt, sendOfficeAnswer } from './async-prompt'
 import { NativeChatApprovalCard } from '@/components/native-chat/prompts/NativeChatApprovalCard'
 import { NativeChatStructuredQuestionCard } from '@/components/native-chat/prompts/NativeChatStructuredQuestionCard'
@@ -125,6 +124,15 @@ type AnswerProps = {
   onPerson?: (id: string) => void
   onProject?: (id: string) => void
 }
+
+// The request may have arrived on another page before the phone opened.
+function dismissAnswerNotice(card: HTMLElement | null) {
+  const id = card?.dataset.officeAnswer
+  if (id && toast.getToasts().some((notice) => notice.id === `yang:q/${id}`)) {
+    toast.dismiss(`yang:q/${id}`)
+  }
+}
+
 function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & AnswerProps) {
   const { pending } = useOfficeInbox()
   const { prompt, respond, holds, cancelPrompt, current, ask, id } = useOfficePrompt(
@@ -147,7 +155,11 @@ function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & A
     onCancel: () => (prompt ? submit(() => cancelPrompt(prompt)) : ask.dismiss())
   }
   return (
-    <article className="min-w-0 rounded-lg border bg-card p-2">
+    <article
+      ref={dismissAnswerNotice}
+      data-office-answer={request.id}
+      className="min-w-0 rounded-lg border bg-card p-2"
+    >
       <div className="mb-2 flex items-center gap-2 text-sm">
         <b className="min-w-0 flex-1 truncate">
           {request.name} · {room ? '项目群' : '单聊'}
@@ -179,7 +191,7 @@ function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & A
             onAnswer={(selections) => {
               const form = ask.prompt
               if (form) {
-                submit(() => sendOfficeAnswer(request, formatAskAnswer(form, selections)))
+                submit(() => sendOfficeAnswer(request, form, selections))
               }
             }}
           />

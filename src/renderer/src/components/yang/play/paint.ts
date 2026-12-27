@@ -1,16 +1,19 @@
 import { choreograph, facing } from './blocking'
 import { fairyFilter } from '../growth/wardrobe'
 import type { ExpressionArt } from '../expressions'
-import { actorFrame, fallbackArt, flipped, spriteSize, type Actor } from './cast'
+import { fallbackArt, flipped, spriteSize, type Actor } from './cast'
 import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
+import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
+import { pawnLabels } from './labels'
 
 function bind(
   room: Room,
   actor: Actor,
   node: HTMLElement,
   fallback: HTMLElement,
-  sheets: ActionSheets
+  sheets: ActionSheets,
+  redraw: () => void
 ) {
   let last = ''
   let frame: number | ExpressionArt = -1
@@ -20,9 +23,12 @@ function bind(
     const [x, y] = actor.foot
     const size = spriteSize(actor)
     const left = facing(actor)
+    const repainted = paintFigure(actor, room, fallback, redraw)
+    const dressed = !!figureFrame(actor)
     const pose = sheets.pose(actor)
     const key = [
       !!pose,
+      dressed,
       x,
       y,
       size,
@@ -30,6 +36,7 @@ function bind(
       actor.frame !== 0,
       actor.avatar,
       actor.visitor,
+      actor.visitPose,
       actor.gesture,
       !!actor.partner
     ].join(',')
@@ -45,8 +52,14 @@ function bind(
         el.dataset.walk = String(actor.frame !== 0)
         el.dataset.face = left ? 'left' : 'right'
         el.dataset.cue = actor.partner ? 'team' : actor.gesture !== undefined ? 'act' : 'idle'
+        if (actor.visitPose) {
+          el.dataset.visitPose = actor.visitPose
+        } else {
+          delete el.dataset.visitPose
+        }
       }
-      fallback.style.transform = (pose ? left : flipped(actor, left)) ? 'scaleX(-1)' : ''
+      fallback.style.transform =
+        !dressed && (pose ? left : flipped(actor, left)) ? 'scaleX(-1)' : ''
       if (pose && actor.gesture !== undefined) {
         node.dataset.pose = String(actor.gesture)
       } else {
@@ -55,18 +68,21 @@ function bind(
       node.style.setProperty('--play-x', String(x))
       node.style.setProperty('--play-y', String(y))
     }
-    const current = actorFrame(actor, room.time, room.quiet)
+    const current = wingFrame(actor, room.time, room.quiet)
     const view = pose ?? current
     if (frame !== view) {
       frame = view
       Object.assign(fallback.style, pose ? sheetStyle(pose) : fallbackArt(actor, current))
       return true
     }
-    return changed || (!room.quiet && (actor.visitor === 'knock' || !!actor.person?.fairy))
+    return (
+      changed || repainted || (!room.quiet && (actor.visitor === 'knock' || !!actor.person?.fairy))
+    )
   }
 }
 
 export function animate(host: HTMLDivElement, room: Room) {
+  const labels = pawnLabels(host)
   const controller = new AbortController()
   let paint: (() => void) | undefined
   let refresh: (() => boolean)[] = []
@@ -74,7 +90,22 @@ export function animate(host: HTMLDivElement, room: Room) {
   let last = 0
 
   function frame() {
+    if (controller.signal.aborted) {
+      return
+    }
     choreograph(room)
+    // Retire the destination marker as soon as the player steps over it.
+    // It is a DOM overlay, unlike the ring already behind the player's feet.
+    const target = room.destination
+    const [x, y] = room.boss.foot
+    const height = spriteSize(room.boss)
+    host.toggleAttribute(
+      'data-over-target',
+      !!target &&
+        Math.abs(target[0] - x) < 3 + height / 6 &&
+        target[1] <= y + 2 &&
+        target[1] >= y - height
+    )
     let dirty = false
     for (const write of refresh) {
       if (write()) {
@@ -82,11 +113,13 @@ export function animate(host: HTMLDivElement, room: Room) {
       }
     }
     if (dirty) {
+      labels.move()
       paint?.()
     }
   }
 
   const sheets = actionSheets(controller.signal, frame)
+  prepareFigures(controller.signal, frame)
 
   function tick(now: number) {
     if (controller.signal.aborted || document.hidden || room.paused || room.quiet) {
@@ -122,7 +155,8 @@ export function animate(host: HTMLDivElement, room: Room) {
     if (actors.length !== overlays.length || actors.length !== sprites.length) {
       return
     }
-    refresh = actors.map((actor, i) => bind(room, actor, overlays[i], sprites[i], sheets))
+    labels.sync(overlays)
+    refresh = actors.map((actor, i) => bind(room, actor, overlays[i], sprites[i], sheets, frame))
     frame()
     resume()
   }
@@ -143,6 +177,7 @@ export function animate(host: HTMLDivElement, room: Room) {
   return {
     sync,
     dispose() {
+      labels.dispose()
       controller.abort()
       cancelAnimationFrame(timer)
     }

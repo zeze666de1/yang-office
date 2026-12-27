@@ -6,12 +6,14 @@ import { Input } from '@/components/ui/input'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { appStoreActions } from '@/store/actions'
-import type { DeliveryRequest } from '../../../../shared/yang-deliveries'
+import { deliveryTextKind, type DeliveryRequest } from '../../../../shared/yang-deliveries'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { TextProof } from './TextProof'
 import { DeliveryUse } from './DeliveryUse'
+import { LegacyReview } from './LegacyReview'
 import { DeliveryVersion } from './DeliveryVersion'
 import { ArtProof } from './art/ArtProof'
+import { ChangeButton, ChangeMenu, type WorkTarget } from './studio'
 
 export default function DeliveryDesk({
   onProject,
@@ -90,6 +92,15 @@ export default function DeliveryDesk({
           const group = groups.find(
             (g) => g.id === r.room || g.threads?.some((t) => t.id === r.room)
           )
+          const target: WorkTarget = {
+            kind: 'delivery',
+            id: r.id,
+            label: r.filename,
+            version: r.id,
+            botId: r.person,
+            groupId: group?.id,
+            threadId: group && group.id !== r.room ? r.room : undefined
+          }
           return (
             <article key={r.id} className="rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -101,17 +112,21 @@ export default function DeliveryDesk({
                 </div>
                 <TextProof row={r} />
                 <ArtProof row={r} rows={rows} />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void request({ action: 'reveal', id: r.id })}
-                >
-                  <FolderOpen />
-                  定位这一版
-                </Button>
+                <ChangeMenu target={target}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void request({ action: 'reveal', id: r.id })}
+                  >
+                    <FolderOpen />
+                    定位这一版
+                  </Button>
+                </ChangeMenu>
+                <ChangeButton target={target} />
                 <Button
                   size="sm"
                   variant={r.adopted ? 'secondary' : 'default'}
+                  disabled={!r.adopted && !r.sha256}
                   onClick={() => void request({ action: 'adopt', id: r.id, value: !r.adopted })}
                 >
                   {r.adopted ? '撤销采用' : '这版用上了'}
@@ -122,7 +137,10 @@ export default function DeliveryDesk({
                   {r.author}
                 </Button>
                 {r.relays?.length ? (
-                  <span>同版转交 · {[...new Set(r.relays.map((a) => a.author))].join('、')}</span>
+                  <span>
+                    {r.relays.every((a) => a.person === r.person) ? '后续提及' : '同版转交'} ·{' '}
+                    {[...new Set(r.relays.map((a) => a.author))].join('、')}
+                  </span>
                 ) : null}
                 {group && (
                   <Button size="xs" variant="ghost" onClick={() => onProject(r.room)}>
@@ -139,6 +157,17 @@ export default function DeliveryDesk({
                   <span> · {new Date(r.adopted).toLocaleDateString(locale)} 已采用</span>
                 )}
               </div>
+              {r.integrity === 'legacy' &&
+                (group && !deliveryTextKind(r.filename) ? (
+                  <LegacyReview row={r} />
+                ) : (
+                  <p className="text-xs">旧件未核验。请读正文核对后另存，或定位这一版查看。</p>
+                ))}
+              {r.integrity === 'changed' && (
+                <p role="alert" className="text-xs text-destructive">
+                  留版缺失或内容已变，已暂停引用和复用统计。
+                </p>
+              )}
               <DeliveryUse row={r} />
             </article>
           )

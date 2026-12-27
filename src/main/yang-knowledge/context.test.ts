@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openBookmarks } from './bookmarks'
 import { createGateway } from './gateway'
+import { federated } from './federation'
 import { collectContext } from '../../shared/yang-knowledge/context'
 import { commitDelta, prepareDelta } from './submit'
 
@@ -43,6 +44,13 @@ it('matches a local method only for the authorized version and room, without lea
         vaultId: 'other',
         noteIds: ['excel'],
         methodVersions: { excel: version }
+      },
+      {
+        ...vault,
+        id: 'offline',
+        workspaceRoot: join(root, 'offline'),
+        noteIds: ['n1'],
+        methodVersions: { n1: version }
       },
       {
         ...target,
@@ -101,6 +109,7 @@ it('matches a local method only for the authorized version and room, without lea
     )
     const intent = '@人名 请整理演示文稿布局'
     const draft = await collectContext({ ...task, intent }, local, undefined)
+    expect(draft.unavailable).toBe(1)
     expect(draft.references.map((h) => h.reference)).toEqual(['n1'])
     expect(draft.text).toContain('保留标题')
     expect(draft.text).not.toContain('excluded')
@@ -127,6 +136,77 @@ it('matches a local method only for the authorized version and room, without lea
       (await collectContext({ ...task, intent, projectId: 'foreign' }, local, undefined)).text
     ).toBe('')
     expect(outbound).toBe(0)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('drops withdrawn grants during a read and before drafting with multiple sources', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'yang-revoke-'))
+  try {
+    const sourceId = vault.id
+    const source = { ...vault, workspaceRoot: root }
+    const other = { ...source, id: 'other' }
+    const marks = openBookmarks(root)
+    let active = true
+    let onRead: (() => Promise<void>) | undefined
+    const run = createGateway(
+      async () => (active ? [source, other] : [other]),
+      (s) => ({
+        async search() {
+          return [{ title: 'Test', reference: 'n1', summary: 'brief' }]
+        },
+        async read() {
+          await onRead?.()
+          return s.id === sourceId ? 'withdrawn text' : 'still granted'
+        }
+      }),
+      marks
+    )
+    const hit = await run({ ...target, sourceId, action: 'search', query: 'book' })
+    if (hit.action !== 'search') {
+      throw new Error('Missing hit')
+    }
+    const citation = hit.hits[0]!.citation
+    const pin = { action: 'bookmark', ...task, sourceId, citation, shared: true }
+    await run({ ...target, sourceId, action: 'read', citation })
+    await run(pin)
+    const id = (await marks.snapshot(task)).items[0]!.id
+    onRead = async () => {
+      await run({ ...pin, shared: false })
+    }
+    expect(await run({ ...task, sourceId, action: 'reopen', id })).toMatchObject({
+      reason: 'denied'
+    })
+    onRead = undefined
+    await run(pin)
+    const pinned = await collectContext(
+      task,
+      async (r) => {
+        const reply = await run(r)
+        if (r.action === 'reopen' && reply.action === 'read') {
+          await run({ ...r, action: 'unpin' })
+        }
+        return reply
+      },
+      []
+    )
+    expect(pinned).toEqual({ text: '', references: [], unavailable: 1 })
+    const searched = await collectContext(
+      { ...task, query: 'book' },
+      async (r) => {
+        const reply = await run(r)
+        if (r.action === 'read' && r.sourceId === sourceId && reply.action === 'read') {
+          active = false
+        }
+        return reply
+      },
+      [sourceId, other.id]
+    )
+    expect(searched.unavailable).toBe(1)
+    expect(searched.references.map((ref) => ref.sourceId)).toEqual([other.id])
+    expect(searched.text).toContain('still granted')
+    expect(searched.text).not.toContain('withdrawn text')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -173,7 +253,10 @@ it('isolates pinned versions, excludes private and unrelated bookmarks, and surv
     expect(await run(pin)).toEqual({ action: 'saved' })
     await expect(beforeShare.save(beforeShare.items[0])).rejects.toThrow('Conflict')
     expect(await readFile(join(root, 'yang-knowledge-bookmarks.json'), 'utf8')).not.toContain(text)
-    expect((await collectContext(task, open(), [])).text).toContain(text)
+    const first = await collectContext(task, open(), [])
+    expect(first.text).toContain(text)
+    const followup = { ...task, previousText: first.text }
+    expect((await collectContext(followup, open(), [])).text).toBe('')
     for (const change of [{ taskId: 'other' }, { personId: 'two' }, { projectId: 'south' }]) {
       expect((await collectContext({ ...task, ...change }, open(), [])).text).toBe('')
     }
@@ -185,6 +268,25 @@ it('isolates pinned versions, excludes private and unrelated bookmarks, and surv
     expect(retrieved.references).toEqual([{ title: 'Test', reference: 'n1', sourceId: 'local' }])
     text = 'new version'
     expect((await collectContext(task, open(), [])).text).toBe('')
+    // A newly confirmed excerpt at the same URI must reach the next assignment.
+    expect(await run({ ...target, sourceId, action: 'read', citation })).toMatchObject({ text })
+    expect(await run(pin)).toEqual({ action: 'saved' })
+    const second = await collectContext(followup, open(), [])
+    expect(second.text).toContain('new version')
+    expect(second.text).not.toContain('synthetic sample')
+    expect(second.references).toEqual(first.references)
+    const withdrawn = await collectContext(
+      {
+        ...followup,
+        beforeGrantCheck: async () => {
+          await run({ ...pin, shared: false })
+        }
+      },
+      open(),
+      []
+    )
+    expect(withdrawn).toEqual({ text: '', references: [], unavailable: 1 })
+    expect(await run(pin)).toEqual({ action: 'saved' })
     active = false
     expect((await collectContext(task, open(), [])).references).toEqual([])
     active = true
@@ -230,16 +332,27 @@ it('binds a selected delta to its vault, allowed IDs and reviewed bytes, then ve
     import {readFileSync,writeFileSync} from 'node:fs'
     import {createHash} from 'node:crypto'
     if(process.argv[4]!=='--engineering-delta')process.exit(2)
-    const delta_hash='sha256:'+createHash('sha256').update(readFileSync(process.argv[5])).digest('hex')
+    const input=readFileSync(process.argv[5])
+    const hash=bytes=>'sha256:'+createHash('sha256').update(bytes).digest('hex')
+    const delta_hash=hash(input)
+    const {progress,summary}=JSON.parse(input)
+    writeFileSync('note.md',summary)
+    const body_text=readFileSync('note.md','utf8')
+    const content_hash=hash(body_text)
+    const doc={vault_id:'v',project:null,privacy:progress.privacy,note_id:progress.id,
+      title:progress.id,summary,body_text,content_hash}
+    writeFileSync('published.json',JSON.stringify({privacy_default:'internal',documents:[doc]}))
     const common={transaction_id:process.argv[3],receipt_hash:'demo',delta_hash}
-    writeFileSync('receipt.json',JSON.stringify({...common,path_hashes:{a:'version'}}))
+    writeFileSync('receipt.json',JSON.stringify({...common,path_hashes:{'note.md':content_hash}}))
     console.log(JSON.stringify({...common,status:'written',inputs:[{delta_hash}],children:[{status:'written',binding:'engineering',vault_id:'v',receipt_path:'receipt.json',receipt_hash:'demo'}]}))
   `
     )
     await writeFile(
       join(script, 'lib', 'federated-vault-index.mjs'),
       `
-    export const readFederatedIndex=async()=>({index:{privacy_default:'internal',documents:[{vault_id:'v',project:null,privacy:'internal',note_id:'n1',content_hash:'version',body_text:'Sample'}]}})
+    import {readFileSync} from 'node:fs'
+    const publication=new URL('../../published.json',import.meta.url)
+    export const readFederatedIndex=async()=>({index:JSON.parse(readFileSync(publication,'utf8'))})
     export const searchDocuments=({documents},q)=>documents.filter(d=>d.note_id===q)
   `
     )
@@ -254,9 +367,21 @@ it('binds a selected delta to its vault, allowed IDs and reviewed bytes, then ve
       receipt: 'demo',
       verified: true
     })
+    expect(await readFile(join(root, 'note.md'), 'utf8')).toBe(data.summary)
+    const published = federated(source, async () => {})
+    const [hit] = await published.search(data.progress.id)
+    expect(hit?.reference).toBe(data.progress.id)
+    expect(await published.read(hit!)).toBe(data.summary)
     const indexPath = join(script, 'lib', 'federated-vault-index.mjs')
     const index = await readFile(indexPath, 'utf8')
-    await writeFile(indexPath, index.replace("content_hash:'version'", "content_hash:'previous'"))
+    const stale = `
+      function stale(raw) {
+        const index=JSON.parse(raw)
+        index.documents[0].content_hash='previous'
+        return index
+      }
+    `
+    await writeFile(indexPath, index.replace('JSON.parse(', 'stale(') + stale)
     expect(await commitDelta(source, preview, async () => {})).toMatchObject({
       action: 'write',
       verified: false

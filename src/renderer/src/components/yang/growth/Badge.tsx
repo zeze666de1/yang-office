@@ -1,4 +1,5 @@
 import { useIntlLocale } from '@/i18n/use-translate'
+import { badgeName } from '../company/badges'
 import { Button } from '@/components/ui/button'
 import { GameArt } from '../illustration'
 import { scenes } from '../scene/art'
@@ -86,7 +87,7 @@ export function Badge({
         </span>
       </header>
       <div className="space-y-2 p-3">
-        <h3 className="break-all text-lg leading-tight font-semibold">{card.name}</h3>
+        <h3 className="break-all text-lg leading-tight font-semibold">{badgeName(card)}</h3>
         {pin && (
           <Button
             size="inlineText"
@@ -149,6 +150,27 @@ export function Badge({
                 ? '还没有采用记录'
                 : '待核对'}
           </p>
+          {onDelivery && card.adopted.length > 0 && (
+            <details key={card.id}>
+              <summary className="cursor-pointer">核对采用版 · {card.adopted.length}</summary>
+              <div className="scrollbar-sleek max-h-40 space-y-1 overflow-y-auto">
+                {card.adopted.map((edition) => (
+                  <Button
+                    key={edition.id}
+                    variant="link"
+                    size="inlineText"
+                    className="flex min-h-6 max-w-full justify-start"
+                    title={edition.filename}
+                    onClick={() => onDelivery(edition.room, edition.id)}
+                  >
+                    <span className="truncate">
+                      {edition.craft} · {edition.id.slice(0, 8)} · {edition.filename}
+                    </span>
+                  </Button>
+                ))}
+              </div>
+            </details>
+          )}
           {card.partners[0] && (
             <p className="break-all">
               搭档 · {card.partners[0].name}（{card.partners[0].department}）

@@ -1,8 +1,12 @@
-import { levels, type Place } from '../places'
+import { badgeName } from '../../company/badges'
+import type { Place } from '../places'
+import { baseFloors, floorChoices } from '../../space/levels'
+import type { Space } from '../../space/types'
 import type { TowerView } from '../tower-state'
 
 export const areas: Record<string, [string, string, string]> = {
   顶楼: ['T', '4F', '空中阁楼'],
+  四楼: ['4', '4F', '空中阁楼'],
   三楼: ['3', '3F', '协作区'],
   二楼: ['2', '2F', '创作区'],
   一楼: ['1', '1F', '会客区'],
@@ -14,16 +18,20 @@ export function floorsOf(
   places: Place[],
   tower: TowerView | undefined,
   term: string,
-  selected: string
+  selected: string,
+  space?: Space
 ) {
   const sites = places.filter((p) => p.projectId)
   const lobby = places.find((p) => p.key === 'project' && !p.projectId)
   const street = lobby?.level ?? '一楼'
-  const floors = levels.flatMap((label) => {
+  const options = space ? floorChoices(space) : baseFloors
+  const floors = options.flatMap(({ title: label, code }) => {
     if (!term && selected && selected !== label && !(label === street && selected === '项目')) {
       return []
     }
-    const [prefix, code, area] = areas[label] ?? [label, label, '']
+    const [prefix, , area] = Object.hasOwn(areas, label)
+      ? areas[label]
+      : [code.slice(0, -1), code, '扩建区']
     const rooms = places.filter((p) => !p.projectId && p.level === label)
     const doors = rooms.map((room, i) => ({
       room,
@@ -49,7 +57,7 @@ export function floorsOf(
           room.level,
           room.title,
           room.note,
-          ...(view?.people.flatMap(({ person }) => [person.name, person.department]) ?? [])
+          ...(view?.people.flatMap(({ person }) => [badgeName(person), person.department]) ?? [])
         ]
         if (!searchable.some((part) => part.toLowerCase().includes(term))) {
           return []
@@ -59,7 +67,9 @@ export function floorsOf(
       }
       return [{ room, number, view }]
     })
-    return matches.length ? [{ label, code, area, doors: matches }] : []
+    return matches.length || (!term && !doors.length && space?.floors.length)
+      ? [{ label, code, area, doors: matches }]
+      : []
   })
-  return { floors, street, projects: sites.length }
+  return { floors, street, projects: sites.length, options }
 }

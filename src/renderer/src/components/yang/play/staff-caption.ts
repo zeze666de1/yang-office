@@ -18,7 +18,7 @@ export function staffCaption(person: PlayPerson) {
   const work = person.bubble?.trim()
   const filed = person.handoff?.kind === 'delivery' && work?.startsWith('交件')
   const delivery = filed ? work?.replace(/^交件\s*·?\s*/u, '') : undefined
-  const request = !!(person.handoff?.kind === 'request' || (work && !filed) || key === 'permission')
+  const request = !filed && !!(person.handoff?.kind === 'request' || work || key === 'permission')
   function brief() {
     if (request) {
       if (key === 'permission' || work === '待授权') {

@@ -23,6 +23,23 @@
   aspect-ratio: 1;
   filter: drop-shadow(0 1px 1px var(--yang-ink));
 }
+.yang-portrait .yang-pin-hit {
+  top: 77%;
+  left: 46%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  filter: none;
+}
+.yang-pin-hit button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 50%;
+}
+.yang-pin-hit button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--yang-gold);
+}
 @container portrait (max-width: 3rem) {
   .yang-portrait[data-form='colleague'] .yang-portrait-art {
     transform-origin: 50% 9%;
@@ -100,4 +117,72 @@
   .yang-grow-book .yang-badge-room {
     background-position: center top;
   }
+}
+
+.yang-paper-figure {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.yang-paper-figure[data-dressed] > :not(canvas) {
+  display: none;
+}
+.yang-paper-figure > canvas,
+.yp-figure > canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: auto;
+  object-fit: contain;
+  pointer-events: none;
+}
+.yp-figure[data-preparing],
+.yp-figure[data-dressed] {
+  background-image: none !important;
+}
+.yp-room .yp-figure[data-fairy='true'][data-visit-pose] {
+  translate: -50% -131%;
+}
+.yp-room .yp-figure[data-fairy='true'][data-visit-pose='rise'] {
+  translate: -50% -139%;
+}
+.yp-room .yp-pawn[data-kind='fairy'][data-visit-pose] .yp-hat {
+  top: -19%;
+  left: 12%;
+}
+.yp-room .yp-pawn[data-kind='fairy'][data-visit-pose] .yp-dust {
+  visibility: hidden;
+}
+.yp-room .yp-pawn[data-kind='fairy'][data-visit-pose] .yp-envelope {
+  top: 30%;
+}
+/* The painted letter already occupies the palm. Keep the real button over
+   that hand, including its keyboard focus, without a second floating icon. */
+.yp-room .yp-pawn[data-visit-pose] .yp-envelope .ga-art {
+  opacity: 0;
+}
+.yp-room .yp-pawn[data-visit-pose] .yp-envelope {
+  animation: none;
+}
+.yp-room .yp-pawn[data-visit-pose] .yp-envelope:is(:hover, :focus-visible) {
+  outline: 2px solid var(--yang-gold);
+}
+.yp-stage[data-over-target] .yp-target {
+  visibility: hidden;
+}
+.yp-room .yp-chat .yp-portrait {
+  width: clamp(54px, min(11cqw, 23cqh), 82px);
+  align-self: center;
+}
+.yp-room .yp-encounter .yp-portrait {
+  position: relative;
+  width: clamp(32px, 7cqw, 62px);
+}
+.yp-room[data-talking='true']
+  .yp-pawn:not([data-aimed='true'])
+  :is(.yp-name, .yp-caption, .yp-state),
+.yp-room[data-talking='true'] .yp-crown {
+  visibility: hidden;
 }

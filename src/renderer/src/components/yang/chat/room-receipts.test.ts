@@ -2,11 +2,48 @@ import { expect, it } from 'vitest'
 import type { BotGroupTurn, BotGroupMessage } from '../../../../../shared/bots/bot-group'
 import {
   receiptLabel,
+  missedHandoff,
   deliveryLinks,
   recordedPost,
   requestLine,
   roomProgress
 } from './room-receipts'
+
+it('keeps a rejected peer handoff distinct from its held card, a retry and later orders', () => {
+  const post: BotGroupMessage = {
+    id: 'original',
+    groupId: 'room',
+    sequence: 3,
+    createdAt: 1,
+    author: { kind: 'owner' },
+    text: 'request',
+    turns: []
+  }
+  const missed = {
+    clientMessageId: 'peer',
+    fence: 1,
+    payloadFingerprint: 'peer',
+    providerItemId: null,
+    reason: null,
+    submittedAt: 2,
+    resolvedAt: 3,
+    dispatchState: 'rejected',
+    rejection: { kind: 'hostRestarted' },
+    source: { kind: 'agent' },
+    keptAsQueuedMessageId: 'held'
+  } as const
+  const session = {
+    readCurrent: true,
+    submissions: [missed],
+    queuedMessages: { holds: (id: string) => id === 'held' }
+  }
+  expect(missedHandoff(session, [post])).toBe(true)
+  expect(missedHandoff(session, [post], 3)).toBe(false)
+  expect(missedHandoff(session, [post, { ...post, createdAt: 4 }])).toBe(false)
+  expect(missedHandoff({ ...session, queuedMessages: { holds: () => false } }, [post])).toBe(false)
+  const accepted = { ...missed, clientMessageId: 'retry', dispatchState: 'accepted' } as const
+  expect(missedHandoff({ ...session, submissions: [missed, accepted] }, [post])).toBe(false)
+})
 
 it('recovers only the original owner post, never matching identical text or a different thread', () => {
   const post: BotGroupMessage = {

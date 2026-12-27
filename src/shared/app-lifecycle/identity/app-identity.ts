@@ -7,6 +7,8 @@ export const DESKTOP_HOME_DIR = '.yang-office'
 export const MANAGE_SHARED_ORCA_HOOKS = false
 // This fork has no upstream analytics service or install-time consent flow.
 export const UPSTREAM_ANALYTICS = false
+// Keep manual repository links available without interrupting office work.
+export const UPSTREAM_STAR_PROMPTS = false
 
 // Cloud callbacks and CLI links still use Orca's wire format. Only our scheme is registered.
 export function isDesktopProtocol(protocol: string): boolean {

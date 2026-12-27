@@ -55,6 +55,8 @@ export const BotGroupTurnSchema = lazyZodSchema(() =>
     outcome: z.enum(AGENT_TURN_OUTCOMES).optional().catch(undefined),
     /** How long the turn worked, in milliseconds, saved beside `reply`. */
     durationMs: z.number().finite().nonnegative().optional().catch(undefined),
+    /** A verified automatic restart supplied the reply. The room operation remains the original. */
+    resumedBy: z.string().min(1).optional().catch(undefined),
     /** The later person post that joined this turn and took its reply from there on. */
     continuedBy: z.string().optional().catch(undefined),
     /** Steered into a turn an earlier post opened and keeps: that post holds the reply, so this

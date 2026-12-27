@@ -1,4 +1,5 @@
 import type { OrchestrationDbConnection } from '../orchestration-db'
+import { requireBotGroup } from './bot-group-profile'
 
 export type BotGroupReplyIntent = {
   sessionId: string
@@ -51,18 +52,21 @@ export function reserveBotGroupReplyIntent(
   nativeTurnId?: string
 ): BotGroupReplyIntent | undefined {
   const { sessionId, turnId, groupId, threadId, after, reply, endedAt } = intent
+  requireBotGroup(this, groupId)
   if (nativeTurnId !== undefined) {
     this.db
       .prepare(`UPDATE OR IGNORE bot_group_reply_intents SET turn_id = ?, after_sequence = ?, ended_at = ?
-      WHERE reply_order = ? AND ended_at = 0`)
-      .run(nativeTurnId, after, endedAt, reply)
+      WHERE reply_order = ? AND ended_at = 0 AND group_id = ?`)
+      .run(nativeTurnId, after, endedAt, reply, groupId)
     return intent
   }
   const row = this.db
     .prepare(`INSERT INTO bot_group_reply_intents(${INTENT_COLUMNS})
-    SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bot_group_mail_reply_wakes WHERE session_id = ?)
-    ON CONFLICT(session_id, turn_id) DO UPDATE SET turn_id = excluded.turn_id RETURNING ${INTENT_COLUMNS}`)
-    .get(sessionId, turnId, groupId, threadId ?? null, after, reply, endedAt, sessionId)
+    SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM bot_group_mail_reply_wakes w
+      JOIN bot_group_messages m ON m.id=w.message_id WHERE w.session_id = ? AND m.group_id = ?)
+    ON CONFLICT(session_id, turn_id) DO UPDATE SET turn_id = excluded.turn_id
+      WHERE group_id=excluded.group_id RETURNING ${INTENT_COLUMNS}`)
+    .get(sessionId, turnId, groupId, threadId ?? null, after, reply, endedAt, sessionId, groupId)
   return row && intentFromRow(row)
 }
 
@@ -75,17 +79,21 @@ export function listBotGroupReplyIntents(
     ? `SELECT w.id AS reply_order, w.session_id, 'wake:' || o.operation_id AS turn_id,
         m.group_id, m.sequence AS after_sequence, json_extract(m.record, '$.threadId') AS thread_id,
         0 AS ended_at
-      FROM bot_group_mail_reply_wakes w JOIN bot_group_messages m ON m.id = w.message_id
+      FROM bot_group_mail_reply_wakes w JOIN active_bot_group_messages m ON m.id = w.message_id
       JOIN bot_group_operations o ON o.operation_id = json_extract(m.record, '$.turns[0].operationId')
       WHERE w.id > ? AND NOT EXISTS (SELECT 1 FROM bot_group_reply_intents i
         WHERE i.session_id = w.session_id AND i.turn_id = 'wake:' || o.operation_id)
       ORDER BY w.id LIMIT 32`
-    : `SELECT ${INTENT_COLUMNS} FROM bot_group_reply_intents WHERE reply_order > ? ORDER BY reply_order LIMIT 32`
+    : `SELECT ${INTENT_COLUMNS} FROM bot_group_reply_intents WHERE reply_order > ? AND group_id IN (SELECT id FROM active_bot_groups) ORDER BY reply_order LIMIT 32`
   return this.db.prepare(select).all(afterOrder).map(intentFromRow)
 }
 
 export function deleteBotGroupReplyIntent(this: OrchestrationDbConnection, order: number): void {
-  this.db.prepare('DELETE FROM bot_group_reply_intents WHERE reply_order = ?').run(order)
+  this.db
+    .prepare(
+      'DELETE FROM bot_group_reply_intents WHERE reply_order = ? AND group_id IN (SELECT id FROM active_bot_groups)'
+    )
+    .run(order)
 }
 
 export function storedBotGroupReplyOrder(this: OrchestrationDbConnection): number {

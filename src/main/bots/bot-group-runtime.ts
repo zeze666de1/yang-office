@@ -312,8 +312,7 @@ export class BotGroupRuntime {
   }
   turnRows = (params: z.infer<typeof BotGroupTurnRows>, signal?: AbortSignal) =>
     readBotGroupTurnRows(this, params.groupId, params.operationId, params.threadId, signal)
-  stop = (groupId: string, botId?: string, threadId?: string) =>
-    stopBotGroup(this, groupId, botId, threadId)
+  stop = stopBotGroup.bind(null, this)
   resumePending = () => resumePendingGroupDeliveries(this)
   assertQueuedMessageAllowed = (sessionId: string, operationId: string) =>
     assertGroupQueuedMessageAllowed(this, sessionId, operationId)

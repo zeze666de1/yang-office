@@ -12,11 +12,19 @@ import { Problem, hint, row } from './elements'
 
 export type CompanyEntry = {
   tab: 'people' | 'projects' | 'maintenance'
+  workOrderId?: string
   personId?: string
   groupId?: string
   projectId?: string
   departmentId?: string
   subject?: string
+  repairSite?: {
+    roomId: string
+    roomKey: string
+    instanceId: string
+    kindId: string
+    version: string
+  }
   description?: string
   suggestion?: string
 }
@@ -25,9 +33,15 @@ export type CompanyPanelProps = {
   entry?: CompanyEntry
   onPerson: (id: string) => void
   onProject: (id: string) => void
+  onProjectRoom: (id: string) => void
 }
 
-export default function CompanyPanel({ onPerson, onProject, entry }: CompanyPanelProps) {
+export default function CompanyPanel({
+  onPerson,
+  onProject,
+  onProjectRoom,
+  entry
+}: CompanyPanelProps) {
   const company = useCompany()
   const [tab, setTab] = useState<CompanyEntry['tab']>(entry?.tab ?? 'people')
   const [selected, setSelected] = useState<string | null>(entry?.groupId ?? null)
@@ -135,6 +149,7 @@ export default function CompanyPanel({ onPerson, onProject, entry }: CompanyPane
             initialProjectId={entry?.projectId}
             inspect={inspect}
             onProject={onProject}
+            onProjectRoom={onProjectRoom}
             hire={() => showPerson()}
             showPerson={showPerson}
             report={report}

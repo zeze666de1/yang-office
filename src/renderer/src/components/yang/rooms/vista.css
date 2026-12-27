@@ -1,0 +1,279 @@
+@import '../illustration/tower.css';
+
+/* Match .yp-aperture's 3:2 crop. Keep the roof and street clear of pointer targets. */
+@container play-room (aspect-ratio < 3 / 2) {
+  .yr-vista {
+    position: absolute;
+    inset: 0;
+    background: var(--ga-map-sky);
+    background-position: 86% center;
+    pointer-events: none;
+  }
+  .yr-vista::before,
+  .yr-vista::after {
+    content: '';
+    position: absolute;
+    width: 100%;
+    left: 0;
+    image-rendering: pixelated;
+  }
+  .yr-vista::before {
+    bottom: calc(50% + 100cqw / 3 - 1px);
+    aspect-ratio: 8.14;
+    background: var(--ga-map-roof);
+  }
+  .yr-vista::after {
+    top: calc(50% + 100cqw / 3 - 1px);
+    aspect-ratio: 18.73;
+    border-image: var(--ga-map-street);
+  }
+}
+
+@container play-room (aspect-ratio >= 3 / 2) {
+  .yr-vista {
+    display: none;
+  }
+}
+
+.yp-room[data-talking='true'] .ys-near {
+  display: none;
+}
+
+.yp-room .yp-things .ys-near.ga-button:active:not(:disabled, [aria-disabled='true']) {
+  translate: -50% calc(-50% + 2px);
+}
+
+/* In a shallow viewport the bottom rail can hide both speakers near the exit. */
+@container play-room (max-height: 380px) {
+  .yp-room[data-framing='true'] .yp-stage {
+    --yr-shot: var(--yr-short-shot);
+  }
+
+  .yp-room[data-chat-wall='true'] .yp-aperture {
+    translate: 0 12%;
+  }
+}
+
+/* Keep two answers and the three actions clear of the lower speaker's feet.
+   Compact the rail independently of the camera crop. */
+@container play-room (max-height: 520px) {
+  .yp-room .yp-chat.ga-bar {
+    bottom: 2%;
+    gap: 0.45rem;
+    padding: 0.58rem 0.8rem;
+  }
+
+  .yp-room[data-quiet='true'] .yp-chat.ga-bar {
+    padding-block: 0.3rem;
+    bottom: 1%;
+  }
+
+  .yp-room[data-quiet='true'] .yp-chat.ga-bar .yp-portrait {
+    width: clamp(44px, 14cqh, 72px);
+  }
+
+  .yp-room[data-chat-above='true'] .yp-chat.ga-bar {
+    top: clamp(3rem, 14cqh, 3.55rem);
+    bottom: auto;
+  }
+
+  .yp-room .yp-chat.ga-bar .yp-portrait {
+    align-self: flex-end;
+  }
+
+  .yp-room .yp-chat p {
+    margin: 0.12rem 0 0.25rem;
+    line-height: 1.35;
+  }
+
+  .yp-room .yp-chat .yp-replies {
+    gap: 0.2rem;
+  }
+
+  /* The amber nine-slice needs the full horizontal inset from motion.css. */
+  .yp-room .yp-chat .yp-replies button:not(.ga-button) {
+    padding-inline: 0.4rem;
+  }
+}
+
+@container play-room (520px < width <= 860px) and (max-height: 520px) {
+  /* Keep the more specific handset clearance when the phone is present. */
+  .yp-chat {
+    width: min(40rem, 92%);
+  }
+}
+
+@container play-room (width > 860px) and (height > 300px) {
+  .yp-room .yp-chat.ga-bar {
+    width: min(46rem, 100% - 13.5rem);
+  }
+}
+
+@container play-room (max-height: 380px) and (aspect-ratio >= 3 / 2) {
+  .yp-room[data-chat-wall='true'] .yr-vista {
+    display: block;
+    position: absolute;
+    top: 0;
+    width: 150cqh;
+    height: 12.1cqh;
+    background: var(--ga-map-roof), var(--ga-map-sky);
+    pointer-events: none;
+  }
+}
+
+/* The chair and door can span the full height. Borrow the left wing for dialogue. */
+@container play-room (max-height: 300px) and (aspect-ratio >= 12 / 5) {
+  .yp-room[data-quiet='false'] .yp-aperture {
+    left: 0;
+    transition:
+      opacity 180ms,
+      left 410ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .yp-room[data-quiet='false'] .ga-wings::before {
+    transition: width 410ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .yp-room[data-framing='true'] > :is(.yp-aperture, .ga-wings, .yr-vista, .yp-chat) {
+    --yr-rail: clamp(18rem, 40cqw, 22rem);
+    /* Offset only by the part of the rail that extends past the left wing. */
+    --yr-wing: calc(50cqw - 75cqh);
+    --yr-shift: clamp(0px, var(--yr-rail) + 0.5rem - var(--yr-wing), var(--yr-wing));
+  }
+
+  .yp-room[data-framing='true'] .yp-aperture {
+    left: var(--yr-shift);
+  }
+
+  .yp-room[data-chat-wall='true'] .yr-vista {
+    left: calc(50% - 75cqh + var(--yr-shift));
+  }
+
+  .yp-room[data-framing='true'] .ga-wings::before {
+    width: calc(100cqw - 150cqh + 2 * var(--yr-shift));
+  }
+
+  .yp-room[data-talking='true'] .yp-chat.ga-bar {
+    left: 0.5rem;
+    top: 3.55rem;
+    bottom: auto;
+    translate: none;
+    width: var(--yr-rail);
+    max-height: calc(100% - 3.8rem);
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.1rem 0.3rem;
+    padding: 0.45rem 0.55rem;
+  }
+
+  .yp-room .yp-chat.ga-bar > div {
+    display: contents;
+  }
+
+  .yp-room[data-talking='true'] .yp-chat.ga-bar .yp-portrait {
+    width: clamp(42px, 8cqw, 62px);
+    grid-row: 1 / 3;
+  }
+
+  .yp-room .yp-chat.ga-bar .yp-portrait[data-face-art='boss'] {
+    grid-column: 3;
+  }
+
+  .yp-room .yp-chat :is(.yp-who, p) {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+
+  .yp-room .yp-chat .yp-replies {
+    grid-column: 1 / -1;
+    margin-top: 0.15rem;
+  }
+
+  .yp-room .yp-chat .yp-replies button:not(.ga-button) {
+    padding-inline: 0.34rem;
+  }
+}
+
+@container play-room (max-height: 200px) and (aspect-ratio >= 12 / 5) {
+  .yp-room[data-framing='true'] > :is(.yp-aperture, .ga-wings, .yr-vista, .yp-chat) {
+    --yr-rail: clamp(18rem, 50cqw, 22rem);
+  }
+
+  .yp-room[data-talking='true'] .yp-chat.ga-bar {
+    padding-block: 0.25rem;
+    row-gap: 0;
+  }
+
+  .yp-room .yp-chat :is(.yp-who, p) {
+    margin: 0;
+    line-height: 1.1;
+    font-size: var(--text-xs);
+  }
+
+  .yp-room .yp-chat .yp-replies {
+    margin-top: 0;
+    row-gap: 0.1rem;
+  }
+
+  .yp-room .yp-chat .yp-replies .ga-button {
+    padding-block: 0.26rem;
+  }
+}
+
+@container play-room (width > 860px) and (height > 520px) {
+  .yp-room[data-quiet='true'] .yp-chat.ga-bar {
+    padding-block: 1.25cqh;
+    bottom: 1.25%;
+  }
+
+  .yp-room[data-quiet='true'] .yp-chat p {
+    margin: 0.12rem 0 0.25rem;
+  }
+}
+
+/* The receiving close-up already names the guest. A stationary pointer over the moving
+   room must not pop a sofa tooltip over the exchange. Keep keyboard focus visible. */
+.yp-room[data-activity='handoff'][data-hold='true'] .yp-object:not(:focus-visible) > .yp-tag,
+.yp-room[data-activity='handoff'][data-hold='true']
+  .yp-pawn[data-aimed='true']
+  .yp-name:not(:focus-visible) {
+  visibility: hidden;
+}
+
+/* Keep the full-size delivery button on the guest's hand, clear of the lap. */
+.yp-room .yp-pawn[data-guest='present'][data-kind][data-face='left'] .yp-envelope {
+  left: auto;
+  right: 65%;
+}
+
+.yp-room .yp-pawn[data-guest='present'][data-kind][data-face='right'] .yp-envelope {
+  left: 65%;
+}
+
+.yp-room .yp-pawn[data-guest='present'][data-kind='fairy'] .yp-envelope {
+  top: clamp(0px, 100% - 22px, 50%);
+}
+
+.yp-room .yp-pawn[data-guest='present'][data-kind='fairy'] .yp-letter {
+  bottom: 126%;
+}
+
+/* Keep the full compass clear of the back row in narrow rooms. */
+@container office (32rem <= width < 54rem) {
+  .yp-room ~ .yo-compass {
+    top: 0.25rem;
+    left: 0.25rem;
+    gap: 0.125rem;
+  }
+
+  .yp-room ~ .yo-compass > button {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 2.25rem;
+    height: 2.5rem;
+    padding: 0 clamp(0.125rem, 3cqw - 1rem, 0.25rem);
+    font-size: var(--text-xs);
+    line-height: 1.15;
+  }
+}

@@ -1,5 +1,6 @@
 import type { Store } from '../persistence/loading-store/store'
 import type { KnowledgeReply, KnowledgeScope } from '../../shared/yang-knowledge'
+import { DEFAULT_LOCAL_ORCA_PROFILE_ID } from '../../shared/orca-profiles/orca-profiles'
 
 async function createHandler(store?: Store) {
   const [
@@ -7,7 +8,7 @@ async function createHandler(store?: Store) {
     { connect },
     { createRegistry },
     { manageSchema },
-    { getProfileUserDataPath },
+    { getProfileUserDataPath, getOrcaProfileDirectory },
     { openBookmarks }
   ] = await Promise.all([
     import('./gateway'),
@@ -17,8 +18,14 @@ async function createHandler(store?: Store) {
     import('../orca-profiles/profile-storage-paths'),
     import('./bookmarks')
   ])
-  const registry = createRegistry(getProfileUserDataPath(), store)
-  const run = createGateway(registry.load, connect, openBookmarks(getProfileUserDataPath()))
+  // Only the original local company owns the pre-profile bindings and bookmarks.
+  const profile = store?.getProfileStorageDirectory()
+  const root =
+    profile && profile !== getOrcaProfileDirectory(DEFAULT_LOCAL_ORCA_PROFILE_ID)
+      ? profile
+      : getProfileUserDataPath()
+  const registry = createRegistry(root, store)
+  const run = createGateway(registry.load, connect, openBookmarks(root), registry.generation)
   return async (request: unknown, trusted?: KnowledgeScope): Promise<KnowledgeReply> => {
     const parsed = manageSchema.safeParse(request)
     if (!parsed.success) {

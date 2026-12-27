@@ -1,6 +1,7 @@
 import { useState, type RefObject } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useBuilding } from '../building/preferences'
+import { badgeName } from '../company/badges'
 import { GameArt } from '../illustration'
 import { MotorArt, motorArt } from '../motor'
 import { MotorInlay } from '../motor/Inlay'
@@ -179,7 +180,7 @@ export function RidingDialog({ stage, companion, quiet, onClose, onPerson }: Clo
           <button
             type="button"
             className="ga-scroll yp-rider-aside"
-            aria-label={`找${person.name}聊聊`}
+            aria-label={`找${badgeName(person)}聊聊`}
             onClick={() => {
               onClose()
               onPerson(person.id)
@@ -187,7 +188,7 @@ export function RidingDialog({ stage, companion, quiet, onClose, onPerson }: Clo
           >
             <Face actor={companion} mood={near ? 'happy' : 'speak'} />
             <span>
-              <strong>{person.name}</strong>
+              <strong>{badgeName(person)}</strong>
               <span>{near ? item.closer : item.line}</span>
             </span>
             <span>

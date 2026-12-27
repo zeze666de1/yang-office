@@ -5,7 +5,7 @@ import { memo, useCallback, useMemo } from 'react'
 import { BotGroupTurnFailure } from './BotGroupTurnFailure'
 import { useBotGroupTurnRows } from './use-bot-group-turn-rows'
 import { createNativeChatMessageListProjection } from '../native-chat/conversation/projection/native-chat-message-list-projection'
-import { Reply, Square } from 'lucide-react'
+import { Reply } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { NativeChatWorkingStatus } from '../native-chat/conversation/turns/NativeChatWorkingStatus'
 import type { NativeChatTranscriptRowContext } from '../native-chat/messages/rows/NativeChatTranscriptRow'
@@ -68,7 +68,6 @@ type BotGroupTurnProps = {
   roomRows: BotGroupTranscriptRows
   tabId: string
   isVisible: boolean
-  onStop: (botId: string) => void
   onReply: (botId: string) => void
   scrollMessageToTop: (element: HTMLElement) => void
 }
@@ -106,7 +105,6 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   queued,
   roster,
   actionablePromptIds,
-  onStop,
   onReply,
   scrollMessageToTop,
   files,
@@ -362,30 +360,16 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
               lifecycle || savedStatus || (turn.revoked && groupId) ? toggleExpanded : undefined
             }
             actions={
-              <>
-                {!turn.revoked && !rejection && (working || waiting) ? (
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={t('bots.groups.stopValue', 'Stop {{value0}}', {
-                      value0: turn.botName
-                    })}
-                    onClick={() => onStop(turn.botId)}
-                  >
-                    <Square className="size-3" />
-                  </Button>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={t('bots.groups.replyToValue', 'Reply to {{value0}}', {
-                    value0: turn.botName
-                  })}
-                  onClick={() => onReply(turn.botId)}
-                >
-                  <Reply className="size-3.5" />
-                </Button>
-              </>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('bots.groups.replyToValue', 'Reply to {{value0}}', {
+                  value0: turn.botName
+                })}
+                onClick={() => onReply(turn.botId)}
+              >
+                <Reply className="size-3.5" />
+              </Button>
             }
           />
           <BotGroupTurnFailure

@@ -200,6 +200,53 @@ it('binds search, read and write across three sources and revocation', async () 
   }
 })
 
+it('retires old citations and pending reads only for the restored source', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'yang-restore-'))
+  try {
+    const registry = createRegistry(root)
+    await writeFile(
+      join(root, 'yang-knowledge.json'),
+      JSON.stringify([third, { ...third, id: 'other' }])
+    )
+    const toggle = { ...scope, sourceId: third.id }
+    let restore = false
+    const run = createGateway(
+      registry.load,
+      () => ({
+        async search() {
+          return [{ reference: 'ref', title: 'Title', summary: '' }]
+        },
+        async read() {
+          if (restore) {
+            restore = false
+            await registry.manage({ ...toggle, action: 'remove' })
+            await registry.manage({ ...toggle, action: 'restore' })
+          }
+          return 'example'
+        }
+      }),
+      undefined,
+      registry.generation
+    )
+    async function issue(sourceId: string) {
+      const reply = await run({ ...query, sourceId })
+      if (reply.action !== 'search') {
+        throw new Error('Missing result')
+      }
+      return { ...scope, action: 'read', sourceId, citation: reply.hits[0]!.citation }
+    }
+    const first = await issue(third.id)
+    const other = await issue('other')
+    restore = true
+    expect(await run(first)).toMatchObject({ reason: 'denied' })
+    expect(await run(first)).toMatchObject({ reason: 'expired' })
+    expect(await run(other)).toMatchObject({ text: 'example' })
+    expect(await run(await issue(third.id))).toMatchObject({ text: 'example' })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 it('filters before ranking and rechecks the publication on read', async () => {
   const root = await mkdtemp(join(tmpdir(), 'yang-index-'))
   try {
@@ -223,6 +270,8 @@ it('filters before ranking and rechecks the publication on read', async () => {
     }
     const documents = [
       doc,
+      { ...doc, note_id: 'archived', status: 'historical' },
+      { ...doc, note_id: 'expired', temporal_status: 'expired' },
       { ...doc, project: 'B' },
       { ...doc, privacy: 'internal', project: 'hidden' },
       { ...doc, vault_id: 'second', project: 'not-in-first' }
@@ -243,6 +292,10 @@ it('filters before ranking and rechecks the publication on read', async () => {
     const hits = await port.search('visible')
     expect(hits).toHaveLength(1)
     expect(await port.read(hits[0]!)).toBe('visible')
+    documents[0] = { ...doc, status: 'withdrawn' }
+    await publish()
+    await expect(port.read(hits[0]!)).rejects.toThrow()
+    documents[0] = doc
     doc.content_hash = 'v2'
     await publish()
     await expect(port.read(hits[0]!)).rejects.toThrow()

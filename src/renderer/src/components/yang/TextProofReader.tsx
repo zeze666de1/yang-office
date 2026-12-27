@@ -13,10 +13,25 @@ import {
 import { findTextMatchRanges } from '../../../../shared/text-search/text-match-ranges'
 import type { Delivery } from '../../../../shared/yang-deliveries'
 import { GameArt } from './illustration'
+import { LegacyReview } from './LegacyReview'
 import { proofMarkdownComponents as components } from './workshop/PaperMarkdown'
 
-export default function TextProofReader({ row, markdown }: { row: Delivery; markdown: boolean }) {
-  const [text, setText] = useState<string>()
+type Proof = { row: Delivery; markdown: boolean }
+
+export default function TextProofReader(props: Proof) {
+  const [revision, refresh] = useState(0)
+  const { id, room } = props.row
+  return (
+    <Snapshot
+      key={JSON.stringify([room, id, revision])}
+      {...props}
+      reload={() => refresh((n) => n + 1)}
+    />
+  )
+}
+
+function Snapshot({ row, markdown, reload }: Proof & { reload: () => void }) {
+  const [copy, setCopy] = useState<Delivery>()
   const [failed, setFailed] = useState(false)
   const { id, room } = row
   useEffect(() => {
@@ -26,11 +41,11 @@ export default function TextProofReader({ row, markdown }: { row: Delivery; mark
       if (!active) {
         return
       }
-      const content = result?.find((r) => r.id === id && r.room === room)?.previewText
-      if (content == null) {
+      const content = result?.find((r) => r.id === id && r.room === room)
+      if (content?.previewText == null) {
         setFailed(true)
       } else {
-        setText(content)
+        setCopy(content)
       }
     }
     void load().catch(() => {
@@ -49,16 +64,25 @@ export default function TextProofReader({ row, markdown }: { row: Delivery; mark
       </p>
     )
   }
+  const text = copy?.previewText
   if (text === undefined) {
     return <p role="status">正在读取这一版…</p>
   }
   if (!text) {
     return <p>这份留版是空文件。</p>
   }
+  if (copy?.integrity === 'legacy') {
+    return (
+      <>
+        <LegacyReview row={copy} reload={reload} />
+        <Reader text={text} markdown={false} />
+      </>
+    )
+  }
   return <Reader text={text} markdown={markdown} />
 }
 
-function Reader({ text, markdown }: { text: string; markdown: boolean }) {
+export function Reader({ text, markdown }: { text: string; markdown: boolean }) {
   const body = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, search] = useState('')

@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { create } from 'zustand'
 import type { BotGroupTranscript } from '../../../../../shared/bots/bot-group-transcript'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { RoomSignal } from '../chat/room-signals'
+import { companyKey } from '../company/profile-key'
 import { useCompany } from '../company/roster'
-import { headOffice } from './head-office'
+import { localHeadOffice } from './head-office'
 import { dayOf, isDiscoveryReport, roomRows } from './history'
 import { releasePaper, usePaper, usePaperCalendar } from './use-daily-paper'
 
@@ -11,6 +13,24 @@ type Receipt = { at: number; engineer?: string }
 type Indicator = { version: string; room?: string; at?: number | null; unread: boolean }
 export const usePaperIndicator = create<Indicator | null>(() => null)
 const useReports = create<Map<string, Receipt[]>>(() => new Map())
+
+/** Announcing an edition once does not mark it read. Keep only its opaque version per profile. */
+export function claimPaperNotice(version: string) {
+  const { profile, result } = usePaper.getState()
+  if (!profile || result?.status !== 'ready' || result.version !== version) {
+    return false
+  }
+  try {
+    const key = companyKey('yang.office.paper.announced.v1', profile)
+    if (localStorage.getItem(key) === version) {
+      return false
+    }
+    localStorage.setItem(key, version)
+  } catch {
+    // The window's own guard still deduplicates when storage is unavailable.
+  }
+  return true
+}
 
 // Reuse the inbox's room page. Keep only dates and the IDs needing a department check.
 // No second transcript request, message body, room cursor or background job.
@@ -63,13 +83,15 @@ function rememberReplies(page: BotGroupTranscript) {
 }
 
 export function usePaperMonitor(groups: readonly RoomSignal[]) {
+  const profile = useAppStoreKey('activeOrcaProfileId')
   const today = usePaperCalendar()
   const company = useCompany()
-  const main = headOffice(company)
-  const room = main && !main.remoteMembers?.length ? main.id : undefined
+  const room = localHeadOffice(company)?.id
   const reports = useReports((records) => (room ? records.get(room) : undefined))
-  const version = usePaper(({ result }) =>
-    result?.status === 'ready' && result.day === today ? result.version : undefined
+  const version = usePaper(({ result, profile: owner }) =>
+    owner === profile && result?.status === 'ready' && result.day === today
+      ? result.version
+      : undefined
   )
   const seen = usePaper((s) => s.seen)
   const loaded =
@@ -94,13 +116,13 @@ export function usePaperMonitor(groups: readonly RoomSignal[]) {
       true
     )
   }, [room, loaded, version, at, seen])
-  useEffect(
+  useLayoutEffect(
     () => () => {
       releasePaper()
       useReports.setState(new Map(), true)
       usePaperIndicator.setState(null, true)
     },
-    []
+    [profile]
   )
 }
 

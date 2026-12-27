@@ -13,6 +13,7 @@ import { BotPictureVeil, useIntakeErrorMessage } from './BotPictureIntakeLine'
 import { BOT_PICTURE_DROP_OUTLINE, BotPicturePicker } from './BotPicturePicker'
 import { useBotAvatarIntakeHost, type BotAvatarIntake } from './use-bot-avatar-intake'
 import type { NewBotPicture } from './use-new-bot-picture'
+import type { NewBotDialogProps } from './new-bot-dialog-types'
 import type { GenerateFace } from './AvatarGenerateFace'
 
 /** The unified form dialog's padding (`p-5`). */
@@ -26,6 +27,7 @@ export function NewBotPictureButton({
   disabled = false,
   pencil = 'always',
   readOnly,
+  hiring,
   onLeaveForSettings,
   children
 }: {
@@ -41,6 +43,7 @@ export function NewBotPictureButton({
   pencil?: 'always' | 'hover'
   /** Shown in place of the button, e.g. the bot an update goes to, whose picture this dialog can't change. */
   readOnly?: React.ReactNode
+  hiring?: NewBotDialogProps['localHire']
   /** Closes the host dialog (with unsaved-draft guard) before navigating to Settings › Accounts. */
   onLeaveForSettings?: (afterClose: () => void) => void
   /** The name field, on the picture's row and centred on it. */
@@ -49,6 +52,15 @@ export function NewBotPictureButton({
   const t = useTranslate()
   const readingId = useId()
   const errorMessage = useIntakeErrorMessage()
+  function optionalPick<T>(change?: (next: T) => void) {
+    if (!hiring || !change) {
+      return change
+    }
+    return (next: T) => {
+      hiring.onPick()
+      change(next)
+    }
+  }
   const rootRef = useRef<HTMLDivElement>(null)
   useBotAvatarIntakeHost(rootRef, intake, !readOnly)
   const { line } = intake
@@ -95,12 +107,16 @@ export function NewBotPictureButton({
               aria-describedby={showReading ? readingId : undefined}
               className="group/picture relative size-16 shrink-0 cursor-pointer rounded-[18px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-default"
             >
-              <BotAvatarTile
-                src={picture.src}
-                outfit={picture.outfitArt}
-                fallback=""
-                className="size-16 rounded-[inherit] shadow-[0_0_0_3px_var(--dialog-surface)] transition-[filter] group-hover/picture:brightness-95"
-              />
+              {hiring?.preview && !picture.shownUpload && !picture.color && !picture.outfit ? (
+                hiring.preview
+              ) : (
+                <BotAvatarTile
+                  src={picture.src}
+                  outfit={picture.outfitArt}
+                  fallback=""
+                  className="size-16 rounded-[inherit] shadow-[0_0_0_3px_var(--dialog-surface)] transition-[filter] group-hover/picture:brightness-95"
+                />
+              )}
               {line.kind === 'drop' ? (
                 <span className="absolute inset-0 overflow-hidden rounded-[inherit] [&>span]:rounded-[inherit] [&>span]:text-[10px]">
                   <BotPictureVeil />
@@ -141,12 +157,15 @@ export function NewBotPictureButton({
               <BotPicturePicker
                 value={picture.value}
                 custom={picture.custom}
-                onChange={picture.onChange}
+                onChange={(value) => {
+                  hiring?.onPick()
+                  picture.onChange(value)
+                }}
                 onUpload={picture.onUpload}
                 color={picture.color}
-                onColorChange={picture.onColorChange}
+                onColorChange={optionalPick(picture.onColorChange)}
                 outfit={picture.outfit}
-                onOutfitChange={picture.onOutfitChange}
+                onOutfitChange={optionalPick(picture.onOutfitChange)}
                 descriptionDraft={picture.descriptionDraft}
                 intake={intake}
                 generate={generate}

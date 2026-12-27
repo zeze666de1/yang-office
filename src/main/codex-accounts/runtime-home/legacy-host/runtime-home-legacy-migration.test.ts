@@ -196,6 +196,21 @@ describe('CodexRuntimeHomeService', () => {
     expect(trackedImportOutcomes()).toEqual(['imported'])
   })
 
+  it('settles overlapping startup imports once without changing either account history', async () => {
+    const one = writeHistory('account-1', '{"id":"first"}\n')
+    const two = writeHistory('account-2', '{"id":"second"}\n')
+    await Promise.all([constructService(), constructService(), constructService()])
+    await Promise.all(historyImports)
+
+    expect(readFileSync(join(one, 'history.jsonl'), 'utf8')).toBe('{"id":"first"}\n')
+    expect(readFileSync(join(two, 'history.jsonl'), 'utf8')).toBe('{"id":"second"}\n')
+    expect(readFileSync(join(getRuntimeCodexHomePath(), 'history.jsonl'), 'utf8')).toBe(
+      '{"id":"first"}\n{"id":"second"}\n'
+    )
+    expect(JSON.parse(readFileSync(historyStatePath(), 'utf8')).historyImportSettled).toBe(true)
+    expect(trackedImportOutcomes()).toEqual(['imported'])
+  })
+
   // File symlinks need Developer Mode or elevation on Windows.
   it.skipIf(process.platform === 'win32')(
     'imports a linked account history and ignores an account folder without a home folder',

@@ -11,6 +11,7 @@ import {
   BotGroupReorder
 } from '../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../bots/bot-group-runtime'
+import { readGroupPageContinuations } from '../../../bots/bot-group-turn-rows'
 import { defineMethod, type RpcContext } from '../core'
 
 /** Rooms are run by their human owner, on the desktop or a paired device. */
@@ -90,7 +91,8 @@ export const BOT_GROUP_METHODS = [
     handler: async (params, context) => {
       assertBotGroupOwner(context)
       context.runtime.bots.assertEnabled()
-      return runtimeBotGroups(context.runtime).read(params)
+      const groups = runtimeBotGroups(context.runtime)
+      return readGroupPageContinuations(groups, groups.read(params), context.signal)
     }
   }),
   defineMethod({
@@ -131,7 +133,8 @@ export const BOT_GROUP_METHODS = [
         results: await runtimeBotGroups(context.runtime).stop(
           params.groupId,
           params.botId,
-          params.threadId
+          params.threadId,
+          params.expectedMember
         )
       }
     }

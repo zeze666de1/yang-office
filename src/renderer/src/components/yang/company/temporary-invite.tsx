@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { LazyNewBotDialog } from '@/components/bots/lazy-bot-dialogs'
+import { OfficeHire } from './office-hire'
+import { staffLabel } from '../works/identity'
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { refreshBotHostGroups } from '@/lib/bot-group-list'
 import {
@@ -122,7 +123,8 @@ export function TemporaryInvite({
       }
       await invite(room, bot, directory)
       setCandidate('-')
-      setMessage(`${bot.name} 已加入，原群和各话题分别保留会话。`)
+      const label = staffLabel(company, bot.id) ?? bot.name
+      setMessage(`${label} 已加入，原群和各话题分别保留会话。`)
     }
     return attach()
       .catch((err: unknown) => {
@@ -184,8 +186,8 @@ export function TemporaryInvite({
       )}
       <Problem message={error} />
       {creating && (
-        <LazyNewBotDialog
-          open
+        <OfficeHire
+          temporary
           hosts={[room.hostId]}
           initialProjectId={saved.projectId}
           initialPurpose={temporaryPurpose}

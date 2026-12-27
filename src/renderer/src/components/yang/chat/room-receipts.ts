@@ -125,6 +125,36 @@ export function receiptLabel(saved: BotGroupTurn, session?: Session) {
   return labels[turnState(saved, session)]
 }
 
+// The host may have stopped after recording a colleague's send but before the room got
+// a mail line. Report the seat only. A journal submission alone cannot name the root post.
+export function missedHandoff(
+  session:
+    | (Pick<BotGroupSession, 'readCurrent' | 'submissions'> & Pick<Session, 'queuedMessages'>)
+    | undefined,
+  messages: readonly BotGroupMessage[],
+  stoppedThrough = 0
+) {
+  const last = session?.readCurrent && session.submissions.at(-1)
+  if (
+    !last ||
+    last.origin === 'client' ||
+    last.source?.kind !== 'agent' ||
+    last.dispatchState !== 'rejected' ||
+    last.rejection?.kind !== 'hostRestarted' ||
+    (last.keptAsQueuedMessageId && !session?.queuedMessages.holds(last.keptAsQueuedMessageId)) ||
+    last.queuedMessageId
+  ) {
+    return false
+  }
+  const post = messages.findLast((m) => m.author.kind === 'owner')
+  return (
+    !!post &&
+    post.sequence > stoppedThrough &&
+    post.createdAt <= last.submittedAt &&
+    !messages.some((m) => m.turns.some((t) => t.operationId === last.clientMessageId))
+  )
+}
+
 export function requestLine(message: BotGroupMessage, turn: BotGroupTurn) {
   if (message.answeredBy || message.requester) {
     const peer = botGroupPeerLine(message)

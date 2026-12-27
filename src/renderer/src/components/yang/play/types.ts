@@ -1,15 +1,21 @@
 import type { Person } from '../scene/layout'
 import type { Uniform } from '../growth/wardrobe'
+import type { SpaceLayout } from '../space/types'
+import type { OfficePerson } from '../company/roster'
 
 export type Foot = readonly [x: number, y: number]
 export type Zone = readonly [x: number, y: number, width: number, height: number]
 
 export type PlayPerson = Person & {
+  badgeNumber?: number
+  departmentId?: OfficePerson['departmentId']
   avatar?: number
   uniform?: Uniform
   fairy?: boolean
   visitor?: boolean
   mood?: string
+  trait?: string
+  position?: OfficePerson['position']
   aside?: string
   accessory?: 'none' | 'star' | 'leaf' | 'moon' | 'crown'
   activity?: string
@@ -17,6 +23,8 @@ export type PlayPerson = Person & {
   handoff?: { kind: 'request' | 'delivery'; id: string }
   collaboration?: string
   stand?: Foot
+  seatId?: string
+  visit?: Foot
 }
 
 export type PlayItem = {
@@ -31,6 +39,8 @@ export type PlayItem = {
 }
 
 export type PlayRoomProps = {
+  space?: SpaceLayout
+  positionId?: string | null
   roomKey: string
   roomId?: string
   people: readonly PlayPerson[]

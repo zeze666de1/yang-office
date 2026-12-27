@@ -92,12 +92,7 @@ export function roomRows(data: RoomSource | null, id?: string): SessionRow[] {
 // A manual report must come from the engineering department. A named automation
 // also carries its own assigned author, independently of today's department roster.
 export function isDiscoveryReport({ post, turn, answer }: SessionRow, engineer: boolean) {
-  if (
-    !answer ||
-    turn.error ||
-    (turn.outcome && turn.outcome !== 'success') ||
-    post.text.includes('【试用单 ')
-  ) {
+  if (!answer || turn.error || turn.outcome !== 'success' || post.text.includes('【试用单 ')) {
     return false
   }
   const run = post.automationRun

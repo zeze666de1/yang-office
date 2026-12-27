@@ -15,6 +15,7 @@ import type { OfficeRequest } from './inbox-store'
 import { currentDirectory } from '../company/directory-store'
 import { officeMentionBoundary, officeNames } from '../company/office-address'
 import { withRoomSources } from './room-sources'
+import { lessonOrigin } from '../growth/lesson-origin'
 
 export function addressedAnswer(
   group: BotGroup,
@@ -107,6 +108,7 @@ export function officeRouting(
     aliases,
     normalize,
     async prepare(group, text, live) {
+      const lesson = lessonOrigin(roomId, text, true)
       if (project.archivedAt) {
         throw new Error('项目已归档，请先恢复项目再交办。')
       }
@@ -155,11 +157,23 @@ export function officeRouting(
         !team.some((p) => p.id === targets[0]) ||
         group.remoteMembers?.length
       ) {
+        if (lesson) {
+          throw new Error('请只点名这份带教草稿原来选定的同事。')
+        }
         return addressed
       }
       // In-flight corrections should reach the same turn immediately, even if a library is offline.
       const seat = seats.find((member) => member.botId === targets[0])
-      if (!seat || live?.sessions.get(seat.sessionId)?.isWorking) {
+      if (
+        lesson &&
+        (seat?.botId !== lesson.personId ||
+          seat.sessionId !== lesson.sessionId ||
+          group.id !== lesson.groupId ||
+          !audience.addressed)
+      ) {
+        throw new Error('原带教席位已变化，请回工牌重新核对。')
+      }
+      if (!seat || (!lesson && live?.sessions.get(seat.sessionId)?.isWorking)) {
         return addressed
       }
       const taskId = roomId === group.id ? undefined : roomId
@@ -176,6 +190,7 @@ export function officeRouting(
         group,
         team,
         personId: targets[0],
+        lesson,
         addressed,
         directory,
         taskId,

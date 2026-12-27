@@ -31,10 +31,9 @@ import {
 } from './project-team'
 import type { CompanyEntry } from './index'
 import { ProjectFiles } from './project-files'
+import { ProjectRoomButton } from './project-room-button'
 import type { Company } from './roster'
-
 type ProjectAction = 'bind' | 'draft' | 'send' | 'thread' | 'seat' | 'archive'
-
 export type ProjectProps = {
   company: Company
   catalog: readonly { id: string; displayName: string }[]
@@ -43,12 +42,11 @@ export type ProjectProps = {
   showPerson: (id: string) => void
   report: (source: Omit<CompanyEntry, 'tab'>) => void
   onProject: (id: string) => void
+  onProjectRoom: (id: string) => void
   inspect: (id: string | null) => void
 }
-
 export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomId: string }) {
   const { room, company, inspect, onProject, catalog, setups, initialLink, initialRoomId } = props
-  const { showPerson, report } = props
   const members = useMemo(() => botGroupMemberBots(room, company.bots), [room, company.bots])
   const work = useProjectWork(room, members)
   const [before, setBefore] = useState(company.directory)
@@ -138,9 +136,8 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
     if (request.current || blocked) {
       return
     }
-    const controller = new AbortController()
-    const { signal } = controller
-    request.current = controller
+    request.current = new AbortController()
+    const { signal } = request.current
     setPending(true)
     setMessage('')
     setError(null)
@@ -199,6 +196,8 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
         if (!signal.aborted) {
           setSent(fingerprint)
           setMessage(`已记录在原话题第 ${receipt.sequence} 条，执行进展看原群回执。`)
+          // Closing the receipt should reveal this project even when sent from the office list.
+          props.onProjectRoom(room.id)
         }
       }
       if (!signal.aborted) {
@@ -226,19 +225,20 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
           <ArrowLeft /> 项目
         </Button>
         <h3 className="min-w-0 flex-1 truncate text-base font-semibold">{room.name}</h3>
-        <Button size="xs" variant="ghost" onClick={() => report({ groupId: target })}>
+        <Button size="xs" variant="ghost" onClick={() => props.report({ groupId: target })}>
           请总经理协调
         </Button>
         <Button size="sm" onClick={() => onProject(target)}>
           <MessagesSquare /> 进原群
         </Button>
+        <ProjectRoomButton archived={archived} id={room.id} visit={props.onProjectRoom} />
       </div>
       <ProjectTeam
         room={room}
         company={company}
         form={form}
         labels={labels}
-        showPerson={showPerson}
+        showPerson={props.showPerson}
         ready={ready}
         busy={work.busy}
         pending={pending || stale}
@@ -370,7 +370,7 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
           company={company}
           room={room}
           disabled={!canArchive || blocked}
-          showPerson={showPerson}
+          showPerson={props.showPerson}
           save={(next) => void run('seat', next)}
         />
         {message && (
@@ -388,7 +388,7 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
           }
         />
       </fieldset>
-      <WorkList work={work} />
+      <WorkList work={work} accepted={sent === fingerprint} blocked={error} />
       <ProjectFiles room={room} open={onProject} />
       <History key={target} room={room} open={onProject} initialRoomId={target} />
       {editing && (

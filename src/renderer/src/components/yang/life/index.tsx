@@ -7,6 +7,7 @@ import type { Person } from '../scene/layout'
 import GrowthPortrait from '../growth/Portrait'
 import type { Growth } from '../growth/profile'
 import { useOfficeInbox } from '../chat/inbox-store'
+import { LeisureControl } from '../engines/Leisure'
 import { changeLife, useLifePreferences } from './preferences'
 import { chessScene, gossip, lifeAt, voice } from './stories'
 
@@ -70,7 +71,10 @@ export default function LifeCorner({
   const urgent = waiting || requests.length > 0
   if (!people.length) {
     return expanded ? (
-      <p className="p-4 text-sm text-muted-foreground">茶水间还没人，先请同事入职吧。</p>
+      <div className="p-4">
+        <LeisureControl />
+        <p className="text-sm text-muted-foreground">茶水间还没人，先请同事入职吧。</p>
+      </div>
     ) : null
   }
   const clock = new Date(now)
@@ -122,7 +126,7 @@ export default function LifeCorner({
   }
   const body = (
     <>
-      {' '}
+      {expanded && <LeisureControl />}
       <header className="flex items-center gap-2">
         <Coffee className="size-4" />
         <strong className="text-sm">茶水间</strong>

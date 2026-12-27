@@ -139,16 +139,16 @@ function Issue({
           </div>
         )}
       </div>
-      {ready && !open && !folded && <PaperLead text={ready.text} />}
+      {ready && !posted && !open && !folded && <PaperLead text={ready.text} />}
       {!folded && (
         <div className="flex flex-wrap items-center gap-x-2">
-          <span>{today} · 北京时间</span>
+          <span>{ready ? `${ready.day}.md` : today} · 北京时间</span>
           {posted ? (
-            <b>原群已有回帖 · 原帖 {dateLabel(stamp).slice(-5)}</b>
+            <b>本群已有回帖 · 原帖 {dateLabel(stamp).slice(-5)}</b>
           ) : mode === 'news' && stamp !== undefined ? (
             <span>当前页未见今天的回帖</span>
           ) : ready ? (
-            <span>文件仅在本机显示</span>
+            <span>仅本机阅读，未写入群聊</span>
           ) : null}
           {ready && !open && (
             <Button

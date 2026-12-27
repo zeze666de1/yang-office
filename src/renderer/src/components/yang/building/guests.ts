@@ -1,6 +1,37 @@
+import type { Delivery } from '../../../../../shared/yang-deliveries'
+import type { OfficeRequest } from '../chat/inbox-store'
 import type { OfficePerson } from '../company/roster'
+import type { PlayPerson } from '../play/types'
 import { stateOf } from '../scene/layout'
 import type { Place } from './places'
+
+export function roomNotice(
+  person: OfficePerson,
+  requests: readonly Pick<OfficeRequest, 'id' | 'botId' | 'kind'>[],
+  deliveries: readonly Pick<Delivery, 'id' | 'person' | 'recorded' | 'filename'>[],
+  seen: number,
+  opened: readonly string[]
+): Pick<PlayPerson, 'bubble' | 'handoff'> {
+  const request = requests.find((r) => r.botId === person.id)
+  const letter = request?.id ?? person.followUpId
+  if (letter) {
+    return {
+      handoff: { kind: 'request', id: letter },
+      bubble:
+        request?.kind === 'approval'
+          ? '这儿想请你确认'
+          : request
+            ? '有个问题想问你'
+            : '群里那件事，等你拿个主意'
+    }
+  }
+  const file = deliveries.find(
+    (d) => d.person === person.id && d.recorded > seen && !opened.includes(d.id)
+  )
+  return file
+    ? { handoff: { kind: 'delivery', id: file.id }, bubble: `交件 · ${file.filename}` }
+    : { bubble: person.bubble }
+}
 
 export function guestIds(
   place: Place,
@@ -13,7 +44,7 @@ export function guestIds(
   if (place.seats.length) {
     return place.seats
   }
-  if (place.departmentId) {
+  if (place.departmentId || place.projectId || place.id.startsWith('office/')) {
     return []
   }
   const available = people.filter(

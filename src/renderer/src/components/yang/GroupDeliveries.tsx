@@ -1,15 +1,23 @@
 import { useIntlLocale } from '@/i18n/use-translate'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
+import { useShallow } from '@/store/shallow'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { BotGroupRoomTools } from '@/components/bots/BotGroupChat'
 import { readBotGroupDisplayTurn } from '../../../../shared/bots/bot-group'
 import type { Delivery, DeliveryRequest, DeliverySource } from '../../../../shared/yang-deliveries'
-import { copyGroupKey, deliverySources, pendingCopies } from './chat/delivery-sources'
+import {
+  copyGroupKey,
+  deliveryDirectories,
+  deliverySources,
+  pendingCopies
+} from './chat/delivery-sources'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { DeliveryUse } from './DeliveryUse'
 import { DeliveryVersion } from './DeliveryVersion'
+import { ChangeButton } from './studio'
+import { deliveryTarget } from './studio/targets'
 import { TextProof } from './TextProof'
 import { ArtProof } from './art/ArtProof'
 
@@ -33,6 +41,37 @@ function filesInRoom(room: string, tools: BotGroupRoomTools) {
   return [...entries.values()]
 }
 
+function usePendingFiles(room: string, groups: DeliverySource[][]) {
+  // Group updates stream while replies are running. Recheck only when the pending links
+  // change, including a later reply that may use a former directory name for a file.
+  const links = useShallow((pending: DeliverySource[][]) => {
+    const paths = new Map<string, string>()
+    for (const group of pending) {
+      for (const source of group) {
+        if (!source.image) {
+          paths.set(source.original, source.operation)
+        }
+      }
+    }
+    return paths
+  })(groups)
+  const [checked, setChecked] = useState<{ room: string; links: typeof links; dirs: Set<string> }>()
+  useEffect(() => {
+    if (!links.size) {
+      return
+    }
+    const controller = new AbortController()
+    void deliveryDirectories([...links.keys()], controller.signal).then((dirs) => {
+      if (!controller.signal.aborted) {
+        setChecked({ room, links, dirs })
+      }
+    })
+    return () => controller.abort()
+  }, [links, room])
+  const dirs = checked?.room === room && checked.links === links ? checked.dirs : undefined
+  return groups.filter(([source]) => source.image || (dirs && !dirs.has(source.original)))
+}
+
 export function GroupDeliveries({
   room,
   tools,
@@ -45,7 +84,7 @@ export function GroupDeliveries({
   const { deliveries } = useOfficeInbox()
   const saved = deliveries.filter((row) => row.room === room)
   const files = useMemo(() => filesInRoom(room, tools), [room, tools])
-  const missing = pendingCopies(files, saved)
+  const missing = usePendingFiles(room, pendingCopies(files, saved))
   const [busy, setBusy] = useState(false)
   const request = async (...actions: DeliveryRequest[]) => {
     if (busy) {
@@ -161,7 +200,8 @@ export function RetainedFile({
         {row.author} · {new Date(row.recorded).toLocaleString(locale)} 收件
         {row.relays?.length ? (
           <span className="block">
-            同版转交 · {[...new Set(row.relays.map((a) => a.author))].join('、')}
+            {row.relays.every((a) => a.person === row.person) ? '后续提及' : '同版转交'} ·{' '}
+            {[...new Set(row.relays.map((a) => a.author))].join('、')}
           </span>
         ) : null}
       </span>
@@ -170,6 +210,7 @@ export function RetainedFile({
       </Button>
       <TextProof row={row} />
       <ArtProof row={row} rows={rows} composerRef={tools?.composerRef} agent={agent} />
+      <ChangeButton target={deliveryTarget(row)} />
       {children}
     </div>
   )

@@ -12,7 +12,10 @@ import {
 } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig.test-fixture'
 import { eventually } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-queued-message-rig-provider.test-fixture'
 import type { StructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { HOST_TEST_SESSION } from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
+import {
+  HOST_TEST_SESSION,
+  HOST_TEST_THREAD
+} from '../native-chat/agent-session-wire/host/testing/structured-agent-session-host-test-data.test-fixture'
 import { assertBotGroupQueuedMessageAllowed, runtimeBotGroups } from './bot-group-runtime'
 import { queuedMessageReturnedNotice } from '../../shared/agent-session/view/structured-agent-session-queued-cards'
 
@@ -26,9 +29,13 @@ const GROUP = 'room-1'
 const ROOM_MESSAGE = 'room-msg-2'
 let rig: QueuedMessageTestRig | undefined
 let dir: string | undefined
+let database: OrchestrationDb | undefined
 afterEach(async () => {
   await rig?.dispose()
   rig = undefined
+  holder.host = undefined
+  database?.close()
+  database = undefined
   if (dir) {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -37,6 +44,7 @@ afterEach(async () => {
 it('a Stop returns the queued card of a stopped turn and shows its room turn as not started', async () => {
   dir = mkdtempSync(join(tmpdir(), 'orca-stop-return-'))
   const db = new OrchestrationDb(join(dir, 'o.db'))
+  database = db
   const bot = {
     id: 'bot-0',
     name: 'Scout',
@@ -84,10 +92,9 @@ it('a Stop returns the queued card of a stopped turn and shows its room turn as 
     throw new Error('expected the send to queue')
   }
   const operationId = queued.value.queued.messageId
-  const roomMessage: BotGroupMessage = {
+  const roomMessage: Omit<BotGroupMessage, 'sequence'> = {
     id: ROOM_MESSAGE,
     groupId: GROUP,
-    sequence: 1,
     author: { kind: 'owner' },
     text: 'Behind the running turn',
     createdAt: 1,
@@ -104,7 +111,20 @@ it('a Stop returns the queued card of a stopped turn and shows its room turn as 
   }
   groups.store.append(roomMessage, new Map())
 
-  await groups.stop(GROUP, 'bot-0')
+  const first = { sessionId: HOST_TEST_SESSION, throughSequence: 1 }
+  // The second post reached the room while the earlier stop was in transit.
+  groups.store.append({ ...roomMessage, id: 'next', turns: [] })
+  expect(groups.store.message('next')?.sequence).toBe(2)
+  const current = { ...first, throughSequence: 2 }
+  await expect(groups.stop(GROUP, 'bot-0', undefined, first)).rejects.toThrow()
+  await expect(groups.stop(GROUP, undefined, undefined, current)).rejects.toThrow()
+  await expect(
+    groups.stop(GROUP, 'bot-0', undefined, { ...current, sessionId: 'former-seat' })
+  ).rejects.toThrow()
+  expect(groups.store.get(GROUP).revision).toBe(1)
+  expect(await rig.journal().queuedMessages.get(operationId)).toMatchObject({ state: 'waiting' })
+
+  await groups.stop(GROUP, 'bot-0', undefined, current)
 
   const card = await rig.journal().queuedMessages.get(operationId)
   expect(card).toMatchObject({ state: 'returned', holdReason: null })
@@ -139,4 +159,22 @@ it('a Stop returns the queued card of a stopped turn and shows its room turn as 
     )
   )
   expect(groups.store.message(later.id)!.turns[0]!.error).toBeUndefined()
+
+  // The rig only admits the send. Settle its receipt before quit recovers it as unacknowledged.
+  await rig.host.settleLateDispatch({
+    sessionId: HOST_TEST_SESSION,
+    clientMessageId: laterOperation,
+    providerIdentity: {
+      provider: 'claude',
+      sessionId: HOST_TEST_THREAD,
+      uuid: laterOperation
+    }
+  })
+  expect((await rig.journal().reads.submission(laterOperation))?.dispatchState).toBe('accepted')
+
+  const { conversationDelivery } = rig.host.collaboratorsForTests()
+  await eventually(() => {
+    expect(conversationDelivery.hasPendingWake(HOST_TEST_SESSION)).toBe(false)
+    expect(conversationDelivery.loop.isRunning(HOST_TEST_SESSION)).toBe(false)
+  })
 })

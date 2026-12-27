@@ -1,28 +1,30 @@
+import { badgeName } from '../../company/badges'
 import { actionArt } from '../../expressions'
-import { avatarFor } from '../../growth/profile'
+import { FigureCanvas } from '../../expressions/Figure'
 import { fairyFilter } from '../../growth/wardrobe'
 import { accessories } from '../../growth/Portrait'
 import { GameArt } from '../../illustration'
 import { canBanter } from '../../life/stories'
-import { makeActor } from '../../play/cast'
+import { actorFigure, makeActor, staffAppearance } from '../../play/cast'
 import { identityFor, sheetStyle } from '../../play/performance'
 import type { TowerPerson as Resident } from '../tower-state'
 
 export function Visitor() {
-  return <span aria-hidden className="yt-actor yt-owner" style={sheetStyle(actionArt('boss', 0))} />
+  return (
+    <span aria-hidden className="yt-actor yt-owner">
+      <FigureCanvas
+        figure={actorFigure()}
+        pose={{ motion: 'idle' }}
+        fallback={<span className="yt-pose" style={sheetStyle(actionArt('boss', 0))} />}
+      />
+    </span>
+  )
 }
 
 function Figure({ resident }: { resident: Resident }) {
   const { person, growth, busy, fairy, waiting } = resident
-  const key = identityFor(
-    makeActor([0, 0], {
-      ...person,
-      department: person.departmentId === 'works' ? '工务' : person.department,
-      avatar: growth?.avatar ?? avatarFor(person),
-      uniform: growth?.uniform,
-      fairy
-    })
-  )
+  const actor = makeActor([0, 0], { ...person, ...staffAppearance(person, growth), fairy })
+  const key = identityFor(actor)
   const pose = (frame: 0 | 1 | 2) => ({
     ...sheetStyle(actionArt(key, frame)),
     filter: fairy ? fairyFilter(growth?.uniform?.hue) : undefined
@@ -31,14 +33,26 @@ function Figure({ resident }: { resident: Resident }) {
   const Pin = accessories.find(([id]) => id === growth?.accessory)?.[2]
   return (
     <span className="yt-actor" aria-hidden data-figure={key}>
-      <span className="yt-pose" style={pose(0)} />
-      {busy && !waiting && (
+      {fairy ? (
+        <span className="yt-pose" style={pose(0)} />
+      ) : (
+        <FigureCanvas
+          figure={actorFigure(actor)}
+          pose={{
+            motion: busy && !waiting ? 'work' : 'idle',
+            beat: busy ? 1 : 0,
+            mood: waiting ? 'puzzled' : busy ? 'work' : 'listen'
+          }}
+          fallback={<span className="yt-pose" style={pose(0)} />}
+        />
+      )}
+      {fairy && busy && !waiting && (
         <>
           <span className="yt-pose" style={pose(1)} />
           <span className="yt-pose" style={pose(2)} />
         </>
       )}
-      {Pin && <Pin className="absolute top-0 left-0 size-1/3" />}
+      {fairy && Pin && <Pin className="absolute top-0 left-0 size-1/3" />}
       {signal && <GameArt className="yt-signal" name={signal} />}
     </span>
   )
@@ -46,6 +60,7 @@ function Figure({ resident }: { resident: Resident }) {
 
 function ResidentTag({ resident }: { resident: Resident }) {
   const { person, growth, busy, fairy, waiting, status } = resident
+  const name = badgeName(person)
   const mood = !waiting &&
     !(busy && canBanter(person)) &&
     growth?.mood &&
@@ -57,9 +72,9 @@ function ResidentTag({ resident }: { resident: Resident }) {
       data-fairy={fairy || undefined}
     >
       <Figure resident={resident} />
-      <span className="yt-caption" data-long={person.name.length > 5 || undefined}>
+      <span className="yt-caption" data-long={name.length > 5 || undefined}>
         <span className="yt-line" data-has-mood={(busy && !!mood) || undefined}>
-          <b>{person.name}</b>
+          <b>{name}</b>
           {busy && mood}
         </span>
         <span className="yt-status">

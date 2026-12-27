@@ -9,6 +9,13 @@ import type { BotGroup, BotGroupLatest } from '../../../../../shared/bots/bot-gr
 import { withoutClearedRoster } from '../../../../bots/bot-group-store-tables'
 import type { OrchestrationDbConnection } from '../orchestration-db'
 import {
+  ensureBotGroupProfile,
+  readGroupRecord,
+  readRecords,
+  requireBotGroup,
+  writeBotGroup
+} from './bot-group-profile'
+import {
   appendBotGroupMessage,
   bindBotGroupWorker,
   findBotGroupMailLine,
@@ -116,19 +123,13 @@ export function ensureBotGroupTables(this: OrchestrationDbConnection): boolean {
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks (request_id TEXT PRIMARY KEY, message_id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS bot_group_remote_asks_message ON bot_group_remote_asks(message_id);
     CREATE TABLE IF NOT EXISTS bot_group_remote_asks_scanned (id INTEGER PRIMARY KEY CHECK (id = 1), sequence INTEGER NOT NULL);`)
+  ensureBotGroupProfile(this)
   ensureBotGroupReplyIntents(this)
   ensureBotGroupReplyTables(this)
   for (const [table, field] of KEPT_FIELDS) {
     this.db.exec(keepFieldTrigger(table, field))
   }
   return indexRemoteAsks(this)
-}
-
-function readRecords(conn: OrchestrationDbConnection): unknown[] {
-  return conn.db
-    .prepare('SELECT record FROM bot_groups ORDER BY rowid')
-    .all()
-    .map((row) => JSON.parse(String(row.record)))
 }
 
 function isBotGroupSidebarRow(
@@ -153,7 +154,9 @@ export function listBotGroups(this: OrchestrationDbConnection): BotGroup[] {
 export function listBotGroupListing(this: OrchestrationDbConnection): BotGroup[] {
   const rows = new Map<string, { sidebar_order: unknown; latest: unknown }>()
   for (const row of this.db
-    .prepare('SELECT group_id, sidebar_order, latest FROM bot_group_sidebar')
+    .prepare(
+      'SELECT group_id, sidebar_order, latest FROM bot_group_sidebar WHERE group_id IN (SELECT id FROM active_bot_groups)'
+    )
     .all()) {
     if (isBotGroupSidebarRow(row)) {
       rows.set(String(row.group_id), row)
@@ -177,6 +180,7 @@ export function setBotGroupSidebarOrder(
   groupId: string,
   sidebarOrder: number
 ): void {
+  requireBotGroup(this, groupId)
   this.db
     .prepare(
       'INSERT INTO bot_group_sidebar(group_id, sidebar_order) VALUES (?, ?) ON CONFLICT(group_id) DO UPDATE SET sidebar_order = excluded.sidebar_order'
@@ -190,6 +194,7 @@ export function setBotGroupLatest(
   latest: BotGroupLatest,
   order: BotGroupLatestOrder
 ): boolean {
+  requireBotGroup(this, groupId)
   const text = sliceAtCodeUnitLimit(latest.text.replace(/\s+/g, ' ').trim(), 500)
   const sequence = 'post' in order ? order.post : order.after
   const tie = 'post' in order ? -1 : order.reply
@@ -216,29 +221,23 @@ export function listLegacyBotGroups(this: OrchestrationDbConnection): LegacyBotG
 }
 
 export function getBotGroup(this: OrchestrationDbConnection, id: string): BotGroup {
-  const row = this.db.prepare('SELECT record FROM bot_groups WHERE id = ?').get(id)
-  if (!row) {
-    throw new Error('Group not found.')
-  }
-  return withoutClearedRoster(BotGroupSchema.parse(JSON.parse(String(row.record))))
+  return withoutClearedRoster(BotGroupSchema.parse(JSON.parse(readGroupRecord(this, id))))
 }
 
 export function botGroupExists(this: OrchestrationDbConnection, groupId: string): boolean {
-  return this.db.prepare('SELECT 1 FROM bot_groups WHERE id = ?').get(groupId) !== undefined
+  return this.db.prepare('SELECT 1 FROM active_bot_groups WHERE id = ?').get(groupId) !== undefined
 }
 
 export function putBotGroup(this: OrchestrationDbConnection, group: BotGroup): void {
-  this.db
-    .prepare(
-      'INSERT INTO bot_groups(id, record) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET record = excluded.record'
-    )
-    .run(group.id, JSON.stringify({ ...group, remoteMembers: group.remoteMembers ?? [] }))
+  const record = JSON.stringify({ ...group, remoteMembers: group.remoteMembers ?? [] })
+  writeBotGroup(this, group.id, record)
 }
 
 export function deleteBotGroup(this: OrchestrationDbConnection, groupId: string): void {
   const ofGroup = 'SELECT id FROM bot_group_messages WHERE group_id = ?'
   const ops = `SELECT operation_id FROM bot_group_operations WHERE message_id IN (${ofGroup})`
   runBotGroupTransaction.call(this, () => {
+    requireBotGroup(this, groupId)
     for (const statement of [
       `DELETE FROM bot_group_worker_operations WHERE operation_id IN (${ops})`,
       `DELETE FROM bot_group_peer_mail_operations WHERE operation_id IN (${ops})`,

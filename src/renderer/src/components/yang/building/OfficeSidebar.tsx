@@ -8,32 +8,24 @@ import {
   type Translate
 } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
-import { parseBotAvatar } from '../../../../../shared/bot-avatar'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { normalizeSupportedUiLocale } from '../../../../../shared/i18n/ui-locale'
-import { officeRoster } from '../../../../../shared/yang-company/directory'
 import { useDirectory } from '../company/directory-store'
-import { officeFaces } from '../growth/Portrait'
-import { officeOutfits } from '../growth/wardrobe'
-import { useLifePreferences } from '../life/preferences'
+import { useIdentityFaces } from '../company/identity-faces'
+import type { OfficePerson } from '../company/roster'
+import { withGrowthPortraits } from '../growth/Portrait'
+import { useGrowth } from '../growth/use-growth'
+
+// The sidebar supplies its own live status. Only the roster's appearance is needed here.
+const noActivity: OfficePerson[] = []
 
 // Leave custom pictures, remote identities and the native sidebar's status badges intact.
 export default function OfficeSidebar(props: ComponentProps<typeof SidebarBotsSection>) {
   const bots = useHostBots(LOCAL_EXECUTION_HOST_ID)
   const { directory } = useDirectory()
-  const preferences = useLifePreferences()
-  const faces = useMemo(() => {
-    const roster = officeRoster(directory, bots, [])
-    const outfits = officeOutfits(roster, bots, preferences)
-    const defaults = bots.filter(
-      (bot) => !bot.avatarOutfit && (!bot.avatar || parseBotAvatar(bot.avatar)?.kind === 'mascot')
-    )
-    const ids = new Set(defaults.map((bot) => bot.id))
-    return officeFaces(
-      roster.filter((person) => ids.has(person.id)),
-      (id) => outfits.get(id)
-    )
-  }, [bots, directory, preferences])
+  const eligible = useIdentityFaces(directory, bots)
+  const growth = useGrowth(noActivity)
+  const faces = useMemo(() => withGrowthPortraits(eligible, growth), [eligible, growth])
   const intlLocale = useIntlLocale()
   const translate = useTranslate()
   const language = useMemo(() => {

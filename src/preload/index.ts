@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { DiscoveryRequest } from '../shared/yang-discovery'
 import type { HistoryRequest } from '../shared/yang-history'
+import type { LeisureNotice, LeisureRequest, LeisureWatch } from '../shared/yang-engines/leisure'
 import type { DeliveryRequest } from '../shared/yang-deliveries'
 import type { KnowledgeRequest } from '../shared/yang-knowledge'
 import { HIDDEN_WINDOW_FRAME_PUMP_STOP_CHANNEL } from '../shared/app-lifecycle/windows/hidden-window-frame-pump'
@@ -127,6 +128,14 @@ const api = {
   yangDirectory: () => ipcRenderer.invoke('yang:directory'),
   yangDiscovery: (request: DiscoveryRequest) => ipcRenderer.invoke('yang:discovery', request),
   yangHistory: (request: HistoryRequest) => ipcRenderer.invoke('yang:history', request),
+  yangLeisure: (request: LeisureRequest) => ipcRenderer.invoke('yang:leisure', request),
+  onYangLeisure: ((callback) => {
+    const listener = (_: unknown, data: LeisureNotice) => callback(data)
+    ipcRenderer.on('yang:leisure-event', listener)
+    return () => {
+      ipcRenderer.removeListener('yang:leisure-event', listener)
+    }
+  }) satisfies LeisureWatch,
   yangDeliveries: (request: DeliveryRequest) => ipcRenderer.invoke('yang:deliveries', request),
   yangKnowledge: (request: KnowledgeRequest) => ipcRenderer.invoke('yang:knowledge', request),
   app: appApi,

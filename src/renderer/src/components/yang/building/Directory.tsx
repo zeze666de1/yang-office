@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { badgeName } from '../company/badges'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,13 +8,17 @@ import { GameArt } from '../illustration'
 import { MotorArt } from '../motor'
 import { MotorInlay } from '../motor/Inlay'
 import { roomArt } from '../rooms/catalog'
+import { RoomLayers } from '../rooms/RoomLayers'
+import { useSpace } from '../space/store'
+import { displayPlan } from '../space/layout'
 import { useLifePreferences } from '../life/preferences'
 import { useBuilding } from './preferences'
-import { levels, type Place } from './places'
+import type { Place } from './places'
 import { GameWings } from '../illustration/GameWings'
 import { BuildingControls } from './tower/BuildingControls'
 import { FloorStrip } from './tower/FloorStrip'
-import { areas, floorsOf } from './tower/floors'
+import { Expansion } from './tower/Expansion'
+import { floorsOf } from './tower/floors'
 import { Residents, Visitor } from './tower/Residents'
 import type { RoomView, TowerView } from './tower-state'
 import '../illustration/tower.css'
@@ -27,7 +32,16 @@ type Props = {
   tower?: TowerView
 }
 
-export function RoomTile({ room }: { room: string }) {
+export function RoomTile({ room, roomId }: { room: string; roomId?: string }) {
+  const space = useSpace()
+  const plan = roomId && displayPlan({ id: roomId, key: room }, space)
+  if (plan) {
+    return (
+      <span className="yo-postcard" aria-hidden style={{ isolation: 'isolate' }}>
+        <RoomLayers roomKey={plan.key} roomId={roomId} finish={plan} />
+      </span>
+    )
+  }
   const { url, col, row } = roomArt(room)
   return (
     <span
@@ -87,7 +101,9 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
     mail && '有待答',
     showCount && view?.busy && `${view.busy} 位忙碌`,
     ...people.map(({ person, status, growth }) =>
-      [person.name, status, growth?.mood !== status && growth?.mood].filter(Boolean).join(' · ')
+      [badgeName(person), status, growth?.mood !== status && growth?.mood]
+        .filter(Boolean)
+        .join(' · ')
     ),
     view?.fairies && `${view.fairies} 只精灵`,
     view?.headline !== room.note && view?.headline,
@@ -112,7 +128,7 @@ function Door({ room, number, here, view, visit, unread, detail, turn, talking }
     >
       <span className="yt-scene" aria-hidden>
         <GameWings roomKey={room.key} />
-        <RoomTile room={room.key} />
+        <RoomTile room={room.key} roomId={room.id} />
       </span>
       <span aria-hidden className="ga-map-post yt-pillar" />
       <span data-room-header>
@@ -150,7 +166,8 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
   const { name, quick, motorDisplay } = useBuilding()
   const { quiet, tempo } = useLifePreferences()
   const term = query.trim().toLowerCase()
-  const { floors, street, projects } = floorsOf(places, tower, term, level)
+  const space = useSpace()
+  const { floors, street, projects, options } = floorsOf(places, tower, term, level, space)
   const office = places.find((p) => p.key === 'boss')
   const location = current.projectId ? street : current.level
   const detail = !!(term || level)
@@ -212,7 +229,11 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
           <ChevronDown />
         </Button>
       </div>
-      {manage && <BuildingControls onTeam={onTeam} />}
+      {manage && (
+        <BuildingControls onTeam={onTeam}>
+          <Expansion places={places} current={current} show={choose} />
+        </BuildingControls>
+      )}
       <div
         className="yt-town ga-map-sky"
         data-detail={detail || undefined}
@@ -223,7 +244,7 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
           <div className="yt-location" data-talking={!!murmur || undefined}>
             <GameArt name="pin" size={21} />
             <span>
-              {areas[location]?.[1] ?? location} · {current.title}
+              {options.find((f) => f.title === location)?.code ?? location} · {current.title}
             </span>
           </div>
           <b className="yt-plaque" title={name}>
@@ -307,9 +328,9 @@ export default function Directory({ places, current, visit, unread, onTeam, towe
             <GameArt name="map" size={21} />
             全楼
           </Button>
-          {levels
-            .filter((l) => l !== '项目' && places.some((p) => p.level === l))
-            .map((l) => (
+          {options
+            .filter((f) => space.floors.length || places.some((p) => p.level === f.title))
+            .map(({ title: l }) => (
               <Button
                 size="sm"
                 variant="ghost"

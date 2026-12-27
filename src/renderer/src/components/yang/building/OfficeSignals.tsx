@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
+import { INLINE_ACTION_CLASS_NAMES } from '@/components/ui/sonner'
+import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRoomQuestions } from '../cube/use-room-questions'
@@ -7,8 +10,9 @@ import { useRoomSignals } from '../chat/room-signals'
 import { OfficeInboxBridge, useOfficeInbox } from '../chat/inbox'
 import { reportIssue } from '../chat/inbox-store'
 import { restoreDirectory } from '../company/directory-store'
+import { hasPhoneNoticeSpace } from '../skin/chat-notifications'
 import { openInOffice } from './route'
-import { usePaperIndicator, usePaperMonitor } from '../workshop/paper-alert'
+import { claimPaperNotice, usePaperIndicator, usePaperMonitor } from '../workshop/paper-alert'
 
 function PaperMonitor() {
   usePaperMonitor(useRoomSignals())
@@ -16,6 +20,7 @@ function PaperMonitor() {
 }
 
 function Notices() {
+  const t = useTranslate()
   const active = useAppStoreKey('activeView')
   const groups = useRoomSignals()
   const questions = useRoomQuestions(groups)
@@ -28,8 +33,14 @@ function Notices() {
   useEffect(() => {
     const now = new Map<string, number>()
     const show = (label: string, action: string, run: () => void, id: string) => {
+      // A narrow window has no room beside the phone. Keep questions above the answer choices.
+      const compact = active === 'office' && id.startsWith('q/') && !hasPhoneNoticeSpace()
       toast(label, {
         id: `yang:${id}`,
+        ...(compact && {
+          position: 'top-left' as const,
+          classNames: { ...INLINE_ACTION_CLASS_NAMES, toast: 'py-1!' }
+        }),
         action: {
           label: action,
           onClick: () => {
@@ -41,13 +52,21 @@ function Notices() {
         }
       })
     }
+    // Only the expanded, verified card counts. The list may contain other pending requests.
+    const answer = document.querySelector<HTMLElement>('[data-office-answer]')?.dataset.officeAnswer
     for (const item of requests) {
       const key = `q/${item.id}`
       now.set(key, 1)
-      if (!previous.current.has(key)) {
+      if (!previous.current.has(key) && item.id !== answer) {
         show(
-          item.name + (item.kind === 'approval' ? ' 想请你确认一件事' : ' 有个问题等你回'),
-          '现在答',
+          item.kind === 'approval'
+            ? t('yangOffice.notices.approval', '{{name}} needs your confirmation', {
+                name: item.name
+              })
+            : t('yangOffice.notices.question', '{{name}} has a question for you', {
+                name: item.name
+              }),
+          t('yangOffice.notices.respond', 'Respond now'),
           () => openInOffice({ answer: item.id }),
           key
         )
@@ -58,8 +77,11 @@ function Notices() {
       now.set(key, newest.recorded)
       if (!first.current && !previous.current.has(key) && Date.now() - newest.recorded < 60_000) {
         show(
-          `${newest.author || '同事'} 交了「${newest.filename}」`,
-          '取件',
+          t('yangOffice.notices.delivery', '{{author}} submitted “{{filename}}”', {
+            author: newest.author || t('yangOffice.notices.colleague', 'A colleague'),
+            filename: newest.filename
+          }),
+          t('yangOffice.notices.viewDelivery', 'View delivery'),
           () => openInOffice({ desk: 'gallery', itemId: newest.id, projectId: newest.room }),
           key
         )
@@ -70,7 +92,14 @@ function Notices() {
       const key = `ask/${item.id}`
       now.set(key, item.at)
       if (!previous.current.has(key) && (active !== 'office' || front !== `room:${item.room}`)) {
-        show(`${item.name} 在群里等你回话`, '看原话', () => openInOffice({ answer: item.id }), key)
+        show(
+          t('yangOffice.notices.groupQuestion', '{{name}} is waiting for your reply in the group', {
+            name: item.name
+          }),
+          t('yangOffice.notices.viewMessage', 'View message'),
+          () => openInOffice({ answer: item.id }),
+          key
+        )
       }
     }
     for (const g of groups) {
@@ -87,7 +116,7 @@ function Notices() {
       ) {
         show(
           `${g.title} · ${g.by}  ${g.text.slice(0, 55)}`,
-          '回群',
+          t('yangOffice.notices.backToGroup', 'Back to group'),
           () => openInOffice({ desk: 'chat', direct: false, projectId: g.room }),
           key
         )
@@ -98,14 +127,15 @@ function Notices() {
       now.set(key, 1)
       if (announced.current !== paper.version) {
         announced.current = paper.version
-        if (
-          !requests.length &&
-          !questions.length &&
-          !document.querySelector('[data-testid="yang-paper-notice"],[aria-label="本机日报"]')
-        ) {
+        const visible = document.querySelector(
+          '[data-testid="yang-paper-notice"],[aria-label="本机日报"]'
+        )
+        if (!requests.length && !questions.length && claimPaperNotice(paper.version) && !visible) {
           show(
-            '今日发现到了 · 本机原稿',
-            paper.room ? '回总办群' : '去捡宝台',
+            t('yangOffice.notices.report', 'Today’s discovery report is ready · Local original'),
+            paper.room
+              ? t('yangOffice.notices.backToOfficeGroup', 'Back to HQ chat')
+              : t('yangOffice.notices.discovery', 'Open discovery desk'),
             () =>
               openInOffice(
                 paper.room
@@ -127,24 +157,42 @@ function Notices() {
     }
     previous.current = now
     first.current = false
-  }, [active, groups, requests, questions, newest, paper])
+  }, [active, groups, requests, questions, newest, paper, t])
   return null
 }
 
 export default function OfficeSignals() {
   const ready = useAppStoreKey('workspaceSessionReady')
+  const profile = useAppStoreKey('activeOrcaProfileId')
   useEffect(() => {
-    if (ready) {
-      void restoreDirectory().then(
-        () => reportIssue('import', null),
-        () => reportIssue('import', '未能接回部门名册，仍可查看原生员工。')
-      )
+    if (!ready || !profile) {
+      return
     }
-  }, [ready])
+    // restoreDirectory checks the destination snapshot. Do not publish a stale result either.
+    let live = true
+    const finish = (problem: string | null) => {
+      if (live) {
+        reportIssue('import', problem)
+      }
+    }
+    void restoreDirectory().then(
+      () => finish(null),
+      () =>
+        finish(
+          translate(
+            'yangOffice.notices.directoryUnavailable',
+            'Could not restore the department roster. You can still view employees in the workbench.'
+          )
+        )
+    )
+    return () => {
+      live = false
+    }
+  }, [ready, profile])
   return (
     <>
       <OfficeInboxBridge />
-      {ready && <PaperMonitor />}
+      {ready && profile && <PaperMonitor key={profile} />}
       <Notices />
     </>
   )

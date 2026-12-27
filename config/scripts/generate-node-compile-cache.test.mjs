@@ -13,7 +13,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const {
@@ -65,6 +65,7 @@ async function waitForPidExit(pid, timeoutMs = 5_000) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   while (tempRoots.length > 0) {
     const dir = tempRoots.pop()
     if (existsSync(dir)) {
@@ -74,6 +75,28 @@ afterEach(() => {
 })
 
 describe('generate-node-compile-cache', () => {
+  it('omits stale builder paths only for an opted-in Windows distribution', async () => {
+    const appOutDir = makeTempDir('yang-office-cache-')
+    const resourcesDir = join(appOutDir, 'resources')
+    const cache = join(resourcesDir, 'node-compile-cache')
+    mkdirSync(cache, { recursive: true })
+    writeFileSync(join(cache, 'stale'), 'old build path')
+    const target = {
+      appOutDir,
+      resourcesDir,
+      platform: 'win32',
+      arch: 'x64',
+      productFilename: 'Yang Office'
+    }
+    vi.stubEnv('YANG_OFFICE_WINDOWS_DISTRIBUTION', '1')
+    await expect(generateNodeCompileCache(target)).resolves.toEqual({ skipped: true })
+    expect(existsSync(cache)).toBe(false)
+    if (process.platform === 'win32' && process.arch === 'x64') {
+      vi.stubEnv('YANG_OFFICE_WINDOWS_DISTRIBUTION', undefined)
+      await expect(generateNodeCompileCache(target)).rejects.toThrow('missing packaged executable')
+    }
+  })
+
   it('generates native darwin caches and uses Rosetta for x64 when available', () => {
     expect(
       resolveGenerationCommandPrefix('darwin', 'arm64', {

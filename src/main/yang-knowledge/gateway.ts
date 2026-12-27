@@ -15,7 +15,8 @@ type Ticket = { binding: string; hit: Reference; expires: number; digest?: strin
 export function createGateway(
   load: (scope?: KnowledgeScope) => Promise<unknown>,
   connect: (binding: Binding, check: () => Promise<void>) => SourcePort,
-  bookmarks?: ReturnType<typeof openBookmarks>
+  bookmarks?: ReturnType<typeof openBookmarks>,
+  generation: (source?: Binding) => number = () => 0
 ) {
   const tickets = new Map<string, Ticket>()
   return async (input: unknown, trusted?: KnowledgeScope): Promise<KnowledgeReply> => {
@@ -29,10 +30,11 @@ export function createGateway(
     if (trusted !== undefined && !matches(trusted)) {
       return denied
     }
+    const started = generation()
     const allowed = async () =>
       policySchema
         .parse(await load(trusted ? undefined : { personId: r.personId, projectId: r.projectId }))
-        .filter(matches)
+        .filter((s) => matches(s) && generation(s) <= started)
     let writing = false
     try {
       const sources = await allowed()
@@ -72,8 +74,9 @@ export function createGateway(
       if (!source) {
         return denied
       }
-      const binding = JSON.stringify(source)
-      const current = async () => (await allowed()).some((s) => JSON.stringify(s) === binding)
+      const identify = (s: Binding) => JSON.stringify([generation(s), s])
+      const binding = identify(source)
+      const current = async () => (await allowed()).some((s) => identify(s) === binding)
       const open = () =>
         connect(source, async () => {
           if (!(await current())) {
@@ -97,7 +100,10 @@ export function createGateway(
           return { action: 'saved' }
         }
         const text = await open().read({ ...item, summary: '' })
-        if (!(await current())) {
+        // Replacing a shared bookmark with a private one also retires its old id.
+        const latest = await bookmarks.snapshot(r)
+        const kept = latest.items.some((i) => i.id === item.id && forSource(i, source))
+        if (!kept || !(await current())) {
           return denied
         }
         if (fingerprint(text) !== item.digest) {

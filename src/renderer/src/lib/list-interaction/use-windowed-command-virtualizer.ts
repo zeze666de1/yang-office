@@ -66,6 +66,16 @@ export function useWindowedVirtualizer<TItemElement extends Element = Element>(
   }
 }
 
+/** Retain one off-screen target without expanding the intervening rows. */
+export function rangeWithActiveIndex(range: Range, activeIndex: number): number[] {
+  const indexes = defaultRangeExtractor(range)
+  if (activeIndex >= 0 && activeIndex < range.count && !indexes.includes(activeIndex)) {
+    indexes.push(activeIndex)
+    indexes.sort((a, b) => a - b)
+  }
+  return indexes
+}
+
 /** Windows a command list whose surface owns selection; the active option stays mounted so aria-activedescendant names a real element. */
 export function useWindowedCommandVirtualizer({
   itemKeys,
@@ -80,15 +90,8 @@ export function useWindowedCommandVirtualizer({
   const count = keys.length
   const getItemKey = useCallback((index: number) => keys[index] ?? index, [keys])
   const rangeExtractor = useCallback(
-    (range: Range) => {
-      const indexes = defaultRangeExtractor(range)
-      if (activeIndex >= 0 && activeIndex < count && !indexes.includes(activeIndex)) {
-        indexes.push(activeIndex)
-        indexes.sort((a, b) => a - b)
-      }
-      return indexes
-    },
-    [activeIndex, count]
+    (range: Range) => rangeWithActiveIndex(range, activeIndex),
+    [activeIndex]
   )
   const { virtualizer, virtualItems, totalSize } = useWindowedVirtualizer({
     count,

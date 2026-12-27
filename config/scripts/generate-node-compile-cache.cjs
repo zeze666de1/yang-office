@@ -399,6 +399,13 @@ async function generateNodeCompileCache({
   killEscalationMs = KILL_ESCALATION_MS
 }) {
   const cacheDir = join(resourcesDir, COMPILE_CACHE_DIRNAME)
+  // Portable cache keys still contain the build host's absolute script names.
+  // With no shipped cache the packaged main shim uses normal Node compilation.
+  if (platform === 'win32' && process.env.YANG_OFFICE_WINDOWS_DISTRIBUTION === '1') {
+    removeCompileCacheDir(cacheDir)
+    console.log('[generate-node-compile-cache] omitted cache for Windows distribution')
+    return { skipped: true }
+  }
   const prefix = resolveGenerationCommandPrefix(platform, arch)
   if (!prefix) {
     removeCompileCacheDir(cacheDir)

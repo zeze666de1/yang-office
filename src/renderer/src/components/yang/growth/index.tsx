@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { badgeName } from '../company/badges'
 import { ContactRound, RefreshCw, UserPlus, Users } from 'lucide-react'
 import { useBotPurposes } from '@/components/bots/use-bot-purposes'
 import { botRefKey } from '@/lib/bot-hosts'
@@ -9,9 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCompany, type OfficePerson } from '../company/roster'
+import { GameArt } from '../illustration'
 import { Badge, statusLine } from './Badge'
 import { Journeys, Works } from './Journal'
-import { Personal, Locker } from './Locker'
+import { Personal, Locker, useFittingBadge } from './Locker'
 import { Gear } from './Gear'
 import { canBanter } from '../life/stories'
 import { badgeSpecialty, type Growth } from './profile'
@@ -20,6 +22,7 @@ import { refreshGrowth, useGrowth, useGrowthSource } from './use-growth'
 import './growth.css'
 
 export type GrowthPanelProps = {
+  closet?: boolean
   people: OfficePerson[]
   personId?: string
   growth?: ReadonlyMap<string, Growth>
@@ -37,6 +40,7 @@ function Album({
   growth: all,
   personId,
   onSelect,
+  closet,
   ...routes
 }: GrowthPanelProps & { growth: ReadonlyMap<string, Growth> }) {
   const { groups, groupsLoaded, bots, state, problem } = useCompany()
@@ -48,8 +52,9 @@ function Album({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState(false)
   const [pinned, setPinned] = useState<string>()
+  const [page, turn] = useState(closet ? 'closet' : 'works')
+  const { badgeFor, setPreview } = useFittingBadge()
   const roster = [...all.values()]
-  const sameName = (p: Growth) => roster.some((other) => other.id !== p.id && other.name === p.name)
   const id = onSelect ? personId : selected
   const card = id ? all.get(id) : roster[0]
   const bot = bots.find((b) => b.id === card?.id)
@@ -60,7 +65,7 @@ function Album({
     (p) =>
       (!filter || (p.seated && canBanter(p))) &&
       [
-        p.name,
+        badgeName(p),
         p.id,
         p.department,
         specialty(p) ?? '',
@@ -160,10 +165,7 @@ function Album({
                 >
                   <GrowthPortrait person={p} growth={p} className="size-10" />
                   <span className="min-w-0">
-                    <b className="block truncate">
-                      {p.name}
-                      {sameName(p) ? ` · ${p.id}` : ''}
-                    </b>
+                    <b className="block truncate">{badgeName(p)}</b>
                     <span className="flex min-w-0 text-xs text-muted-foreground">
                       <span className="truncate">{p.department}</span>
                       {(p.status || p.bubble || !p.seated) && (
@@ -189,7 +191,7 @@ function Album({
             {!card && <p role="status">这位同事暂时不在名册里。选一张工牌再看。</p>}
             {card && twin && !compare && (
               <p className="text-xs text-muted-foreground">
-                已经留住 {twin.name} 的工牌，再点一位同事就能并排看。
+                已经留住 {badgeName(twin)} 的工牌，再点一位同事就能并排看。
               </p>
             )}
             {card &&
@@ -199,16 +201,23 @@ function Album({
                   <Badge specialty={specialty(card)} card={card} compact {...routes} />
                 </div>
               ) : (
-                <div className="yang-grow-book">
-                  <Badge specialty={specialty(card)} card={card} {...routes} />
-                  <Tabs key={card.id} defaultValue="works" className="min-w-0">
+                <div className="yang-grow-book" data-styling={page === 'closet'}>
+                  <Badge
+                    specialty={specialty(card)}
+                    card={page === 'closet' ? badgeFor(card) : card}
+                    {...routes}
+                  />
+                  <Tabs key={card.id} value={page} onValueChange={turn} className="min-w-0">
                     <div className="scrollbar-sleek overflow-x-auto pb-1">
                       <TabsList aria-label="翻工牌" className="min-w-full" size="sm">
                         <TabsTrigger value="works">作品</TabsTrigger>
+                        <TabsTrigger value="closet">
+                          <GameArt name="wand" size={21} />
+                          造型室
+                        </TabsTrigger>
                         <TabsTrigger value="friends">交情</TabsTrigger>
                         <TabsTrigger value="gear">装备</TabsTrigger>
                         <TabsTrigger value="personal">喜好</TabsTrigger>
-                        <TabsTrigger value="closet">换装</TabsTrigger>
                       </TabsList>
                     </div>
                     <TabsContent value="works">
@@ -271,7 +280,7 @@ function Album({
                       />
                     </TabsContent>
                     <TabsContent value="closet">
-                      <Locker card={card} />
+                      <Locker card={card} onPreview={setPreview} />
                     </TabsContent>
                   </Tabs>
                 </div>

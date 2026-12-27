@@ -3590,8 +3590,7 @@
     "mainWindow": "Главное окно",
     "moveWorkspaceToNewWindow": "Переместить рабочее пространство в новое окно",
     "moveTabToNewWindow": "Переместить вкладку в новое окно",
-    "moveBackToMainWindow": "Вернуть в главное окно",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "Вернуть в главное окно"
   },
   "tray": {
     "openOrca": "Открыть Orca",
@@ -33252,7 +33251,6 @@
       "saving": "Сохранение…",
       "allBots": "Все боты",
       "onlyWhenMentioned": "Только при упоминании",
-      "stopValue": "Остановить {{value0}}",
       "replyToValue": "Ответить {{value0}}",
       "manageMembersMenu": "Управление участниками…",
       "removingDefault": "Удаление {{name}} меняет «Ответы» на «Только при упоминании».",

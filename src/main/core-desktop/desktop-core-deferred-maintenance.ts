@@ -3,6 +3,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from '../ipc/lazy-ipc-handle-group'
 import { memoizeSuccessfulLoad } from '../../shared/concurrency/memoize-successful-load'
+import { UPSTREAM_STAR_PROMPTS } from '../../shared/app-lifecycle/identity/app-identity'
 import { registerWorkspaceCleanupRunnerLoader } from '../workspaces/cleanup/workspace-cleanup-runner-registry'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
 import { wslHostsServing } from '../wsl/host-lifecycle/wsl-host-gate'
@@ -40,7 +41,7 @@ export function registerDeferredDesktopCoreServices(
 
   const ensureStarNag = memoizeSuccessfulLoad(() =>
     import('../star-nag/service').then(({ StarNagService }) => {
-      const starNag = new StarNagService(store, core.stats!)
+      const starNag = new StarNagService(store, core.stats!, UPSTREAM_STAR_PROMPTS)
       core.starNag = starNag
       starNag.start()
       return starNag

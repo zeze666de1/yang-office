@@ -1,6 +1,6 @@
 import type { RoomLayout } from '../rooms/catalog'
 import { findPath, getWalkableTiles, walkDistances, type TilePos } from './tileMap'
-import type { Foot } from './types'
+import type { Foot, Zone } from './types'
 
 const cols = 90
 const rows = 60
@@ -13,8 +13,35 @@ export const distance = (a: Foot, b: Foot) => Math.hypot((b[0] - a[0]) * 1.5, b[
 
 const empty = new Set<string>()
 
+// Clip the full step against the furniture footprint. Even a long shortcut can
+// cross a corner between two samples. Do not widen the obstacle into a narrow aisle.
+export function cuts(zone: Zone, from: Foot, to: Foot) {
+  let enter = 0
+  let leave = 1
+  for (let axis = 0; axis < 2; axis++) {
+    const min = zone[axis]
+    const max = min + zone[axis + 2]
+    const start = from[axis]
+    const delta = to[axis] - start
+    if (delta === 0) {
+      if (start < min || start > max) {
+        return false
+      }
+      continue
+    }
+    const a = (min - start) / delta
+    const b = (max - start) / delta
+    enter = Math.max(enter, Math.min(a, b))
+    leave = Math.min(leave, Math.max(a, b))
+    if (enter > leave) {
+      return false
+    }
+  }
+  return true
+}
+
 // Pixel Office nearestFree and Pixel Agents spotBeside, expressed in the room's 3:2 coordinates.
-export function createFloor(layout: RoomLayout) {
+export function createFloor(layout: RoomLayout, obstacles: readonly Zone[] = []) {
   const surface = document.createElement('canvas').getContext('2d')!
   const polygon = new Path2D()
   layout.walkable.forEach(([x, y], i) => {
@@ -28,11 +55,17 @@ export function createFloor(layout: RoomLayout) {
   // Reserve a narrow stroke along the outline before shortening a four-way path at a desk corner.
   surface.lineWidth = 0.56
   surface.lineJoin = 'round'
-  const inside = (x: number, y: number) => surface.isPointInPath(polygon, x, y)
+  // Keep furniture in the base mask. Only temporary crowd avoidance may be relaxed.
+  const inside = (x: number, y: number) =>
+    surface.isPointInPath(polygon, x, y) &&
+    !obstacles.some(([left, top, w, h]) => x >= left && x <= left + w && y >= top && y <= top + h)
   const map = Array.from({ length: rows + 1 }, (_, r) =>
     Array.from({ length: cols + 1 }, (_, c) => inside(c * colWidth, r * rowHeight))
   )
   const all = getWalkableTiles(map, empty)
+  if (!all.length) {
+    throw new Error('房间内没有留下可走的通道。')
+  }
   const byDistance = (point: Foot, tiles: TilePos[]) => {
     let best = tiles[0]
     let gap = Infinity
@@ -118,12 +151,19 @@ export function createFloor(layout: RoomLayout) {
     return best
   }
 
+  function crossesFurniture(from: Foot, to: Foot) {
+    return obstacles.some((box) => cuts(box, from, to))
+  }
+
   function clear(from: Foot, to: Foot, blocked: Set<string>) {
+    if (crossesFurniture(from, to)) {
+      return false
+    }
     const n = Math.ceil(distance(from, to) * 3)
     for (let i = 1; i <= n; i++) {
       const x = from[0] + (to[0] - from[0]) * (i / n)
       const y = from[1] + (to[1] - from[1]) * (i / n)
-      if (!inside(x, y) || surface.isPointInStroke(polygon, x, y)) {
+      if (!surface.isPointInPath(polygon, x, y) || surface.isPointInStroke(polygon, x, y)) {
         return false
       }
       if (blocked.size && blocked.has(`${Math.round(x / colWidth)},${Math.round(y / rowHeight)}`)) {
@@ -140,7 +180,6 @@ export function createFloor(layout: RoomLayout) {
     clearance = 7,
     optional = false
   ): Foot[] {
-    const start = tileAt(from)
     const end = tileAt(to)
     const target = feet(end)
     const blocked = new Set<string>()
@@ -158,6 +197,15 @@ export function createFloor(layout: RoomLayout) {
     if (clear(from, target, blocked)) {
       return distance(from, target) < 0.02 ? [] : [target]
     }
+    // A fractional step can round to the far side of a corner. Rejoin the grid
+    // on the visible side, leaving seated actors' way out of their own chair intact.
+    let start = tileAt(from)
+    if (crossesFurniture(from, feet(start)) && inside(...from)) {
+      const visible = open.filter((tile) => !crossesFurniture(from, feet(tile)))
+      if (visible.length) {
+        start = byDistance(from, visible)
+      }
+    }
     const path = findPath(start.col, start.row, end.col, end.row, map, blocked).map(feet)
     if (!path.length && blocked.size) {
       // Colleagues on a break can wait for a clear aisle. Required trips still get through.
@@ -166,6 +214,11 @@ export function createFloor(layout: RoomLayout) {
       }
       // A packed aisle can still fit a sideways pass without walking through a colleague.
       return clearance > 4 ? route(from, to, people, 4) : route(from, to)
+    }
+    // Mid-stride redirects may need to turn at the starting tile, omitted by findPath.
+    const origin = feet(start)
+    if (path.length && (from[0] !== origin[0] || from[1] !== origin[1])) {
+      path.unshift(origin)
     }
     const result: Foot[] = []
     let prev = from
@@ -188,6 +241,26 @@ export function createFloor(layout: RoomLayout) {
     return distance(nearest, point) <= 1.2 && clear(nearest, point, empty) ? point : nearest
   }
 
-  return { route, place, restore, beside, spawn }
+  // As in Pixel Agents visitSpot, only consider reachable, adjacent tiles.
+  // Unlike place(), this must fail on a blocked approach instead of jumping across a wall.
+  function approach(target: Foot, radius: number, avoid: readonly Foot[] = []): Foot | undefined {
+    let best: Foot | undefined
+    let score = Infinity
+    for (let i = 0; i < samples.length; i++) {
+      const p = samples[i]
+      const gap = distance(p, target)
+      if (gap > radius || gap >= score || avoid.some((a) => distance(a, p) < 3)) {
+        continue
+      }
+      const value = gap + (reach.get(tileKey(open[i])) ?? 0) / 1000
+      if (value < score) {
+        score = value
+        best = p
+      }
+    }
+    return best
+  }
+
+  return { route, place, restore, beside, spawn, approach, inside }
 }
 export type Floor = ReturnType<typeof createFloor>

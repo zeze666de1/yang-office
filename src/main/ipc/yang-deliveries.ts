@@ -1,46 +1,55 @@
-import { isUtf8 } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
-import { copyFile, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join } from 'node:path'
+import { fileSha256 } from '../node-runtime/pinned-runtime-materializer'
+import { copyFile, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { basename, extname, join } from 'node:path'
 import { shell } from 'electron'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { canReuse } from '../../shared/yang-crew'
 import {
+  DELIVERY_PATH_BATCH,
   DELIVERY_USE_MAX,
   DeliverySource,
-  deliveryTextKind,
   type Delivery,
+  type DeliveryDirectories,
   type DeliveryRequest
 } from '../../shared/yang-deliveries'
-import {
-  openAuthorizedDocPreviewTarget,
-  DOC_PREVIEW_MAX_TEXT_BYTES
-} from '../../shared/document-preview/doc-preview-file-access'
-import { readNodeFileHandleWithinLimit } from '../../shared/file-content/node-bounded-file-reader'
-import { decodeTextWithByteOrderMark } from '../../shared/text/byte-order-mark'
+import { readFrozenText } from './yang-delivery-text'
 import { formatNativeChatFileReference } from '../../shared/native-chat/input/composer/agent-image-paste'
 import { assertRasterImagePreviewWithinLimits } from '../../shared/file-preview/raster-image-preview-limits'
 import type { Store } from '../persistence/loading-store/store'
-import {
-  getSystemCodexHomePath,
-  resolveOrcaManagedCodexHomePath
-} from '../codex/configuration/homes/codex-home-paths'
-import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
-import { resolveAuthorizedPath } from './filesystem/access/filesystem-auth'
-import { resolveUserNamedRegularFile } from './filesystem/access/local-file-access-resolution'
-import { resolveRuntimeAuthorizedPath } from '../runtime/files/chat-scratch-file-root'
+import { copyDelivery, deliveryDirectories } from './yang-delivery-files'
 import { deliveryQuery } from './yang-delivery-worker'
-import { listVersions, recordVersion } from './yang-delivery-versions'
+import { listVersions, recordMention, recordVersion, verifyVersion } from './yang-delivery-versions'
 
 const requestSchema = lazyZodSchema(() =>
   z.discriminatedUnion('action', [
     z.object({ action: z.literal('list') }),
+    z.strictObject({
+      action: z.literal('directories'),
+      paths: z.array(z.string().min(1)).max(DELIVERY_PATH_BATCH)
+    }),
     z.object({
       action: z.literal('save'),
       source: DeliverySource,
       userSelected: z.literal(true).optional()
     }),
     z.object({ action: z.literal('adopt'), id: z.string().uuid(), value: z.boolean() }),
+    z.strictObject({
+      action: z.literal('reuse'),
+      id: z.uuid(),
+      sourceId: z.uuid(),
+      sourceAdopted: z.number().int().positive(),
+      targetAdopted: z.number().int().positive(),
+      previous: z.uuid().nullable(),
+      change: z
+        .string()
+        .max(DELIVERY_USE_MAX)
+        .regex(/^[^\r\n\u2028\u2029]*$/u)
+        .trim()
+        .min(1)
+        .nullable()
+    }),
     z.object({
       action: z.literal('useNote'),
       id: z.string().uuid(),
@@ -58,125 +67,16 @@ const requestSchema = lazyZodSchema(() =>
       textInRoom: z.string().min(1).optional()
     }),
     z.object({ action: z.literal('reference'), id: z.string().uuid(), room: z.string().min(1) }),
-    z.object({ action: z.literal('reveal'), id: z.string().uuid() })
+    z.object({ action: z.literal('reveal'), id: z.string().uuid() }),
+    z.strictObject({ action: z.literal('reviewLegacy'), id: z.uuid(), room: z.string().min(1) }),
+    z.strictObject({
+      action: z.literal('retainLegacy'),
+      id: z.uuid(),
+      room: z.string().min(1),
+      digest: z.string().regex(/^[a-f0-9]{64}$/)
+    })
   ])
 )
-
-async function copyDelivery(
-  store: Store,
-  source: DeliverySource,
-  folder: string,
-  userSelected = false
-): Promise<{ filename: string; bytes: number }> {
-  const inline =
-    source.image && /^data:image\/(png|jpeg|webp);base64,([a-zA-Z0-9+/=]+)$/.exec(source.original)
-  if (inline) {
-    const filename = `作品.${inline[1]}`
-    const data = Buffer.from(inline[2], 'base64')
-    assertRasterImagePreviewWithinLimits(data, `image/${inline[1]}`)
-    await writeFile(join(folder, filename), data, { flag: 'wx' })
-    return { filename, bytes: data.byteLength }
-  }
-  if (!isAbsolute(source.original)) {
-    throw new Error('原群尚未定位到本机文件。')
-  }
-  const homes = [getSystemCodexHomePath(), resolveOrcaManagedCodexHomePath()]
-  if (process.env.CODEX_HOME) {
-    homes.push(process.env.CODEX_HOME)
-  }
-  const accountRoot = join(getProfileUserDataPath(), 'codex-accounts')
-  const { readdir } = await import('node:fs/promises')
-  if (source.image) {
-    for (const dir of await readdir(accountRoot, { withFileTypes: true }).catch(() => [])) {
-      if (dir.isDirectory()) {
-        homes.push(join(accountRoot, dir.name, 'home'))
-      }
-    }
-  }
-  const roots =
-    source.image && !userSelected
-      ? await Promise.all(
-          homes.map((home) => realpath(join(home, 'generated_images')).catch(() => null))
-        )
-      : []
-  // Like the conversation itself, collect files from the host's native chat folder and
-  // floating workspaces. Generated images can also live in their account's image folder.
-  // The visible full-path button is the same single-file gesture as opening a transcript link.
-  // It never adds the file's parent to this profile's project roots.
-  const authorized = userSelected
-    ? await resolveUserNamedRegularFile(source.original, store)
-    : await resolveRuntimeAuthorizedPath(source.original, store).catch((error) => {
-        if (!source.image) {
-          throw error
-        }
-        return resolveAuthorizedPath(source.original, store, {
-          extraRoots: roots.filter((v): v is string => v !== null)
-        })
-      })
-  const filename = basename(authorized)
-  const before = await stat(authorized)
-  if (!before.isFile()) {
-    throw new Error('交付项需要指向文件。')
-  }
-  const target = join(folder, filename)
-  await copyFile(authorized, target)
-  const [after, snapshot] = await Promise.all([stat(authorized), stat(target)])
-  if (
-    before.mtimeMs !== after.mtimeMs ||
-    before.size !== after.size ||
-    before.ino !== after.ino ||
-    before.size !== snapshot.size
-  ) {
-    throw new Error('文件还在修改，稍后再收。')
-  }
-  return { filename, bytes: snapshot.size }
-}
-
-async function readFrozenText(root: string, path: string, file: Delivery): Promise<string> {
-  if (!deliveryTextKind(file.filename)) {
-    throw new Error('此格式请定位留版查看。')
-  }
-  const { handle, canonicalTarget, stats } = await openAuthorizedDocPreviewTarget({
-    boundaryPath: root,
-    entryPath: path,
-    targetPath: path,
-    implicitRootPath: null,
-    authorizedRootPaths: []
-  })
-  try {
-    if (
-      canonicalTarget !== join(await realpath(root), file.id, file.filename) ||
-      stats.size !== file.bytes
-    ) {
-      throw new Error('这份留版已变化。')
-    }
-    if (stats.size > DOC_PREVIEW_MAX_TEXT_BYTES) {
-      throw new Error('文件超过 10 MB，请定位留版查看。')
-    }
-    const { buffer } = await readNodeFileHandleWithinLimit(handle, DOC_PREVIEW_MAX_TEXT_BYTES)
-    const end = await handle.stat()
-    if (
-      buffer.length !== file.bytes ||
-      stats.size !== end.size ||
-      stats.mtimeMs !== end.mtimeMs ||
-      stats.ctimeMs !== end.ctimeMs
-    ) {
-      throw new Error('读取期间留版发生变化，请重新核对。')
-    }
-    const bom16 = buffer.length >= 2 && [0xfffe, 0xfeff].includes(buffer.readUInt16LE())
-    const content = decodeTextWithByteOrderMark(buffer)
-    if (
-      content === undefined ||
-      content.includes('\0') ||
-      (bom16 ? buffer.length % 2 !== 0 : !isUtf8(buffer))
-    ) {
-      throw new Error('无法按文本读取，请定位留版查看。')
-    }
-    return content
-  } finally {
-    await handle.close()
-  }
-}
 
 async function saveVersion(
   store: Store,
@@ -184,18 +84,28 @@ async function saveVersion(
   { source, userSelected }: Extract<DeliveryRequest, { action: 'save' }>
 ) {
   const probe = await deliveryQuery(root, { action: 'probe', source })
-  if (probe.collected) {
+  if (probe.collected || (await recordMention(root, source))) {
     return
   }
+  await retainCopy(root, source, probe.latest, (folder) =>
+    copyDelivery(store, source, folder, userSelected)
+  )
+}
+
+async function retainCopy(
+  root: string,
+  source: DeliverySource,
+  latest: Parameters<typeof recordVersion>[2],
+  copy: (folder: string) => Promise<{ filename: string; bytes: number; sha256?: string }>
+) {
   const id = randomUUID()
   const folder = join(root, id)
   await mkdir(folder)
   let retained = false
   try {
-    const { filename, bytes } = await copyDelivery(store, source, folder, userSelected)
-    const row = { ...source, id, filename, bytes, recorded: Date.now(), adopted: null }
+    const row = { ...source, ...(await copy(folder)), id, recorded: Date.now(), adopted: null }
     try {
-      retained = await recordVersion(root, row, probe.latest)
+      retained = await recordVersion(root, row, latest)
     } catch (error) {
       // A worker can exit after COMMIT but before replying. Never remove a possibly committed copy.
       retained = true
@@ -209,12 +119,25 @@ async function saveVersion(
   }
 }
 
-export async function handleDelivery(store: Store, raw: unknown): Promise<Delivery[]> {
+export async function handleDelivery(
+  store: Store,
+  raw: unknown
+): Promise<Delivery[] | DeliveryDirectories> {
   const request = requestSchema.parse(raw)
+  if (request.action === 'directories') {
+    return deliveryDirectories(store, request.paths)
+  }
   const root = join(store.getProfileStorageDirectory(), 'office-deliveries')
   await mkdir(root, { recursive: true })
   if (request.action === 'save') {
     await saveVersion(store, root, request)
+  }
+  if (request.action === 'adopt' && request.value) {
+    const file = await deliveryQuery(root, { action: 'find', id: request.id })
+    if (!file) {
+      throw new Error('没有找到这一版。')
+    }
+    await verifyVersion(root, file)
   }
   if (request.action === 'adopt' && !(await deliveryQuery(root, request))) {
     throw new Error('没有找到这一版。')
@@ -223,9 +146,26 @@ export async function handleDelivery(store: Store, raw: unknown): Promise<Delive
   if (request.action === 'useNote' && !(await deliveryQuery(root, request))) {
     throw new Error('这版的采用记录已变化，请重新核对。')
   }
+  if (request.action === 'reuse') {
+    const [from, to] = await Promise.all([
+      deliveryQuery(root, { action: 'find', id: request.sourceId }),
+      deliveryQuery(root, { action: 'find', id: request.id })
+    ])
+    if (!from || !to || !canReuse(from, to)) {
+      throw new Error('请选择原版采用后，另一回合交付且已采用的成果。')
+    }
+    if (request.change !== null) {
+      await Promise.all([verifyVersion(root, from), verifyVersion(root, to)])
+    }
+    if (!(await deliveryQuery(root, { ...request, receipt: randomUUID() }))) {
+      throw new Error('采用或复用记录已变化，请重新核对。')
+    }
+  }
   let preview: string | undefined
   if (
     request.action === 'reveal' ||
+    request.action === 'reviewLegacy' ||
+    request.action === 'retainLegacy' ||
     request.action === 'preview' ||
     request.action === 'reference'
   ) {
@@ -241,16 +181,45 @@ export async function handleDelivery(store: Store, raw: unknown): Promise<Delive
     ) {
       throw new Error('文件已不在交付柜。')
     }
+    if (request.action === 'reviewLegacy' || request.action === 'retainLegacy') {
+      if (file.room !== request.room || file.sha256 || file.bytes !== info.size) {
+        throw new Error('请在原话题核对未校验的旧留版。')
+      }
+      if (request.action === 'reviewLegacy') {
+        const reviewDigest = await fileSha256(path)
+        if (!reviewDigest) {
+          throw new Error('无法读取这一版。')
+        }
+        return [{ ...file, integrity: 'legacy', reviewDigest }]
+      }
+      // Same original turn, separate edition. No adoption, use, links or legacy trust carry over.
+      const source = {
+        person: file.person,
+        author: file.author,
+        room: file.room,
+        original: path,
+        operation: `${file.operation}#review-${file.id}-${request.digest}`
+      }
+      const probe = await deliveryQuery(root, { action: 'probe', source })
+      if (!probe.collected) {
+        await retainCopy(root, source, probe.latest, async (folder) => {
+          await copyFile(path, join(folder, file.filename))
+          return { filename: file.filename, bytes: file.bytes, sha256: request.digest }
+        })
+      }
+      return listVersions(root)
+    }
     if (request.action === 'preview' && request.textInRoom !== undefined) {
       if (file.room !== request.textInRoom) {
         throw new Error('这份留版不属于当前话题。')
       }
-      return [{ ...file, previewText: await readFrozenText(root, path, file) }]
+      return [await readFrozenText(root, path, file)]
     }
     if (request.action === 'reference') {
       if (file.room !== request.room || file.bytes !== info.size) {
         throw new Error('这份留版已变化或不属于当前话题。')
       }
+      await verifyVersion(root, file)
       return [{ ...file, fileReference: formatNativeChatFileReference(path) }]
     }
     if (request.action === 'reveal') {
@@ -261,6 +230,7 @@ export async function handleDelivery(store: Store, raw: unknown): Promise<Delive
         throw new Error('此文件请用「定位这一版」查看。')
       }
       const bytes = await readFile(path)
+      await verifyVersion(root, file, bytes)
       assertRasterImagePreviewWithinLimits(bytes, `image/${type}`)
       preview = `data:image/${type};base64,${bytes.toString('base64')}`
     }

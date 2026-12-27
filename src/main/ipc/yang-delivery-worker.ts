@@ -1,27 +1,37 @@
 import { join } from 'node:path'
+import { withTimeoutResult } from '../../shared/concurrency/promise-timeout-fallback'
 import type {
   Delivery,
   DeliveryReceipt,
+  DeliveryReuse,
   DeliveryRequest,
   DeliverySource
 } from '../../shared/yang-deliveries'
 import { WorkerThreadRequestQueue } from '../worker-threads/worker-thread-request-queue'
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
 
-type Latest = Pick<Delivery, 'id' | 'filename' | 'bytes'>
+type Latest = Pick<Delivery, 'id' | 'filename' | 'bytes' | 'sha256'>
 type Command =
   | Extract<DeliveryRequest, { action: 'list' | 'adopt' | 'useNote' }>
+  | (Extract<DeliveryRequest, { action: 'reuse' }> & { receipt: string })
   | { action: 'find'; id: string }
+  | { action: 'mention'; id: string; source: DeliverySource; sha256: string }
   | { action: 'probe'; source: DeliverySource }
   | { action: 'record'; row: Delivery; previous?: string; same: boolean }
 
 type Results = {
-  list: { deliveries: Delivery[]; relays: (DeliveryReceipt & { edition: string })[] }
+  list: {
+    deliveries: Delivery[]
+    relays: (Omit<DeliveryReceipt, 'original'> & { edition: string; original: string | null })[]
+    uses: (DeliveryReuse & { targetId: string })[]
+  }
   find: Delivery | null
+  mention: boolean
   probe: { collected: boolean; latest?: Latest }
   record: 'retained' | 'discard' | 'retry'
   adopt: boolean
   useNote: boolean
+  reuse: boolean
 }
 
 // Like the journal checkpoint worker, this static source travels with the host bundle.
@@ -38,10 +48,19 @@ function prepare(db) {
   if (!db.prepare("SELECT 1 FROM pragma_table_info('delivery') WHERE name='useNote'").get()) {
     db.exec('ALTER TABLE delivery ADD COLUMN useNote TEXT')
   }
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('delivery') WHERE name='sha256'").get()) {
+    db.exec('ALTER TABLE delivery ADD COLUMN sha256 TEXT')
+  }
   db.exec("CREATE TABLE IF NOT EXISTS delivery_relay (\
     edition TEXT NOT NULL REFERENCES delivery(id), room TEXT NOT NULL, original TEXT NOT NULL,\
     operation TEXT NOT NULL, person TEXT NOT NULL, author TEXT NOT NULL,\
     PRIMARY KEY (room,operation,original))")
+  db.exec("CREATE TABLE IF NOT EXISTS delivery_reuse (\
+    id TEXT PRIMARY KEY, sourceId TEXT NOT NULL REFERENCES delivery(id),\
+    targetId TEXT NOT NULL REFERENCES delivery(id), sourceAdopted INTEGER NOT NULL,\
+    targetAdopted INTEGER NOT NULL, change TEXT NOT NULL, recorded INTEGER NOT NULL,\
+    revoked INTEGER, CHECK (sourceId <> targetId));\
+    CREATE UNIQUE INDEX IF NOT EXISTS current_reuse ON delivery_reuse(sourceId,targetId) WHERE revoked IS NULL")
 }
 
 function probe(db, row) {
@@ -50,7 +69,7 @@ function probe(db, row) {
     UNION ALL SELECT edition FROM delivery_relay WHERE room=? AND operation=? AND original=? LIMIT 1")
     .get(...args, ...args)
   if (found || row.original.startsWith('data:')) return { collected: !!found }
-  const latest = db.prepare("SELECT id,filename,bytes FROM delivery\
+  const latest = db.prepare("SELECT id,filename,bytes,sha256 FROM delivery\
     WHERE room=? AND original=? ORDER BY recorded DESC,rowid DESC LIMIT 1").get(row.room, row.original)
   return { collected: false, latest }
 }
@@ -69,27 +88,63 @@ function execute(db, command) {
           VALUES (?,?,?,?,?,?)").run(latest.id, row.room, row.original, row.operation, row.person, row.author)
         return 'discard'
       }
-      db.prepare("INSERT INTO delivery (id,room,operation,person,author,original,filename,bytes,recorded)\
-        VALUES (?,?,?,?,?,?,?,?,?)").run(row.id, row.room, row.operation, row.person, row.author,
-          row.original, row.filename, row.bytes, Date.now())
+      db.prepare("INSERT INTO delivery (id,room,operation,person,author,original,filename,bytes,recorded,sha256)\
+        VALUES (?,?,?,?,?,?,?,?,?,?)").run(row.id, row.room, row.operation, row.person, row.author,
+          row.original, row.filename, row.bytes, Date.now(), row.sha256)
       return 'retained'
     }
+    case 'mention': {
+      const { id, source: row, sha256 } = command
+      if (!db.prepare('SELECT 1 FROM delivery WHERE id=? AND room=? AND sha256=?')
+        .get(id, row.room, sha256)) return false
+      if (!probe(db, row).collected) {
+        db.prepare("INSERT INTO delivery_relay (edition,room,original,operation,person,author)\
+          SELECT ?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM delivery_relay\
+          WHERE edition=? AND operation=? AND person=?)")
+          .run(id, row.room, row.original, row.operation, row.person, row.author,
+            id, row.operation, row.person)
+      }
+      return true
+    }
     case 'adopt':
+      if (!command.value) {
+        db.prepare('UPDATE delivery_reuse SET revoked=? WHERE revoked IS NULL AND (sourceId=? OR targetId=?)')
+          .run(Date.now(), command.id, command.id)
+      }
       return (command.value
         ? db.prepare('UPDATE delivery SET adopted=COALESCE(adopted, ?) WHERE id=?').run(Date.now(), command.id)
         : db.prepare('UPDATE delivery SET adopted=NULL,useNote=NULL WHERE id=?').run(command.id)).changes === 1
     case 'useNote':
       return db.prepare('UPDATE delivery SET useNote=? WHERE id=? AND adopted=? AND useNote IS ?')
         .run(command.value || null, command.id, command.adopted, command.previous).changes === 1
+    case 'reuse': {
+      const { id, sourceId, sourceAdopted, targetAdopted, previous, change, receipt } = command
+      // Edition content is immutable. Recheck both adoption epochs and the edited link under the lock.
+      const current = db.prepare('SELECT 1 FROM delivery WHERE id=? AND adopted=?')
+      if (!current.get(sourceId, sourceAdopted) || !current.get(id, targetAdopted)) return false
+      const active = db.prepare('SELECT id FROM delivery_reuse WHERE sourceId=? AND targetId=? AND revoked IS NULL')
+        .get(sourceId, id)
+      if ((active?.id ?? null) !== previous || (!active && change === null)) return false
+      const now = Date.now()
+      if (active) db.prepare('UPDATE delivery_reuse SET revoked=? WHERE id=?').run(now, active.id)
+      if (change !== null) {
+        db.prepare('INSERT INTO delivery_reuse (id,sourceId,targetId,sourceAdopted,targetAdopted,change,recorded)\
+          VALUES (?,?,?,?,?,?,?)').run(receipt, sourceId, id, sourceAdopted, targetAdopted, change, now)
+      }
+      return true
+    }
     case 'find':
-      return db.prepare("SELECT id,room,operation,person,author,'' AS original,filename,bytes,recorded,adopted,useNote\
+      return db.prepare("SELECT id,room,operation,person,author,'' AS original,filename,bytes,recorded,adopted,useNote,sha256\
         FROM delivery WHERE id=?").get(command.id) ?? null
     case 'list':
       return {
         deliveries: db.prepare("SELECT id,room,operation,person,author,\
-          CASE WHEN original LIKE 'data:%' THEN '' ELSE original END AS original,filename,bytes,recorded,adopted,useNote\
+          CASE WHEN original LIKE 'data:%' THEN '' ELSE original END AS original,filename,bytes,recorded,adopted,useNote,sha256\
           FROM delivery ORDER BY recorded DESC, rowid DESC").all(),
-        relays: db.prepare('SELECT edition,person,author,operation FROM delivery_relay ORDER BY rowid').all()
+        relays: db.prepare("SELECT r.edition,r.person,r.author,r.operation,\
+          NULLIF(r.original,d.original) AS original FROM delivery_relay r\
+          JOIN delivery d ON d.id=r.edition ORDER BY r.rowid").all(),
+        uses: db.prepare('SELECT * FROM delivery_reuse ORDER BY rowid DESC').all()
       }
     default:
       throw new Error('Unknown delivery operation')
@@ -138,6 +193,11 @@ export async function deliveryQuery<C extends Command>(
   command: C
 ): Promise<Results[C['action']]> {
   const filename = join(root, 'versions.sqlite')
+  // An idle worker can still be exiting when the next cabinet opens. Wait before dispatch
+  // so the request is enqueued only once, even for writes with an unknown commit outcome.
+  if (queue.isRetiring && !(await withTimeoutResult(queue.retired(), 10_000)).ok) {
+    throw new Error('上一次交付柜操作尚未退出，本次请求未发送，请稍后刷新。')
+  }
   const reply = await queue.dispatch((id) => ({ id, filename, command }), 30_000)
   if (reply.error) {
     throw reply.error

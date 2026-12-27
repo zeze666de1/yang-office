@@ -28,3 +28,21 @@ src/renderer/src/components/yang/rooms/catalog.ts and its adjacent modules.
 crew.png contains the captain, a clockwork courier and the maintenance worker.
 Use the padded frame rectangles in rooms/crew.ts to keep feet aligned.
 The regular office staff and renderer notices are in ../scene/.
+
+Modular interiors (parts-*.png)
+
+These nine original, unmodified OpenAI ImageGen sheets were created for this
+project in the style of its own archive and director rooms. No borrowed tiles or
+third-party sprite sheets. The source frames, display sizes and attachment types
+are in rooms/parts.ts. All object cutouts, including their alpha channels, are
+read directly from these files by the room renderer.
+
+parts-floors.png       four bare flooring finishes
+parts-windows.png      four sunlit window walls
+parts-walls.png        four architectural wall sections
+parts-furniture.png    twelve furniture items
+parts-ornaments.png    sixteen wall hangings, plants and desk accessories
+parts-instruments.png  sixteen pieces of department equipment
+parts-hotel.png        sixteen hospitality and workshop props
+parts-textiles.png     six carpets, an entry mat and a stone threshold
+parts-trim.png         wall ornaments, pillars and baseboard strips

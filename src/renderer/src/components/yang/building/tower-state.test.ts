@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { guestIds } from './guests'
+import { staffCaption } from '../play/staff-caption'
+import { guestIds, roomNotice } from './guests'
 import type { Place } from './places'
 import { towerSnapshot } from './tower-state'
 
@@ -56,6 +57,58 @@ it('brings a group question to the right visitor even with chatter off, then rel
   })
   expect(tower.rooms.get(home.id)?.people.map((p) => p.person.id)).toEqual(['tail'])
   expect(guestIds(suite, input.people, new Set(), [], input.time, true)).toEqual([])
+})
+
+it('keeps the visitor caption on the actionable record until only the roster count remains', () => {
+  const person = { ...input.people[0], bubble: '1 件待答' }
+  const file = { person: person.id, filename: '送水单.md', id: 'current', recorded: 2 }
+  const files = [
+    { ...file, person: 'tail', id: 'other' },
+    file,
+    { ...file, id: 'old', recorded: 1 }
+  ]
+  const question = { botId: 'tail', kind: 'question' as const, id: 'theirs' }
+  const notice = roomNotice(person, [question], files, 1, [])
+  expect(notice.handoff).toEqual({ kind: 'delivery', id: 'current' })
+  const caption = staffCaption({ ...person, ...notice })
+  expect(caption).toMatchObject({ request: false, delivery: file.filename, text: file.filename })
+  expect(caption.detail).toContain(file.filename)
+  expect(caption.detail).not.toContain(person.bubble)
+  expect(staffCaption({ ...person, ...notice, status: 'permission' }).request).toBe(false)
+
+  const waiting = { ...person, followUpId: 'group' }
+  const own = { ...question, botId: person.id, id: 'mine' }
+  const asked = roomNotice(waiting, [question, own], files, 1, [])
+  expect(asked.handoff).toEqual({ kind: 'request', id: 'mine' })
+  expect(staffCaption({ ...waiting, ...asked })).toMatchObject({
+    request: true,
+    delivery: undefined
+  })
+  expect(roomNotice(waiting, [question], files, 1, []).handoff).toEqual({
+    kind: 'request',
+    id: 'group'
+  })
+  expect(roomNotice(person, [question], files, 1, ['current'])).toEqual({ bubble: person.bubble })
+  expect(roomNotice({ ...input.people[0], status: 'done' }, [], [], 1, []).handoff).toBeUndefined()
+})
+
+it('keeps same-name files distinct when an approval or another delivery is handled first', () => {
+  const person = input.people[0]
+  const latest = { id: 'new', person: person.id, recorded: 3, filename: '清单.md' }
+  const files = [latest, { ...latest, id: 'previous', recorded: 2 }]
+  const own = { id: 'permission', botId: person.id, kind: 'approval' as const }
+  const opened: string[] = []
+  expect(roomNotice(person, [own], files, 1, opened).handoff).toEqual({
+    kind: 'request',
+    id: 'permission'
+  })
+  expect(roomNotice(person, [], files, 1, opened).handoff).toEqual({ kind: 'delivery', id: 'new' })
+  expect(opened).toEqual([])
+  expect(roomNotice(person, [], files, 1, ['new']).handoff).toEqual({
+    kind: 'delivery',
+    id: 'previous'
+  })
+  expect(roomNotice(person, [], files, 2, ['new']).handoff).toBeUndefined()
 })
 
 it('uses stable employee IDs with the same alias, even across project topics', () => {

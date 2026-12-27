@@ -1,5 +1,8 @@
 import type { RoomLayout } from '../rooms/catalog'
 import type { Foot, PlayItem, Zone } from './types'
+import { pieceKinds, pieceSize } from '../rooms/modules'
+import { zoneFor } from '../space/geometry'
+import type { Piece, SpaceLayout } from '../space/types'
 
 export type Fixture = {
   id: string
@@ -7,6 +10,7 @@ export type Fixture = {
   stand: Foot
   zone: Zone
   item?: PlayItem
+  piece?: Piece
 }
 
 const preferred = {
@@ -18,14 +22,51 @@ const preferred = {
   tool: /tools|rack|bench|parts|measure|arm|equip/
 }
 
-export function furniture(layout: RoomLayout, items: readonly PlayItem[] = []) {
-  const fixtures = new Map<string, Fixture>(layout.interactions.map((spot) => [spot.id, spot]))
+function objects(space: SpaceLayout) {
+  const spots = new Map<string, Fixture>()
+  for (const piece of space.plan.pieces) {
+    const stand = space.visits.get(piece.instanceId)
+    if (!stand || pieceSize(piece.kindId).mount === 'rug') {
+      // Rugs must not swallow floor clicks. The studio still exposes them for editing.
+      continue
+    }
+    const anchor = space.anchors.get(piece.instanceId)
+    const label =
+      space.layout.interactions.find((s) => s.id === anchor)?.label ??
+      pieceKinds.find((k) => k.id === piece.kindId)?.label ??
+      piece.kindId
+    const id = `piece/${piece.instanceId}`
+    spots.set(id, { id, label, piece, stand, zone: zoneFor(piece) })
+  }
+  return spots
+}
+
+export function furniture(
+  layout: RoomLayout,
+  items: readonly PlayItem[] = [],
+  space?: SpaceLayout
+) {
+  const fixtures = space
+    ? objects(space)
+    : new Map<string, Fixture>(layout.interactions.map((spot) => [spot.id, spot]))
+  const fallback: Fixture = {
+    id: 'entry',
+    label: '',
+    stand: layout.spawn,
+    zone: [40, 81, 20, 12]
+  }
   const counts = new Map<string, number>()
   for (const item of items) {
+    const desk =
+      item.kind === 'tool' && item.anchor?.startsWith('piece/')
+        ? fixtures.get(item.anchor)
+        : undefined
     const anchor =
+      desk ??
       layout.interactions.find((s) => s.id === (item.anchor ?? item.id)) ??
       layout.interactions.find((s) => preferred[item.kind].test(s.id)) ??
-      layout.interactions[0]
+      layout.interactions[0] ??
+      (space && fallback)
     if (!anchor) {
       continue
     }
@@ -37,8 +78,9 @@ export function furniture(layout: RoomLayout, items: readonly PlayItem[] = []) {
     const height = Math.min(item.kind === 'art' ? 9 : 7, h * 0.72)
     const stamp = item.kind === 'mail' && anchor.id === 'mail'
     const cx = x + w * (stamp ? 0.94 : 0.5)
-    const cy = y + h * (stamp ? 0.08 : 0.5)
-    const dx = offset % 3 === 0 ? (w >= 16 ? w * 0.25 : 0) : (offset % 3 === 1 ? 1 : -1) * 7
+    // Keep the centre and equipment clear, even when a shortcut follows a narrow desk.
+    const cy = desk ? y + h - height / 2 : y + h * (stamp ? 0.08 : 0.5)
+    const dx = offset % 3 === 0 ? (desk || w >= 16 ? w * 0.25 : 0) : (offset % 3 === 1 ? 1 : -1) * 7
     const dy = Math.floor(offset / 3) * 9
     const zone: Zone = [
       Math.max(1, Math.min(99 - width, cx + dx - width / 2)),

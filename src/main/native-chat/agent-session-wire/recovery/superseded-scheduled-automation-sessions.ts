@@ -1,4 +1,5 @@
 import type { AutomationRun } from '../../../../shared/automations/history/automation-run'
+import { isLeisureSession } from '../../../../shared/yang-engines/leisure'
 
 export type ScheduledAutomationRunSummary = Pick<
   AutomationRun,
@@ -65,6 +66,9 @@ export function createSupersededRunCheck(
 ): SupersededRunCheck {
   const cache = new WeakMap<readonly ScheduledAutomationRunSummary[], Map<string, number>>()
   return (sessionId, turnEndedAt, mode) => {
+    if (isLeisureSession(sessionId)) {
+      return true
+    }
     if (turnEndedAt === undefined) {
       return false
     }

@@ -16,7 +16,11 @@ export function knowledgeRoom(
   const { personId } = target
   const taskId = threadId ?? target.taskId
   const topic = taskId ? findBotGroupRoom(groups, taskId) : null
-  if (topic && (topic.group !== group || !topic.threadId)) {
+  if (
+    group.hostId !== 'local' ||
+    group.remoteMembers?.length ||
+    (taskId && (!topic || topic.group !== group || !topic.threadId))
+  ) {
     return null
   }
   const room = botGroupRoom(group, topic?.threadId)

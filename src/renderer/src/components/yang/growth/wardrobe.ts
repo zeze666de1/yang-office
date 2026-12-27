@@ -3,14 +3,18 @@ import type { Company, OfficePerson } from '../company/roster'
 import type { GameArtName } from '../illustration'
 import { roleOf } from '../life/habits'
 import type { Costume, useLifePreferences } from '../life/preferences'
+import type { Look } from '../expressions/catalogue'
 
-type Preferences = ReturnType<typeof useLifePreferences>
+type Preferences = Pick<ReturnType<typeof useLifePreferences>, 'costumes'>
 type Colleague = OfficePerson & {
   nativeName?: string
   profile?: Pick<OfficePerson, 'employment' | 'departmentId' | 'position'>
 }
 
 export type Uniform = {
+  parts?: Look
+  role?: number
+  original?: number
   maintenance: boolean
   duty: GameArtName
   hue: number
@@ -123,6 +127,9 @@ export function officeOutfits(
       ...chosen,
       avatar: chosen?.avatar ?? defaultAvatar,
       uniform: {
+        parts: chosen?.parts,
+        role,
+        original: defaultAvatar,
         maintenance: role === 9 && profile.position === 'director' && chosen?.avatar == null,
         duty: emblems[role],
         hue

@@ -5,6 +5,7 @@ import type { Company, OfficePerson } from '../company/roster'
 import { useLifePreferences } from '../life/preferences'
 import { useBuilding } from './preferences'
 import { guestIds } from './guests'
+import { useLeisureVisit, visitingSeats } from '../engines/visits'
 import type { Place } from './places'
 
 // Room and lift observe the same visitor list, including recent deliveries and muted chatter.
@@ -13,6 +14,7 @@ export function useRoomSeats(place: Place, people: OfficePerson[], company: Comp
   const { seen, opened } = useBuilding()
   const { quiet } = useLifePreferences()
   const time = useNow(15_000)
+  const visit = useLeisureVisit()
   return useMemo(() => {
     const waiting = new Set(requests.map((q) => q.botId))
     const visitors = deliveries
@@ -33,6 +35,6 @@ export function useRoomSeats(place: Place, people: OfficePerson[], company: Comp
           .map((p) => p.id)
       }
     }
-    return ids
-  }, [requests, deliveries, seen, opened, time, place, people, company.people, quiet])
+    return visitingSeats(ids, place.id, people, visit, time)
+  }, [requests, deliveries, seen, opened, time, place, people, company.people, quiet, visit])
 }

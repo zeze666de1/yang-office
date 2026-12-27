@@ -1,5 +1,6 @@
 import type { PlayRoomProps, PlayItem, PlayPerson } from './types'
 import type { Room } from './room'
+import { lookKey } from '../expressions/catalogue'
 
 const consumed = new Map<string, string | number>()
 
@@ -36,12 +37,15 @@ function person(a: PlayPerson, b: PlayPerson) {
     a === b ||
     (a.id === b.id &&
       a.name === b.name &&
+      a.badgeNumber === b.badgeNumber &&
       a.department === b.department &&
       a.status === b.status &&
       a.bubble === b.bubble &&
       a.mood === b.mood &&
       a.aside === b.aside &&
       a.avatar === b.avatar &&
+      a.uniform?.role === b.uniform?.role &&
+      lookKey(a.uniform?.parts) === lookKey(b.uniform?.parts) &&
       a.uniform?.maintenance === b.uniform?.maintenance &&
       a.uniform?.hue === b.uniform?.hue &&
       a.uniform?.duty === b.uniform?.duty &&
@@ -53,6 +57,8 @@ function person(a: PlayPerson, b: PlayPerson) {
       a.collaboration === b.collaboration &&
       a.handoff?.id === b.handoff?.id &&
       a.handoff?.kind === b.handoff?.kind &&
+      a.seatId === b.seatId &&
+      samePoint(a.visit, b.visit) &&
       samePoint(a.stand, b.stand))
   )
 }

@@ -1,6 +1,7 @@
 import { ModalBoundary, OverlayBoundary } from './root-surfaces/app-root-surface-boundaries'
 import { OnboardingLanguageLoading } from '../components/onboarding/OnboardingLanguageLoading'
 import { useLanguageReadiness } from '../i18n/language-readiness'
+import { UPSTREAM_STAR_PROMPTS } from '../../../shared/app-lifecycle/identity/app-identity'
 import { memo, Suspense } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { createPortal } from 'react-dom'
@@ -279,11 +280,12 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
         <NativeChatResumeToasts />
         <McpStaleTerminalsStartupOffer />
       </OverlayBoundary>
-      {isSecondaryAppWindow() ? (
-        <SecondaryStarNagRunObserver />
-      ) : (
-        <StarNagAgentValueMomentObserver />
-      )}
+      {UPSTREAM_STAR_PROMPTS &&
+        (isSecondaryAppWindow() ? (
+          <SecondaryStarNagRunObserver />
+        ) : (
+          <StarNagAgentValueMomentObserver />
+        ))}
       <LanguagePackDiscoveryHost
         onboardingKnown={onboardingGate.onboarding !== null}
         onboardingVisible={onboardingGate.shouldRender}

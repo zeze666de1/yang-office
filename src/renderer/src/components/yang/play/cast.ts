@@ -1,5 +1,7 @@
 import { avatarFor, outfitCount } from '../growth/wardrobe'
 import { staffWalkArt } from '../expressions'
+import { faceMannerFor } from '../expressions/face-styles'
+import type { Figure } from '../expressions/rig'
 import { crewArt, type CrewKind } from '../rooms/crew'
 import { portrait, sheets } from '../scene/art'
 import { canBanter, voice } from '../life/stories'
@@ -18,6 +20,8 @@ export type Actor = {
   phase: number
   wait: number
   visitor?: Visitor
+  sofa?: { id: string; visit: Foot }
+  visitPose?: 'sit' | 'ready' | 'give' | 'rise'
   returning?: boolean
   since: number
   gesture?: 0 | 1 | 2
@@ -48,12 +52,49 @@ export function avatarOf(person: PlayPerson | undefined, fallback?: number) {
     : (fallback ?? (person ? avatarFor(person) : 4))
 }
 
+export type StaffAppearance = Pick<
+  PlayPerson,
+  'avatar' | 'uniform' | 'accessory' | 'trait' | 'departmentId' | 'position'
+> & {
+  department?: string
+  temporary?: boolean
+}
+
+export function staffAppearance(
+  person: StaffAppearance & Pick<PlayPerson, 'department' | 'fairy'>,
+  growth?: StaffAppearance
+) {
+  return {
+    department: growth?.department ?? person.department,
+    departmentId: growth?.departmentId ?? person.departmentId,
+    position: growth?.position ?? person.position,
+    trait: growth?.trait ?? person.trait,
+    avatar: growth?.avatar ?? person.avatar,
+    uniform: growth?.uniform ?? person.uniform,
+    accessory: growth?.accessory ?? person.accessory,
+    fairy: growth?.temporary ?? person.fairy
+  }
+}
+
+export function actorFigure(actor?: Actor): Figure {
+  const person = actor?.person
+  return {
+    id: person?.id ?? 'office-owner',
+    avatar: person && actor ? actor.avatar : 13,
+    parts: person?.uniform?.parts,
+    role: person?.uniform?.role,
+    maintenance: !!actor && crewKind(actor) === 'maintenance',
+    manner: faceMannerFor(person?.trait, person?.department, person?.position),
+    pin: person?.accessory
+  }
+}
+
 export function canRest(person: PlayPerson) {
   return !person.stand && !person.handoff && canBanter(person)
 }
 
 export function aside(person: PlayPerson) {
-  return canRest(person) ? (person.aside ?? voice(person)[1]).trim() : ''
+  return !person.handoff && canBanter(person) ? (person.aside ?? voice(person)[1]).trim() : ''
 }
 
 export function spriteSize(actor: Actor) {
@@ -72,7 +113,11 @@ export function crewKind(actor: Actor): CrewKind | undefined {
   if (p.uniform) {
     return p.uniform.maintenance ? 'maintenance' : undefined
   }
-  if (/工务|维修|修理|^works$|^maintenance$/i.test(p.department) || p.id === 'works') {
+  if (
+    p.departmentId === 'works' ||
+    /工务|维修|修理|^works$|^maintenance$/i.test(p.department) ||
+    p.id === 'works'
+  ) {
     return 'maintenance'
   }
   return undefined

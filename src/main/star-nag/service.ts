@@ -34,7 +34,8 @@ export class StarNagService {
 
   constructor(
     private store: Store,
-    private stats: StatsCollector
+    private stats: StatsCollector,
+    private readonly automaticPrompts = true
   ) {
     this.agentValueMoment = new StarNagAgentValueMoment({
       store,
@@ -55,6 +56,9 @@ export class StarNagService {
   }
 
   start(): void {
+    if (!this.automaticPrompts) {
+      return
+    }
     ensureStarNagBaseline(this.store, this.stats)
     this.disposeStatsListener = this.stats.onAgentStarted((total) => {
       this.handleAgentSpawned(total)
@@ -81,7 +85,7 @@ export class StarNagService {
     ipc.handle('star-nag:starOrca', () => this.starOrcaFromNag())
     ipc.handle('star-nag:forceShow', () => this.forceShow())
     ipc.handle('star-nag:watchRecorder', (event) => {
-      if (!this.agentValueMoment.needsMoreRuns()) {
+      if (!this.automaticPrompts || !this.agentValueMoment.needsMoreRuns()) {
         return
       }
       this.stopWatchingRecorder ??= watchSecondaryRunRecorder(() => this.stopRecorder())
@@ -93,7 +97,7 @@ export class StarNagService {
       this.prepareAgentValueMoment(event.sender.id, count)
     )
     ipc.handle('star-nag:showAgentValueMoment', (event) => {
-      if (event.sender.id === mainWindow()?.webContents.id) {
+      if (this.automaticPrompts && event.sender.id === mainWindow()?.webContents.id) {
         this.showPreparedAgentValueMoment()
       }
     })
@@ -199,7 +203,7 @@ export class StarNagService {
     senderId: number,
     count: number
   ): Promise<AgentValueMomentPreparation> {
-    if (!Number.isSafeInteger(count) || count < 1) {
+    if (!this.automaticPrompts || !Number.isSafeInteger(count) || count < 1) {
       return { status: 'skipped' }
     }
     const primary = mainWindow()

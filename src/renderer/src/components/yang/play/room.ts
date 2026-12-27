@@ -1,18 +1,20 @@
 import { toast } from 'sonner'
 import { roomLayout, roomArt } from '../rooms/catalog'
-import { arrange, tickPerson, occupied, availableSpeech, settle } from './staff'
+import { arrange, tickPerson, occupied, availableSpeech, meetAt, settle, itemSpot } from './staff'
 import { createFloor } from './floor'
 import { screenOf, type RoomScreen } from './screen'
 import { furniture } from './furniture'
-import { finish, makeActor, move, readPosition, savePosition, step, stop, type Actor } from './cast'
+import { finish, makeActor, move, readPosition, step, stop, type Actor } from './cast'
+import { rememberRoom, syncSeats } from './seat-travel'
 import type { Foot, PlayPerson, PlayRoomProps } from './types'
 import { applyFocus, movedItem, sameScene } from './inputs'
-import { arrive, stillHere, type Action } from './blocking'
+import { arrive, nearPerson, stillHere, type Action } from './blocking'
 
 export class Room {
   readonly key: string
   readonly id: string
   readonly layout
+  readonly space
   readonly art
   readonly floor
   readonly boss: Actor
@@ -42,10 +44,14 @@ export class Room {
     this.id = props.roomId ?? this.key
     this.props = props
     this.art = roomArt(this.key)
-    this.layout = roomLayout(this.key)
-    this.floor = createFloor(this.layout)
-    this.fixtures = furniture(this.layout, props.items)
-    const restored = props.rehearsal ? undefined : readPosition(this.id, this.floor)
+    this.space = props.space
+    this.layout = this.space?.layout ?? roomLayout(this.key)
+    this.floor = createFloor(this.layout, this.space?.obstacles)
+    this.fixtures = furniture(this.layout, props.items, this.space)
+    const restored =
+      props.rehearsal || props.positionId === null
+        ? undefined
+        : readPosition(props.positionId ?? this.id, this.floor)
     this.boss = makeActor(restored?.foot ?? this.floor.spawn)
     this.boss.flipped = restored?.flipped ?? false
     this.pending = { kind: 'entry' }
@@ -95,13 +101,14 @@ export class Room {
     if (this.ready && this.muted === muted && this.quiet === quiet && sameScene(previous, props)) {
       return
     }
-    this.ready = true
     this.quiet = quiet
     this.muted = muted
     // Phone and lift only suspend the scene. The checks below still retire stale targets.
     this.paused = !!props.paused
-    this.fixtures = furniture(this.layout, props.items)
+    this.fixtures = furniture(this.layout, props.items, this.space)
     const incoming = arrange(this, props.people)
+    syncSeats(this, props, !this.ready)
+    this.ready = true
     const current = this.pending
     if (
       (this.target && !incoming.has(this.target)) ||
@@ -136,11 +143,8 @@ export class Room {
     this.refresh()
   }
 
-  remember() {
-    const kind = this.pending?.kind
-    if (!this.props.rehearsal && kind && kind !== 'entry' && kind !== 'exit') {
-      savePosition(this.id, this.boss)
-    }
+  remember(leaving = false) {
+    rememberRoom(this, this.props, leaving)
   }
 
   cancel() {
@@ -191,8 +195,7 @@ export class Room {
   use(id: string) {
     const item = this.fixtures.find((s) => s.id === id)
     if (item) {
-      const target = this.floor.place(item.stand, occupied(this), 9)
-      this.go({ kind: 'item', id, stand: item.stand }, target)
+      this.go({ kind: 'item', id, stand: item.stand }, itemSpot(this, item))
     }
   }
 
@@ -201,23 +204,18 @@ export class Room {
     if (!actor || this.paused || actor.visitor === 'leave') {
       return
     }
-    if (actor.visitor === 'knock' || actor.visitor === 'enter') {
-      actor.visitor = 'present'
+    if (chat && this.quiet && !handoff) {
+      if (!this.pending && availableSpeech(this).includes(id)) {
+        nearPerson(this, actor)
+        this.chat = id
+        this.reply = false
+        this.refresh()
+      }
+      return
     }
-    stop(actor)
-    actor.wait = 4
-    const spot =
-      actor.desk === this.layout.chair
-        ? this.layout.interactions[0].stand
-        : this.floor.beside(
-            actor.foot,
-            this.boss.foot,
-            occupied(this, actor),
-            actor.person?.fairy ? 11 : 14
-          )
     this.go(
       handoff ? { kind: 'handoff', id, record: handoff } : { kind: chat ? 'aside' : 'talk', id },
-      spot
+      meetAt(this, actor)
     )
   }
 

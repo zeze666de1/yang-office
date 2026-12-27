@@ -1,3 +1,77 @@
+body[data-yang-office] [data-sonner-toaster][data-x-position='right'][data-y-position='bottom'] {
+  margin-right: var(--yo-phone-gap, 0px);
+  max-width: calc(100vw - var(--yo-phone-gap, 0px) - 2rem);
+
+  & [data-sonner-toast] {
+    max-width: 100%;
+  }
+}
+
+/* Sonner normally slides a toast through the editor. Show it in place, without
+   making the first fully transparent frame clickable. Keep stacking and swipes. */
+body[data-yang-office] [data-sonner-toast][data-y-position='bottom'] {
+  &[data-mounted='false'] {
+    visibility: hidden;
+  }
+  &[data-mounted='true'][data-removed='false'] {
+    transition-property: transform, height, box-shadow;
+  }
+  &[data-mounted='false'],
+  &[data-removed='true'][data-swipe-out='false'] {
+    --y: translateY(0);
+  }
+  &[data-removed='true'] {
+    pointer-events: none;
+    &::before {
+      content: none;
+    }
+  }
+}
+
+/* The native hero keeps the composer below it. Keep its controls within the transcript
+   and put the action on the first line when the transcript shrinks to a single row. */
+[data-office-chat] [data-native-chat-install='hero'] {
+  container: yo-install / size;
+  min-height: 0;
+  padding: 0 0.65rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  justify-content: safe center;
+}
+@container yo-install (height < 16rem) {
+  [data-native-chat-install='hero'] > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(min(100cqh, 3rem), auto);
+    gap: 0.6rem 0.55rem;
+    flex-shrink: 0;
+    max-width: 36rem;
+    text-align: left;
+    & > * {
+      grid-column: 1 / -1;
+      margin-block: 0;
+    }
+    & > [aria-hidden='true'] {
+      grid-area: 1 / 1;
+      width: clamp(1.5rem, 100cqh - 4px, 2rem);
+      height: clamp(1.5rem, 100cqh - 4px, 2rem);
+      border-radius: 0.4rem;
+      & > svg {
+        width: 82%;
+        height: 82%;
+      }
+    }
+    & > h2 {
+      grid-area: 1 / 2;
+    }
+    & > button {
+      grid-area: 1 / 3;
+      min-height: 1.625rem;
+      height: clamp(1.625rem, 100cqh - 4px, 2.25rem);
+      padding-block: 0;
+    }
+  }
+}
 /* Phone conversations live in a Radix sheet outside the office container. */
 @media (forced-colors: none) {
   [data-cube-page='chat'] [data-office-chat] {
@@ -199,6 +273,16 @@
           gap: 0.15rem;
         }
       }
+      @container native-chat-empty-state (height < 4rem) {
+        & .native-chat-empty-state-content {
+          padding-block: 0;
+        }
+        & .native-chat-empty-state-content > p:first-of-type {
+          min-height: 100cqh;
+          align-content: center;
+          font-size: 0.9375rem;
+        }
+      }
       & [data-bot-group] .py-12.text-center > h2::before {
         content: '';
         display: block;
@@ -325,6 +409,11 @@
 /* A short phone sheet keeps the real editor and message list. At the desktop
    minimum the conversation can scroll as a whole instead of losing the timeline. */
 [data-cube-page='chat'] {
+  /* Changing sheet width reflows the footer and moves a live editor by a row.
+     Start at the chat width. The sheet's entrance and exit are unchanged. */
+  &[data-slot='sheet-content'] {
+    transition-property: none;
+  }
   & .min-h-0.flex-1:has(> [data-office-chat]) {
     overflow-y: auto;
     scrollbar-width: thin;

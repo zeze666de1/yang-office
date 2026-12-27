@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useNow } from '@/lib/window-activity/use-now'
 import { useOfficeInbox } from '../chat/inbox-store'
 import { useRoomSignals } from '../chat/room-signals'
+import { keepComposerClear } from '../skin/chat-notifications'
 import { GameArt } from '../illustration'
 import { Dial, Hint, Key, keys } from '../cube/Keys'
 import {
@@ -215,7 +216,7 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
                 </Key>
               </div>
               {origin && <QuestionOrigin item={origin} replyId={target.replyId} />}
-              <div className="min-h-0 flex-1">
+              <div ref={keepComposerClear} className="min-h-0 flex-1">
                 <Suspense fallback={<Hint icon="cubeCall" title="正在接通…" />}>
                   <OfficeChat
                     personId={target.kind === 'dm' ? target.id : undefined}

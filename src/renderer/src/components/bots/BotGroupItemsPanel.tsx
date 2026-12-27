@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { botRefKey, callBotRpc } from '@/lib/bot-hosts'
 import { useBotGroups } from '@/lib/bot-group-list'
+import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { useNow } from '@/lib/window-activity/use-now'
 import type { Bot } from '../../../../shared/bot-types'
 import { botGroupSessionIds, type BotGroup } from '../../../../shared/bots/bot-group'
@@ -202,6 +203,24 @@ export function BotGroupItemsPanel({ group }: { group: BotGroup }): React.JSX.El
   const asking = merged.needs.length + merged.stoppedForSignIn.length > 0
   const rows = merged.shown.length > 0 || asking
   const { botOf, needBot, needChatOf, itemOf } = merged
+  const needs = useMemo(
+    () =>
+      merged.needs.map((need) => {
+        if (need.kind !== 'side-chat') {
+          return need
+        }
+        const bot = needBot(need)
+        const thread = group.threads?.find((topic) =>
+          topic.members.some((m) => m.sessionId === need.sessionId && m.botId === bot.id)
+        )
+        if (!thread || bot.hostId !== group.hostId) {
+          return need
+        }
+        const title = botGroupRoomLabel(group, thread.id)
+        return title === need.title ? need : { ...need, title }
+      }),
+    [merged.needs, needBot, group]
+  )
   const { placeOf, placed, needPlaceOf } = useMemo(() => {
     if (scope === 'group') {
       return { placeOf: () => null, placed: null, needPlaceOf: null }
@@ -368,7 +387,7 @@ export function BotGroupItemsPanel({ group }: { group: BotGroup }): React.JSX.El
               focusUid={returnTo}
               onOpen={(item) => openItem(item.uid)}
               asks={{
-                needs: merged.needs,
+                needs,
                 stoppedForSignIn: merged.stoppedForSignIn,
                 itemOf: merged.itemOf,
                 placeOf: needPlaceOf,

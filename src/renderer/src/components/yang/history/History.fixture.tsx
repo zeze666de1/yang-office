@@ -280,7 +280,15 @@ export const attachments = defineFixture({
         if (botId !== 'alice' || revision !== 'fixture' || window.at !== 5 || window.slot !== 2) {
           return { status: 'unavailable' }
         }
-        return { status: 'file', botId, file: { ...file, state: 'changed' } }
+        return {
+          status: 'file',
+          botId,
+          file: {
+            ...file,
+            state: 'changed',
+            ...(window.intent === 'existing' ? { revealed: true as const } : {})
+          }
+        }
       }
       return {
         status: 'ok',
@@ -324,8 +332,13 @@ export const attachments = defineFixture({
     }
     click(frame, '在文件夹中显示')
     await paint()
-    if (!files.textContent?.includes('与迁入时不同') || !files.textContent.includes('已请求定位')) {
-      throw new Error('未回到附件对应的原词条。')
+    if (!files.textContent?.includes('文件内容已变') || files.textContent.includes('已请求定位')) {
+      throw new Error('原件变化时应先提示，不能自动定位现存文件。')
+    }
+    click(frame, '定位现存文件')
+    await paint()
+    if (!files.textContent?.includes('已请求定位现存文件')) {
+      throw new Error('没有标明此次定位的是现存文件。')
     }
   }
 })

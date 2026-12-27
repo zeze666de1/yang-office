@@ -1,13 +1,21 @@
 # Yang Office for Windows x64
 
-Yang Office 从 Orca v1.4.312 的桌面源码构建，采用自己的 Windows 安装标识、快捷方式、协议和资料目录。保留终端、工作区、引擎和命令行的兼容入口。首次打开可以使用空白公司。引擎、工作区、知识来源和私有员工资料由使用者在本地选择。请勿将私有资料放入源码或安装包。
+Yang Office 从 Orca v1.4.312 的桌面源码构建，采用自己的 Windows 安装标识、快捷方式、协议和资料目录。打开 Yang Office 即可进楼，旧应用可以保持关闭。引擎、工作区、知识来源和员工资料由使用者在本地选择。
+
+从[正式发布页](https://github.com/zeze666de1/yang-office/releases/latest)核对版本。本文也介绍开发中的功能。下载版请按对应发布说明使用。随安装包附的这份指南位于 `resources/licenses/yang-office/README.md`，下文中的脚本和样例来自同一版源码，普通安装无需开发工具。
 
 ## 安装和升级
 
-1. 从同一 Yang Office 发布取得 x64 安装包和 SHA256SUMS。用 PowerShell 的 Get-FileHash -Algorithm SHA256 比对可信渠道提供的摘要。当前包未签名，校验值无法证明发布人身份。
-2. 关闭 Yang Office，在当前 Windows 用户下运行安装包。完成后从 Yang Office 快捷方式打开。默认资料在 %APPDATA%\Yang Office。需要独立迁移目录时使用下方启动脚本。快捷方式默认仍打开默认资料。
-3. 升级前关闭桌面、终端、服务与写入该目录的工具，做好完整冷备。使用更高版本的同一产品安装包，再从原入口启动。没有自动下载或安装上游更新。不要将重复安装同一版本记为跨版升级。
-4. 回退时先退出，保存失败版本目录。通过 Windows 已安装应用卸载 Yang Office，安装已核验的旧版。旧资料目录移至同卷安全位置并保留，再将与旧版对应的备份恢复到原路径。禁止以旧版程序直接打开升级过的数据库。卸载保留用户资料。
+1. 在同一条发布记录下下载 x64 安装包和 `SHA256SUMS`。在 PowerShell 中把 `$installer` 设为该文件的路径，运行 `Get-FileHash -Algorithm SHA256 -LiteralPath $installer`，与清单中同名文件的摘要逐字核对。当前安装包未签名，摘要只能核对文件内容。来源不明或摘要不符时不要运行。
+2. **第一次安装**，在要使用的 Windows 账号下运行安装包。从 **Yang Office** 快捷方式打开，在老板办公室选 **逛一圈** 或 **选班底开张**。默认资料在 `%APPDATA%\Yang Office`。单独迁入的公司仍用指定资料目录的启动脚本，默认快捷方式不会自动切换。
+3. **从旧版 Yang Office 就地升级**，先留好旧安装包及其校验材料。退出桌面、终端及所有写入原档的工具，完成下方冷备。用同一 Windows 用户把更高版本装到原安装目录。无需先卸载，也无需重做 Orca 迁移。重复安装同版无法验证跨版升级。应用不会替你下载或安装上游更新。
+4. **升级后第一次打开**，沿用原快捷方式或原启动脚本。核对运行版本、员工和原项目，再看最近一条群消息、旧信附件、工单进度、未发草稿和图样。发现空楼先退出，核对账号和资料目录。遇到待办，先看原帖的交办与回复记录。
+
+### 升级后需要回退
+
+先停写，保留失败版本的完整资料、日志和升级后新增的交件。确认有原安装包与升级前的同版冷备，再用 Windows 的 **已安装的应用** 卸载 Yang Office。卸载保留资料。装回已核验的旧版，暂时不要打开。将升级后的资料目录另存到同卷安全位置，保留原件，等原路径空出后，用旧版对应的工具恢复冷备。核对文件和资料入口再启动。旧版不能直接打开升级过的数据库。没有完整冷备时先保留现场。
+
+**普通安装和就地升级请勿运行 `install-check.ps1`。** 这是开发者在一次性客户机上验证安装、重装和卸载的脚本。只有 `-Preflight` 模式停在输入核对。
 
 | 项目               | 固定值                                                                    |
 | ------------------ | ------------------------------------------------------------------------- |
@@ -20,13 +28,29 @@ Yang Office 从 Orca v1.4.312 的桌面源码构建，采用自己的 Windows �
 
 ## 迁移和冷备
 
-在下方已安装依赖的源码根运行。将变量指向本机**已停止写入的离线副本**和全新输出目录，所有父目录先建好。仅支持本地绝对路径。不要将迁移脚本指向原应用活动目录。备份含私有文本、路径和潜在凭据，放在同一 Windows 账号控制的受保护目录。外部工作项目、独立引擎账号和系统钥匙串应各自备份。
+以下工具在已安装依赖的同版源码根目录运行。命令中的变量须先赋值为本机绝对路径，所有父目录先建好。每步确认成功再继续。停写副本和备份可能含私人对话、路径和凭据，应保存在源码树外、仅本人可访问的目录。
+
+### 备份已有公司
+
+`$profile` 指向你实际使用并已停写的完整资料目录。资料目录是联接点时使用它指向的物理目录。`$newBackup` 是一个尚不存在的目录。项目原件、外部附件、独立引擎账号、共享资源和系统钥匙串要另行保留。只复制安装目录无法备份公司。
+
+```powershell
+$tool = 'config/scripts/yang-office/profile.cjs'
+node $tool backup --source $profile --target $newBackup
+```
+
+核对 `backup.json` 和备份中的 `profile`。仅在确需回退、原资料已安全另存且原路径不存在时，用同版工具运行 `node $tool restore --source $newBackup --target $profile`。恢复会按清单核对文件和 SHA-256。恢复到不同路径、校验不符或目标已存在时，先查明原因，保留原档。
+
+### 首次从 Orca 接手
+
+`$offline` 是已停写的旧应用资料副本，`$homes` 是对应的本机员工目录副本。`$newProfile` 指向尚不存在的新公司目录，`$desktopExe` 是已安装的 Yang Office 主程序。只做升级或恢复时跳过本节。首次迁入前先保留完整冷备和外部交件。私聊及群聊的待发草稿、本机工务草单不会随迁，请另行核对。
+
+以下示例选择把员工旧信作为本机只读档案一起迁入。**不需要旧信时去掉 `--history`**。需要项目映射、员工记忆或附件核对时，先看下方选项，将所需参数加在同一次 `migrate` 上。
 
 ```powershell
 $tool = 'config/scripts/yang-office/profile.cjs'
 node $tool inspect --source $offline --homes $homes
-node $tool history --source $offline --target $readingCopy
-node $tool migrate --source $offline --homes $homes --target $newProfile
+node $tool migrate --source $offline --homes $homes --target $newProfile --history
 node $tool verify --target $newProfile
 & ./config/scripts/yang-office/launch.ps1 -Exe $desktopExe -Profile $newProfile -Preflight
 ```
@@ -34,8 +58,10 @@ node $tool verify --target $newProfile
 - 支持原生 local-default 配置、匹配的本地员工目录、群成员、既有群消息与操作编号。员工目录已在副本的 bots 下时可省略 --homes。员工保持暂停，周期任务、连接器、活跃私聊、令牌及旧执行队列不迁入。员工记忆默认不迁入。遇到待执行、远端调度、身份冲突、不可移植的序号或敏感群消息，停止迁入并保留原件。角色说明复用已有脱敏器，文本仍需人工审阅。
 - inspect 给出本地文件夹仓库 ID。默认每个项目使用独立空目录。只有迁移时传 --projects $mapping 才重连明确指定的现存目录。JSON 是仓库 ID 到本机绝对目录的对象。可传 --directory $directory 导入与员工、群 ID 匹配的私有岗位映射。迁移生成 yang-office-import/directory.json 和 receipt.json。核对后再首次打开。verify 对照初始快照，开始工作后请改用冷备校验。
 - history 生成私有 history.json。群历史排除被撤销的回复。对提供 agent-session-domain.db 且员工仍指向该会话的副本，使用原生阅读器导出当前可见私聊文本。隐藏、清空范围以前、已遗忘和工具内容不导出。未识别的会话仍保留在原离线资料中。历史链接默认不访问。
-- -Preflight 仅回显版本和资料参数。确认路径后去掉此开关，从同一脚本打开和重开迁移后的公司。已有其他公司运行时先正常退出。首次接续前核对员工、岗位、群历史、项目和引擎权限，按需手动恢复员工。
-- 冷备使用 node $tool backup --source $newProfile --target $newBackup。恢复使用 node $tool restore --source $newBackup --target $newProfile。仅允许恢复到原路径且该路径尚不存在。对照备份清单逐文件校验 SHA256 后才交付恢复目录。备份不随安装和源码分发。
+- `launch.ps1 -Preflight` 只核对版本和资料参数。确认路径后去掉此开关，从同一脚本打开和重开迁移后的公司。已有其他公司运行时先正常退出。首次接续前核对员工、岗位、群历史、项目和引擎权限，按需手动恢复员工。
+
+### 冷备的外部依赖
+
 - 冷备会跳过指向本机 `.codex` 的技能、插件、全局说明等资源链接，以及与系统 Codex 或当前 `CODEX_HOME` 中同路径、同文件身份的会话硬链接。`externalCodexLinks` 是跳过的总数。外部资源和这些共享会话仍由原生引擎接回，**请另行保留原来的 Codex 目录**。本地副本、独立会话和同名但不同内容的独立文件照常备份。默认资料目录本身是目录联接时，冷备和恢复均使用联接对应的实际路径。
 - 员工自己写的技能保存在员工目录下的 `skills`，备份会保留。员工的 `.agents`、`.claude` 指向本人同一份技能的链接计入 `botSkillLinks`，下次执行时由原生会话重建。
 
@@ -55,20 +81,61 @@ node $tool verify --target $newProfile
 
 ### 核对历史交件
 
-如需核对交件，给 `history` 增加一次 `--files` 并指定新的输出目录。单目录仍可传 `--files "$approvedFolder"`。多目录按系统路径分隔符连接，Windows 用分号。每项都必须是存在的本机绝对目录，不能包含空项。请只列出交件所在目录，无需授权它们的共同父目录。
+如需在旧信中定位交件，给 `migrate --history` 增加一次 `--files`。单目录可传 `--files "$approvedFolder"`。多目录按系统路径分隔符连接，Windows 用分号。每项都必须是存在的本机绝对目录，不能包含空项。请只列出交件所在目录，无需授权它们的共同父目录。
 
 ```powershell
 $roots = @($folderA, $folderB) -join [IO.Path]::PathSeparator
-node $tool history --source $offline --target $newReadingCopy --files "$roots"
+node $tool migrate --source $offline --homes $homes --target $newProfile --history --files "$roots"
 ```
 
 脚本只核对群回复和可见私聊助手回复中的文件引用，不遍历目录、不复制交件、不启动原任务。拒绝网络路径、链接、源与目标资料、受保护配置目录，以及员工身份、指令和记忆文件名 `bot.json`、`SOUL.md`、`AGENTS.md`、`CLAUDE.md`、`MEMORY.md`、`USER.md`、`IDENTITY.md`、`TOOLS.md`、`HEARTBEAT.md`。
 
-`history.json` 沿用 `yang-office-history-v1`。按原消息解析得到的 `link.path` 精确匹配 `files[].file`，包括 `/F:/…` 这类原写法。仅 `status` 为 `readable` 的记录增加本机绝对路径 `resolvedPath`，同时保留 `bytes` 和 `sha256`。原写法不同的两条记录可能指向同一文件。定位前仍须核对原消息、当前路径和文件摘要。旧版缺少 `resolvedPath` 时可从离线副本重新导出到新目录。
+`history.json` 沿用 `yang-office-history-v1`。按原消息解析得到的 `link.path` 精确匹配 `files[].file`，保留原有写法。仅 `status` 为 `readable` 的记录增加本机绝对路径 `resolvedPath`，同时保留 `bytes` 和 `sha256`。原写法不同的两条记录可能指向同一文件。定位前仍须核对原消息、当前路径和文件摘要。旧版缺少 `resolvedPath` 时可从离线副本重新导出到新目录。
+
+### 让新公司读到本人旧信
+
+`migrate --history` 从同一离线副本读取旧信，一并生成 `yang-office-import/history.json`。核对 `verify` 返回的 `history.visiblePrivateMessages`（旧信条数）与 `history.readable`（可定位文件数）。首次启动前，校验会检查旧信摘要。进入 **翻档案 → 旧日来信**，选择员工。用 **找交付链接 → 回群取件** 回到原群。旧信不会自动发送，也不会重新启动旧会话。
+
+只需单独导出时，可用 `node $tool history --source $offline --target $readingCopy`，按需附加 `--files "$roots"`。`$readingCopy` 指向新的独立目录。
+
+**仅旧版脚本或已迁入但尚未首次启动、未带旧信的新档需要以下手动步骤。** 已用 `--history` 的用户请跳过。先核对单独导出和新档来自同一公司，确认新档 `verify` 通过，只在全新、无链接的导入目录操作。
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $from = Join-Path $readingCopy 'history.json'
+    $to = Join-Path $newProfile 'yang-office-import/history.json'
+    $expected = (Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash
+    [System.IO.File]::Copy($from, $to, $false)
+    if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash -ne $expected) {
+        throw 'History copy mismatch'
+    }
+}
+```
+
+目标存在时复制会停止，勿覆盖已有档案。核对通过后，沿用上方 `launch.ps1` 命令，去掉 `-Preflight` 打开指定公司。在 **翻档案 → 旧日来信** 选本人，核对旧信和文件。回到本人会话时，旧信正文不会自动发送。核对项目和权限后再逐人恢复工作。
+
+## 导入家具和员工图样
+
+支持图样包的版本中，选中原桌椅后点 **改这里 → 导入图样包**，或在 **工牌册 → 换装** 选本人和部位，再点 **试穿新件**。选 `.yang.json` 后先在原位看效果。用 **只换这件** 或 **穿上新件** 确认。取消试用会恢复原样。已确认的部件可用 **撤回替换** 或 **撤回新件** 逐版撤回。同款桌椅和同名员工各自独立。移动同一件家具时按原实例识别。
+
+新登记按当前公司、包、版本、部件和目标分别保存。同包内的桌子和台灯可以分别指定对象。默认仅本人或所选物件可用。**加入共用** 只开放这一版的这个部件。**撤销共用** 后，其他目标未确认的试用失效，已换上的保留。新版不继承旧版的共用选择。旧通用包仍可使用。公司内共用不改变作者的分发条件。
+
+源码的 `docs/readme/office-parts.yang.json` 包含书桌、短发、台灯、地面和三帧示例。`docs/readme/office-chair.yang.json` 是配套椅子。两份小图均为项目自制，适用仓库根目录的 MIT 许可。它们用于验证导入，不预装到任何公司的图样库。
+
+制作者可取样例中的 `format`、`packId`、`version`、`author`、`license` 和 `parts` 做清单。每个部件指定 `partId`、`label`、`kind`、`slot` 和 `frames`。每帧 `rect` 依次表示左上角横纵坐标、宽和高，单位为像素。`durationMs` 默认为 150。用 `furniture/desk`、`furniture/chair`、`hair/hair` 或 `accessory/prop` 对应已有部位。在源码根目录用下列命令将清单和透明 PNG 合并为一个文件。
+
+```powershell
+node config/scripts/yang-office/asset-pack.cjs $manifest $sheet $output
+```
+
+`$output` 指向工程目录以外、尚不存在的 `.yang.json`。一包一张图集，PNG 每边最多 4096 像素、最大 8 MiB，含编码和清单的整包不超过 10 MiB。图集与部件坐标须相符。作者和许可填实际来源与分发条件。可选 `source` 记录作品或授权出处，仅作文字留存。采用记录保留作者、来源、许可和图像摘要。摘要用于核对内容，不能证明授权。改动内容应换版本号，原版本保留到替换结果确认完毕。
+
+图样与采用记录保存在本机当前公司档案的 IndexedDB。更换安装目录时沿用原资料目录，冷备须含整个资料档。图样损坏时优先显示仍可读取的上一版，否则使用内置件。重新导入同版原件可修复损坏。个人素材、留版和备份均放在源码目录之外，勿随公开源码或安装器发布。
 
 ## 从公开源码重建
 
-本版对应仓库 [zeze666de1/yang-office](https://github.com/zeze666de1/yang-office)，开发分支为 `office`，版本标签为 `yang-office-v1.5.7`。发布后，按标签检出可复核同一提交。以下 PowerShell 示例使用 Windows x64，选一个短路径作为工作目录。各命令按顺序执行，遇到非零退出码先处理对应错误。
+仓库为 [zeze666de1/yang-office](https://github.com/zeze666de1/yang-office)，开发分支为 `office`。以下示例重建已发布的 `yang-office-v1.5.7`，只包含该标签里的功能。要核对另一正式版本，用那一版发布记录中的标签和文件名。以下 PowerShell 示例使用 Windows x64，选一个短路径作为工作目录。各命令按顺序执行，遇到非零退出码先处理对应错误。
 
 ```powershell
 $tag = 'yang-office-v1.5.7'
@@ -101,9 +168,35 @@ node config/scripts/yang-office/release-check.mjs --unpacked dist/win-unpacked
 
 `build:win` 依次调用 `build:desktop`、`build:native` 和 `package:win`。它负责类型检查、桌面与移动资源、Windows 启动器和原生组件、NSIS x64 打包。打包参数固定为 `--publish never`。新检出请走完整命令，单独重跑 `package:win` 会复用本地已有产物。
 
-本版安装包为 `dist/yang-office-1.5.7-x64-setup.exe`。校验脚本核对版本、内嵌提交、素材、许可及更新配置。重新构建的安装包可能因工具链和时间戳而产生不同散列。下载件与发布清单逐字节对照，独立重建时另核对提交和实际运行。
+此例的安装包为 `dist/yang-office-1.5.7-x64-setup.exe`。校验脚本核对版本、内嵌提交、素材、许可及更新配置。重新构建的安装包可能因工具链和时间戳而产生不同散列。下载件与发布清单逐字节对照，独立重建时另核对提交和实际运行。`ORCA_BACKGROUND_LAUNCH` 只用于隔离检查。日常进楼请从正常的 Windows 入口打开，避免继承构建会话的后台启动设置。
+
+### Windows 分发构建
+
+在包含 `YANG_OFFICE_WINDOWS_DISTRIBUTION` 的新版源码中，向他人分发前用下列命令替换上方最后两步。它们复用相同的构建入口和已安装依赖。请在独立构建目录操作，运行前关闭该目录中的程序。历史 1.5.7 标签没有此选项。
+
+```powershell
+$previous = $env:YANG_OFFICE_WINDOWS_DISTRIBUTION
+try {
+    $env:YANG_OFFICE_WINDOWS_DISTRIBUTION = '1'
+    pnpm run build:win
+    if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+    node config/scripts/yang-office/release-check.mjs --unpacked dist/win-unpacked
+    if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
+    if (Test-Path -LiteralPath 'dist/win-unpacked/resources/node-compile-cache') {
+        throw 'Unexpected build-machine cache'
+    }
+} finally {
+    $env:YANG_OFFICE_WINDOWS_DISTRIBUTION = $previous
+}
+```
+
+开关只影响 Windows 目标。构建两个 Rust 辅助程序时，工程根和 Cargo 缓存根分别映射为 `/build` 和 `/cargo`，并单独计算编译指纹。分发包省去含绝对脚本名的 Node 预编译缓存，启动时使用正常编译，首次打开可能稍慢。普通开发构建不用设置此变量。
+
+在启动程序之前保留原始包和校验值。检查实际分发包的两个 Rust 程序、应用归档及解包目录，确认未包含构建机用户名、工程目录和私有缓存路径。换一个本地目录并使用全新测试档做冷启动与重开。该开关不改变安装身份，不能用安装器的 `/D` 参数在已有正式安装的系统上隔离测试。
 
 ### 隔离验证
+
+开发分支增加了 `--renderer-assets`。源码中支持该参数且已有同版渲染输出时，可用 `node config/scripts/yang-office/release-check.mjs --renderer-assets out/renderer/assets` 先核对 PNG 和 WOFF2 的实际内容。命令只读并列出全部缺件。重建上面的 1.5.7 标签时跳过这一步。打包后仍用 `--unpacked` 核对完整程序、许可和来源。
 
 先在构建机运行仓库已有的打包后 CLI 和终端检查。CLI 检查包含技能安装及更新的 dry run，终端检查使用包内 Electron 加载原生 PTY。
 
@@ -138,7 +231,7 @@ node config/scripts/yang-office/release-check.mjs --tag $tag --installer $instal
 ```
 
 3. 上一步解出 NSIS 内的应用并检查，生成安装包、带提交标记的源码 ZIP、`release.json` 和 `SHA256SUMS`，仅写本地目录。核实远端标签与 `release.json` 指向同一提交。维护者可在 [GitHub Release](https://cli.github.com/manual/gh_release_create) 草稿里附上这四个文件，使用 CLI 时加 `--verify-tag --draft`，复核说明和附件后再发布。
-4. 公开后将这四项下载到空目录，在该目录运行下列命令。校验通过后，按照上方标签检出步骤独立重建。
+4. 公开后将这四项下载到空目录，在该目录运行下列命令。这里仍以 1.5.7 为例。校验通过后，按照上方标签检出步骤独立重建。
 
 ```powershell
 $tag = 'yang-office-v1.5.7'
@@ -153,6 +246,7 @@ Get-Content -LiteralPath .\release.json -Raw | ConvertFrom-Json
 ## 归属
 
 - 上游为 [Orca v1.4.312](https://github.com/stablyai/orca/tree/v1.4.312)，基线提交为 `9e391d93703592dabfb638e4a057bd48c2c52d3e`。保留根 LICENSE 的 MIT License 和 Copyright (c) 2026 Lovecast Inc.。Yang Office 采用独立的发行身份和升级标识。
-- 蓝顶建筑与金色星星图标的 SVG 源文件为 `resources/build/yang-office.svg`，制作说明在随包的 `icon/NOTICE.txt`。车辆图集见 `motor/NOTICE.txt`。表情、界面、房间、场景及行走逻辑的声明分别位于 `expressions`、`interface`、`rooms`、`scene` 和 `play`。保留场景中的 Claw-Empire 与 PixiJS 授权。
+- 蓝顶建筑与金色星星图标的 SVG 源文件为 `resources/build/yang-office.svg`，制作说明在随包的 `icon/NOTICE.txt`。首页截图取自项目演示公司。原作图集的制作说明见 `motor`、`expressions`、`interface`、`rooms` 和 `scene` 各目录的 `NOTICE.txt`。
+- 场景逻辑参考 Claw-Empire，保留 Apache-2.0 授权及改动说明。PixiJS 的 MIT 授权和渲染依赖声明见 `scene`。行走逻辑参考 Pixel Agents 和 Pixel Office，两项的来源、作者和 MIT 许可见 `play/NOTICE.txt`。
 - `fonts/README.md` 记录 Fusion Pixel 和 Noto Sans SC 的来源与加工说明。字体授权包括两份 OFL 原文和 `fonts/Fusion-LICENSES` 下 Ark Pixel、Boutique Bitmap 9×9、Galmuri 的授权。
 - 以上材料及 `renderer-licenses.txt` 随 Windows 安装包放在 `resources/licenses/yang-office`。渲染依赖清单由源码的 `docs/readme/yang-office-renderer-licenses.txt` 提供。其他上游组件保留各自随附的声明。

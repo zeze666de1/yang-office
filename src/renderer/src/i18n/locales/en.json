@@ -7,6 +7,43 @@
       "manual": "Download a new installer from GitHub Releases. The app does not download or install updates automatically.",
       "open": "Open releases",
       "restart": "Restart Yang Office"
+    },
+    "art": {
+      "menu": "Create or edit an image",
+      "hint": "Start with a draft. Image generation depends on the current engine.",
+      "create": "Create an image",
+      "noImages": "Images unavailable in this chat",
+      "edit": "Edit attached image",
+      "attach": "Attach and edit an image"
+    },
+    "notices": {
+      "approval": "{{name}} needs your confirmation",
+      "question": "{{name}} has a question for you",
+      "respond": "Respond now",
+      "delivery": "{{author}} submitted “{{filename}}”",
+      "colleague": "A colleague",
+      "viewDelivery": "View delivery",
+      "groupQuestion": "{{name}} is waiting for your reply in the group",
+      "viewMessage": "View message",
+      "backToGroup": "Back to group",
+      "report": "Today’s discovery report is ready · Local original",
+      "backToOfficeGroup": "Back to HQ chat",
+      "discovery": "Open discovery desk",
+      "directoryUnavailable": "Could not restore the department roster. You can still view employees in the workbench."
+    },
+    "chat": {
+      "answerUnconfirmed": "Your reply is unconfirmed. Check the original question card."
+    },
+    "work": {
+      "backToItem": "Back to item",
+      "itemTitle": "Back to item · {{label}} · Version {{revision}}",
+      "assignmentChanged": "The original assignment has changed. Check this message again.",
+      "itemUnavailable": "The item was put away or no longer matches the record. The original work order is open.",
+      "recordChanged": "The company or work order has changed. Check the original group chat."
+    },
+    "lessons": {
+      "changed": "The training material, its adoption status or the seat has changed. Remove the old draft from the employee card and check again.",
+      "referenceChanged": "The knowledge base reference has changed or was withdrawn. Remove the old draft from the employee card and select a current method."
     }
   },
   "queueBatch": {
@@ -3415,8 +3452,7 @@
     "mainWindow": "Main Window",
     "moveWorkspaceToNewWindow": "Move Workspace to New Window",
     "moveTabToNewWindow": "Move Tab to New Window",
-    "moveBackToMainWindow": "Move Back to Main Window",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "Move Back to Main Window"
   },
   "tray": {
     "openOrca": "Open Orca",
@@ -31887,7 +31923,8 @@
       "saving": "Saving…",
       "allBots": "All bots",
       "onlyWhenMentioned": "Only when mentioned",
-      "stopValue": "Stop {{value0}}",
+      "stopMemberRoom": "Stop {{name}} in this topic, including queued work",
+      "stopRoom": "Stop everyone in this topic, including queued work",
       "replyToValue": "Reply to {{value0}}",
       "manageMembersMenu": "Manage members…",
       "removingDefault": "Removing {{name}} changes Replies to Only when mentioned.",

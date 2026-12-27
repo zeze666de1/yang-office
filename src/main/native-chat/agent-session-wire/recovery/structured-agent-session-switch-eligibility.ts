@@ -1,5 +1,6 @@
 import type { StructuredAgentSessionMutationContext } from '../operations/structured-agent-session-mutation-context'
 import type { HostUsageLimitCut } from './structured-agent-session-usage-limit-chain'
+import { isLeisureSession } from '../../../../shared/yang-engines/leisure'
 import {
   cancelsCut,
   isUsageLimitChatOpen
@@ -22,7 +23,7 @@ export function eligibleAccountSwitchCut(
   afterByProvider?: ReadonlyMap<AutomaticSwitchProvider, number>
 ): AutomaticAccountSwitchCut | null {
   const { store, usageLimitAutoContinue: auto } = deps
-  if (!auto?.automaticSwitchAdapters?.size || !active) {
+  if (!auto?.automaticSwitchAdapters?.size || !active || isLeisureSession(id)) {
     return null
   }
   const { turnEndedAt } = cut

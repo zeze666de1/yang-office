@@ -49,7 +49,7 @@ afterEach(() => {
   }
 })
 
-function fixture(dir, registeredPath = join(dir, 'old')) {
+function fixture(dir, registeredPath = join(dir, 'old'), legacyRoom) {
   const source = join(dir, 'source')
   const home = join(source, 'bots', 'artist')
   const bot = {
@@ -69,15 +69,31 @@ function fixture(dir, registeredPath = join(dir, 'old')) {
   mkdirSync(home, { recursive: true })
   writeFileSync(join(home, 'bot.json'), JSON.stringify(bot))
   writeFileSync(join(home, 'SOUL.md'), 'Test artist\n')
+  const folderWorkspaces = [{ id: 'w', folderPath: home, projectGroupId: 'p' }]
+  if (legacyRoom) {
+    const { folder, folderWorkspaceId } = legacyRoom.groups[0]
+    const folderPath = join(source, 'bots', folder)
+    mkdirSync(folderPath)
+    folderWorkspaces.push({ id: folderWorkspaceId, folderPath, projectGroupId: 'p' })
+  }
   writeState(source, {
     bots: [bot],
     projectGroups: [{ id: 'p', parentPath: join(source, 'bots'), name: 'Examples' }],
-    folderWorkspaces: [{ id: 'w', folderPath: home, projectGroupId: 'p' }],
+    folderWorkspaces,
     repos: [{ id: 'test', kind: 'folder', displayName: 'Test', path: registeredPath }],
     projects: [{ id: 'project', sourceRepoIds: ['test'] }],
     automations: [{ id: 'old' }]
   })
-  writeRooms(source, { groups: [], messages: [], sidebars: [] })
+  writeRooms(source, legacyRoom ?? { groups: [], messages: [], sidebars: [] })
+  if (legacyRoom) {
+    // Recreate the pre-profile schema only in this freshly generated fixture.
+    const db = new DatabaseSync(join(source, 'orchestration.db'))
+    try {
+      db.exec('DROP INDEX bot_groups_by_profile; ALTER TABLE bot_groups DROP COLUMN profile_id')
+    } finally {
+      db.close()
+    }
+  }
   return source
 }
 function simulatedHome(base) {
@@ -293,6 +309,42 @@ describe('offline transfer', () => {
       sha256: expect.stringMatching(/^[a-f0-9]{64}$/)
     })
   })
+  it('binds optional history to this source and verifies it before publishing a new profile', async () => {
+    const base = newRoot()
+    const source = fixture(base)
+    const target = join(base, 'company')
+    const args = ['migrate', '--source', source, '--target', target]
+    const file = join(base, 'delivery.md')
+    writeFileSync(file, 'sample')
+    seedJournalDb(join(source, 'agent-session-domain.db'), [
+      {
+        record: makeRecord({ sessionId: 'chat', provider: 'devin', workspaceId: 'w' }),
+        lastActivityAt: 1000,
+        lastSequence: 1,
+        messages: [
+          {
+            itemId: 'reply',
+            ordinal: 1,
+            role: 'assistant',
+            text: `[delivery](${pathToFileURL(file).href})`
+          }
+        ]
+      }
+    ])
+    await expect(main([...args, '--files', base])).rejects.toThrow('requires --history')
+    await expect(main([...args, '--history', '--files', file])).rejects.toThrow()
+    expect(existsSync(target)).toBe(false)
+    const result = await main([...args, '--history', '--files', base])
+    expect(result).toMatchObject({
+      verified: true,
+      privateSessionsImported: 0,
+      history: { visiblePrivateMessages: 1, readable: 1 }
+    })
+    const archive = join(target, 'yang-office-import', 'history.json')
+    expect(JSON.parse(readFileSync(archive, 'utf8')).chats[0].botId).toBe('bot')
+    writeFileSync(archive, '{}')
+    await expect(main(['verify', '--target', target])).rejects.toThrow('history changed')
+  })
   it('accepts several explicit folders without granting their common parent', async () => {
     const base = newRoot()
     const source = fixture(base)
@@ -377,7 +429,24 @@ describe('offline transfer', () => {
   )
   it('reconnects an explicit folder and restores a cold backup without reactivating the old company', async () => {
     const base = newRoot()
-    const source = fixture(base)
+    const group = {
+      id: 'review',
+      name: 'Review',
+      folder: 'review',
+      folderWorkspaceId: 'review-home',
+      hostId: 'local',
+      revision: 1,
+      createdAt: 1,
+      members: [{ botId: 'bot', sessionId: 'review-artist' }],
+      replyMode: { kind: 'mentions' },
+      sidebarOrder: 7
+    }
+    const post = { author: { kind: 'owner' }, text: 'Original review', createdAt: 2, turns: [] }
+    const messages = [{ id: 'first', groupId: group.id, sequence: 1, ...post }]
+    const source = fixture(base, undefined, { groups: [group], messages, sidebars: [] })
+    const original = join(source, 'orchestration.db')
+    const before = readFileSync(original)
+    const roomCounts = { groups: 1, memberships: 1, messages: 1 }
     const target = join(base, 'company')
     const backup = join(base, 'backup')
     const map = join(base, 'map.json')
@@ -388,6 +457,7 @@ describe('offline transfer', () => {
       await main(['migrate', '--source', source, '--target', target, '--projects', map])
     ).toMatchObject({
       bots: 1,
+      ...roomCounts,
       paused: 1,
       schedules: 0,
       excludedSchedules: 1,
@@ -396,6 +466,7 @@ describe('offline transfer', () => {
       verified: true
     })
     expect(await main(['inspect', '--source', source])).toMatchObject({ schedules: 1, paused: 0 })
+    expect(readFileSync(original).equals(before)).toBe(true)
     await main(['backup', '--source', target, '--target', backup])
     const restore = () => main(['restore', '--source', backup, '--target', target])
     await expect(restore()).rejects.toThrow('destination already exists')
@@ -403,6 +474,7 @@ describe('offline transfer', () => {
     await restore()
     expect(await main(['verify', '--target', target])).toMatchObject({
       verified: true,
+      ...roomCounts,
       linkedProjects: 1
     })
     renameSync(target, join(base, 'restored'))

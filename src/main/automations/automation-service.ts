@@ -65,6 +65,10 @@ export class AutomationService {
   once: AutomationOnceEffects | null = null
   /** Other schedules on this tick, such as bots' Look around; called while the scheduler runs. */
   onTick: (() => void) | null = null
+  usageClientFor(agent: string) {
+    const { opts } = this
+    return agent === 'claude' ? opts.claudeUsage : agent === 'codex' ? opts.codexUsage : undefined
+  }
   private readonly runs: AutomationRunWriter
   private readonly completionWatcher: AutomationRunCompletionWatcher | null
   /** Desktop automation traffic holds this lease to defer queued external probes. */

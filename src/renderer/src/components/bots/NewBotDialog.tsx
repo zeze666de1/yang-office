@@ -77,6 +77,7 @@ export function NewBotDialog({
   open,
   onOpenChange,
   onCreated,
+  localHire,
   initialName,
   initialPurpose,
   initialSetup,
@@ -107,6 +108,7 @@ export function NewBotDialog({
   const offer = useBotOfferHostChoice(open, hosts, offerHostId, offerAcceptance, proposal)
   const { hostChoice, create } = offer
   const { hostId, blocked, label } = hostChoice.host
+  const hiring = hostId === LOCAL_EXECUTION_HOST_ID && !fromShare ? localHire : undefined
   const hostBots = useHostBots(hostId)
   const name = typedName ?? (fromShare ? freeBotName(fromShare.review.bot.name, hostBots) : '')
   const menu = useNewBotAgentMenu(hostId, open)
@@ -129,10 +131,7 @@ export function NewBotDialog({
   const purposeTooLong = identityTooLong(proposal, draft, t)
   const nameInvalid = submitted && !trimmedName
   // From Bot templates itself (Blank bot), the row would only lead back to it.
-  const fromTemplates = useAppStoreKey(
-    'activeModal',
-    (activeModal) => activeModal === 'bot-templates'
-  )
+  const fromTemplates = useAppStoreKey('activeModal', (modal) => modal === 'bot-templates')
   // From a template: what it comes with, its skills kept unless switched off; an older host takes the seed only.
   const template = botTemplate(proposal?.templateId)
   const templatePackages = useBotHostHas(hostId, BOTS_TEMPLATES_RUNTIME_CAPABILITY)
@@ -155,7 +154,7 @@ export function NewBotDialog({
         picture.dirty ||
         agentSetup.dirty ||
         projectField.dirty ||
-        Boolean(hostChoice.dirty) ||
+        Boolean(hostChoice.dirty || hiring?.dirty) ||
         intake.reading,
       skills: kept
     },
@@ -256,19 +255,16 @@ export function NewBotDialog({
     if (!bot) {
       return
     }
-    // Closes once the bot exists, as a new workspace's composer does; its page opens next and shows
-    // its agent starting.
+    // The local staff form already has a destination for the new employee.
     createdBot.current = true
     close(bot)
-    void openCreatedBot(bot, offer.reveal(bot)).then((opened) => {
-      if (opened || takingOver) {
-        onCreated?.(bot)
-      }
-    })
+    if (hiring || (await openCreatedBot(bot, offer.reveal(bot))) || takingOver) {
+      onCreated?.(bot)
+    }
   }
 
   const shownOrigin = useShareOrigin(fromShare) ?? origin
-  const pictureButton = { picture, intake, submitted, generate: face, disabled: creating }
+  const pictureProps = { picture, intake, submitted, generate: face, disabled: creating, hiring }
   const showTemplateLink = !proposal && !fromShare && !fromTemplates && !name && !draft.purpose
   const band = picture.shownUpload
     ? pictureTintFor(picture.shownUpload)
@@ -279,7 +275,8 @@ export function NewBotDialog({
       <DialogContent
         size="form"
         // Running someone else's instructions: a plugin theme never restyles it.
-        surface={fromShare ? 'security' : undefined}
+        surface={fromShare ? 'security' : hiring ? 'yang-paper' : undefined}
+        data-yo-portal={hiring ? 'hire' : undefined}
         showCloseButton
         className={cn(
           'max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden',
@@ -303,9 +300,9 @@ export function NewBotDialog({
           }
         }}
       >
-        <NewBotTopBand band={band} />
+        {!hiring && <NewBotTopBand band={band} />}
         <DialogHeader>
-          <DialogTitle>{t('bots.new.title', 'New bot')}</DialogTitle>
+          <DialogTitle>{hiring?.title ?? t('bots.new.title', 'New bot')}</DialogTitle>
           {shownOrigin ? <DialogDescription>{shownOrigin}</DialogDescription> : null}
         </DialogHeader>
         <form
@@ -320,7 +317,7 @@ export function NewBotDialog({
               <BotImportNudge open={open} onImport={() => leaveDialog(onImport)} />
             ) : null}
             <div className="space-y-3 pt-1">
-              <NewBotPictureButton {...pictureButton} onLeaveForSettings={leaveDialog}>
+              <NewBotPictureButton {...pictureProps} onLeaveForSettings={leaveDialog}>
                 <ImeInput
                   ref={nameRef}
                   className={cn(
@@ -343,6 +340,7 @@ export function NewBotDialog({
                   </p>
                 ) : null}
               </NewBotPictureButton>
+              {!picture.shownUpload && hiring?.look?.(creating)}
               {fromShare ? null : (
                 <NewBotPurposeField
                   value={shown.purpose}

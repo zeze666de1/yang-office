@@ -1,19 +1,27 @@
 import { useRoomSeats } from './use-room-seats'
+import { roomNotice } from './guests'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { companyKey } from '../company/profile-key'
+import { liveLayout, seatAssignments, useSpace } from '../space'
+import { useDeskAction } from '../space/CheckedTool'
+import { displayTool } from '../space/action'
+import { useHomeSeats } from '../space/use-home-seats'
+import { openLayout } from '../studio'
 import { useArchive } from './stations/Archive'
 import { Suspense, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { GameArt } from '../illustration'
-import { Button } from '@/components/ui/button'
+import { RoomControls } from './tower/RoomControls'
 import { useOfficeInbox } from '../chat/inbox'
 import type { Company, OfficePerson } from '../company/roster'
 import type { Growth } from '../growth/use-growth'
 import { useLifeMute } from '../life/preferences'
 import PlayRoom, { type PlayItem, type PlayPerson } from '../play'
+import { staffAppearance } from '../play/cast'
 import { roomLayout } from '../rooms/catalog'
 import { statusNames } from '../scene/floor'
 import { useWorkshopItems, type WorkshopItem } from '../workshop/use-workshop'
 import { useFacility } from '../workshop/use-facility'
-import { type Navigate, type Place, onObject } from './places'
+import { type Navigate, type Place, onObject, repairSiteOf } from './places'
 import { useBuilding } from './preferences'
 
 import { imageFile, usePicture } from './use-picture'
@@ -59,6 +67,17 @@ function Scene({
 }: ObjectProps & { gear?: WorkshopItem[] }) {
   const { requests, deliveries } = useOfficeInbox()
   const { quick, seen, opened } = useBuilding()
+  const profile = useAppStoreKey('activeOrcaProfileId')
+  const positionId = profile ? companyKey(place.id, profile) : null
+  const space = useSpace()
+  const layout = liveLayout(place, space)
+  const site = place.projectId
+  const project = company.groups.find((g) => g.id === site)
+  const assigned = useMemo(
+    () => layout && seatAssignments(place, place.seats, space, project?.members),
+    [layout, place, space, project]
+  )
+  const desk = useDeskAction(paused ? null : positionId, layout, assigned, company, site, go)
   const muted = useLifeMute()
   const isBoss = place.key === 'boss'
   const owner = place.parent && growth.get(place.seats[0])
@@ -73,33 +92,18 @@ function Scene({
         continue
       }
       const g = growth.get(id)
-      const r = requests.find((q) => q.botId === id)
-      const letter = r?.id ?? p.followUpId
-      const fresh = deliveries.find(
-        (d) => d.person === id && d.recorded > seen && !opened.includes(d.id)
-      )
-      const bubble = letter
-        ? r?.kind === 'approval'
-          ? '这儿想请你确认'
-          : r
-            ? '有个问题想问你'
-            : '群里那件事，等你拿个主意'
-        : (p.bubble ?? (fresh ? `交件 · ${fresh.filename}` : undefined))
       const state = p.status && statusNames[p.status]
+      const slot = assigned?.get(id)
+      const seat = slot && layout?.seats.find((s) => s.instanceId === slot.instanceId)
       list.push({
         ...p,
-        avatar: g?.avatar,
-        uniform: g?.uniform,
-        accessory: g?.accessory,
-        fairy: g?.temporary,
+        ...staffAppearance(p, g),
+        seatId: seat?.instanceId,
+        stand: seat?.stand,
+        visit: seat?.visit,
         mood: g?.mood,
-        bubble,
-        visitor: isBoss,
-        handoff: letter
-          ? { kind: 'request', id: letter }
-          : fresh
-            ? { kind: 'delivery', id: fresh.id }
-            : undefined,
+        ...roomNotice(p, requests, deliveries, seen, opened),
+        visitor: isBoss && !seat,
         collaboration: board?.working ? board.id : place.projectId,
         activity: state || undefined,
         aside: muted(id) ? '' : g?.aside,
@@ -108,6 +112,8 @@ function Scene({
     }
     return list
   }, [
+    assigned,
+    layout,
     participants,
     people,
     growth,
@@ -120,7 +126,6 @@ function Scene({
     board,
     place.projectId
   ])
-  const project = company.groups.find((g) => g.id === place.projectId)
   const rows = deliveries.filter((d) =>
     project
       ? d.room === project.id || project.threads?.some((t) => t.id === d.room)
@@ -137,14 +142,10 @@ function Scene({
     !!wall &&
     (!!owner || ['boss', 'drawing', 'design', 'delivery', 'project', 'common'].includes(place.key))
   const picture = usePicture(display ? wall : undefined)
-  const actions = roomLayout(place.key).interactions
+  const actions = (layout?.layout ?? roomLayout(place.key)).interactions
   const station =
     place.key === 'wiring' ? 'wiring' : place.key === 'discovery' ? 'discovery' : 'gear'
-  const equipped =
-    (station === 'discovery' ? gear.find((t) => t.station === station && t.report) : undefined) ??
-    gear.find((t) => t.station === station && t.adopted) ??
-    gear.find((t) => t.station === station && t.called) ??
-    gear.find((t) => t.station === station)
+  const equipped = displayTool(gear, station, personId)
   const files = rows.filter((d) => !d.adopted)
   const items = useMemo(() => {
     const objects: PlayItem[] = []
@@ -169,7 +170,8 @@ function Scene({
       })
     }
     if (facility) {
-      objects.push(facility.item)
+      const deskId = assigned?.get(facility.target.personId)?.parentId
+      objects.push(deskId ? { ...facility.item, anchor: `piece/${deskId}` } : facility.item)
     }
     if (isTools && equipped && equipped.id !== facility?.target.itemId) {
       objects.push({
@@ -226,6 +228,7 @@ function Scene({
     requests.length,
     isTools,
     facility,
+    assigned,
     equipped,
     place.key,
     files,
@@ -233,7 +236,27 @@ function Scene({
     project,
     company.groups
   ])
+  function talk(id: string) {
+    go('call', { personId: id })
+  }
   function handle(id: string) {
+    const instanceId = id.startsWith('piece/') ? id.slice(6) : undefined
+    if (layout && assigned && instanceId) {
+      const action = desk.select(instanceId)
+      if (action?.kind === 'tool') {
+        return
+      }
+      if (action?.kind === 'person') {
+        return talk(action.id)
+      }
+      if (action?.kind === 'project') {
+        return go('group', { personId: action.id, projectId: action.projectId })
+      }
+      if (!action) {
+        return openLayout(instanceId)
+      }
+      id = action.anchor
+    }
     if (owner && (id === 'board' || id === 'files' || id === 'frame')) {
       return browse(id)
     }
@@ -256,34 +279,42 @@ function Scene({
       return go('group', { projectId: id.slice(5) })
     }
     if (id.startsWith('tool/')) {
-      return go(station, { personId, projectId, itemId: id.slice(5) })
+      if (equipped && equipped.id === id.slice(5)) {
+        return go(station, { personId, projectId, itemId: equipped.id })
+      }
+      return
     }
-    go(onObject(place, id), {
+    const action = onObject(place, id)
+    // Lobby lifts open the contact picker or project list, even after a visit or a group chat.
+    if (place.key === 'lobby' && (id === 'people' || id === 'projects')) {
+      return go(action, { personId: undefined, projectId: undefined })
+    }
+    go(action, {
       personId,
       projectId,
+      repairSite: action === 'maintenance' ? repairSiteOf(layout, instanceId) : undefined,
       subject: actions.find((a) => a.id === id)?.label
     })
   }
-  function talk(id: string) {
-    go('call', { personId: id })
-  }
   function bubble(id: string) {
-    const letter =
-      requests.find((r) => r.botId === id)?.id ?? people.find((p) => p.id === id)?.followUpId
-    if (letter) {
-      return onAnswer(letter)
+    const record = staff.find((p) => p.id === id)?.handoff
+    if (!record) {
+      return talk(id)
     }
-    const file = deliveries.find(
-      (d) => d.person === id && d.recorded > seen && !opened.includes(d.id)
-    )
+    if (record.kind === 'request') {
+      return onAnswer(record.id)
+    }
+    const file = deliveries.find((d) => d.id === record.id && d.person === id)
     if (file) {
       return go('gallery', { itemId: file.id, projectId: file.room })
     }
-    talk(id)
   }
   return (
     <>
       <PlayRoom
+        key={profile}
+        positionId={positionId}
+        space={layout}
         roomKey={place.key}
         roomId={place.id}
         paused={paused || !!journal}
@@ -297,6 +328,7 @@ function Scene({
         onProfile={(id) => go('growth', { personId: id })}
       />
       {archive.dialog}
+      {desk.verification}
       {owner && journal && (
         <Suspense fallback={null}>
           <DirectorJournal
@@ -316,10 +348,15 @@ function Scene({
 export default function Room(props: Props) {
   const { place, people, company, go } = props
   const seats = useRoomSeats(place, people, company)
-  const count = Math.max(1, Math.ceil(seats.length / 5))
-  const active = Math.max(0, Math.floor(seats.indexOf(props.personId ?? '') / 5))
-  const change = (page: number) => props.onRow(seats[page * 5])
-  const participants = useMemo(() => seats.slice(active * 5, active * 5 + 5), [seats, active])
+  const space = useHomeSeats(company, people)
+  const size = Math.max(5, liveLayout(place, space)?.seats.length ?? 0)
+  const count = Math.max(1, Math.ceil(seats.length / size))
+  const active = Math.max(0, Math.floor(seats.indexOf(props.personId ?? '') / size))
+  const change = (page: number) => props.onRow(seats[page * size])
+  const participants = useMemo(
+    () => seats.slice(active * size, (active + 1) * size),
+    [seats, active, size]
+  )
   const activeRoom = place.projectId ?? props.projectId
   const selected =
     props.personId && participants.includes(props.personId)
@@ -334,69 +371,17 @@ export default function Room(props: Props) {
         projectId={activeRoom}
         personId={selected}
       />
-      {count > 1 && (
-        <div className="yo-page">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="上一排工位"
-            onClick={() => change((active + count - 1) % count)}
-          >
-            <GameArt name="back" size={22} />
-          </Button>
-          工位 {active + 1} / {count}
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="下一排工位"
-            onClick={() => change((active + 1) % count)}
-          >
-            <GameArt name="back" className="scale-x-[-1]" size={22} />
-          </Button>
-        </div>
-      )}
-      {company.state === 'ready' && !people.length && place.key === 'boss' && (
-        <aside className="yo-arrival">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <GameArt name="mail" size={22} />
-            老板，楼给你留好了
-          </div>
-          <p className="my-2 text-xs">点地面走走，电梯能去每个部门。先找位同事，再聊今天的活。</p>
-          <div className="flex gap-1">
-            <Button size="sm" onClick={() => go('welcome')}>
-              <GameArt name="plus" size={22} />
-              选班底开张
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => go('elevator')}>
-              <GameArt name="lift" size={22} />
-              逛一圈
-            </Button>
-          </div>
-        </aside>
-      )}
-      {!seats.length && place.departmentId && company.state === 'ready' && (
-        <Button
-          variant="outline"
-          surface="office-vacancy"
-          size="sm"
-          onClick={() =>
-            go('people', { entry: { tab: 'people', departmentId: place.departmentId } })
-          }
-        >
-          <GameArt name="plus" size={22} />
-          给这间办公室添人
-        </Button>
-      )}
-      {place.projectId && (
-        <Button
-          size="sm"
-          surface="office-vacancy"
-          onClick={() => go('group', { projectId: place.projectId })}
-        >
-          <GameArt name="chat" size={22} />
-          回项目群
-        </Button>
-      )}
+      <RoomControls
+        count={count}
+        active={active}
+        change={change}
+        seats={seats}
+        place={place}
+        roomId={props.projectId}
+        people={people}
+        company={company}
+        go={go}
+      />
     </>
   )
 }

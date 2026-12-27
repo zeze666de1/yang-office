@@ -5,7 +5,12 @@ import type { RoomScreen } from './screen'
 function hand(a: Actor) {
   const [x, y] = a.foot
   const size = spriteSize(a)
-  return [x + (a.flipped ? -1 : 1) * size * 0.14, y - size * (a.person?.fairy ? 0.55 : 0.41)]
+  // Match the outstretched palm on offer.png and lap.png. The stage is 3:2,
+  // so a horizontal reach of 30% of the body is 20% in stage coordinates.
+  const fairy = a.person?.fairy
+  const reach = fairy ? 0.13 : 0.2
+  const height = fairy ? (a.sofa ? 0.58 : 0.44) : a.sofa ? 0.49 : 0.57
+  return [x + (a.flipped ? -1 : 1) * size * reach, y - size * height]
 }
 
 // Positions and motion use stage percentages so the prop follows the same lens as both actors.

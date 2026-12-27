@@ -59,6 +59,59 @@ function pendingWrite(): Partial<PersistedUIState> {
   )
 }
 
+function roomWindow(initial: number) {
+  const media = new Map<string, EventTarget & { matches: boolean }>()
+  let width = initial
+  const narrow = (query: string) => width < Number(query.match(/^\(width < (\d+)px\)$/)?.[1])
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const entry = Object.assign(new EventTarget(), { matches: narrow(query) })
+    media.set(query, entry)
+    return entry
+  })
+  return (next: number) => {
+    width = next
+    act(() => {
+      for (const [query, entry] of media) {
+        const matches = narrow(query)
+        if (matches !== entry.matches) {
+          entry.matches = matches
+          entry.dispatchEvent(Object.assign(new Event('change'), { matches }))
+        }
+      }
+    })
+  }
+}
+
+function enterRoom(host?: 'local' | 'runtime:remote') {
+  const group = { id: 'focused', worktreeId: 'ws', activeTabId: 'room', tabOrder: ['room'] }
+  act(() =>
+    useAppStore.setState({
+      activeView: 'terminal',
+      activeWorkspaceKey: null,
+      activeWorktreeId: 'ws',
+      activeGroupIdByWorktree: { ws: group.id },
+      groupsByWorktree: { ws: [group] },
+      unifiedTabsByWorktree: {
+        ws: [
+          {
+            id: 'room',
+            groupId: group.id,
+            worktreeId: 'ws',
+            contentType: 'room',
+            entityId: 'project',
+            ...(host && { executionHostId: host }),
+            label: 'Group',
+            customLabel: null,
+            color: null,
+            sortOrder: 0,
+            createdAt: 0
+          }
+        ]
+      }
+    })
+  )
+}
+
 describe('useBotPanelMemory', () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -67,6 +120,160 @@ describe('useBotPanelMemory', () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()
+  })
+
+  it('yields the right column only below 280 + 220 + 320 and restores on leaving the room', () => {
+    const resize = roomWindow(1366)
+    launch(makePersistedUI({ sidebarOpen: true, sidebarWidth: 280, rightSidebarOpen: true }), 'ws')
+    enterRoom()
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    resize(688)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    expect(useAppStore.getState().sidebarOpen).toBe(true)
+    expect(pendingWrite()).toEqual({})
+    resize(820)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    resize(819)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    act(() => useAppStore.setState({ activeView: 'office' }))
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBeNull()
+    expect(window.localStorage.getItem('orca.bots.panelClosed')).toBeNull()
+    expect(pendingWrite()).toEqual({})
+  })
+
+  it('temporarily folds a bot window room without changing either sidebar preference', () => {
+    vi.stubGlobal('api', {
+      ui: { set: async () => {} },
+      ownership: { windowKey: 'bot-group', windowKind: 'bot' }
+    })
+    const resize = roomWindow(1366)
+    const saved = makePersistedUI({
+      sidebarOpen: true,
+      sidebarWidth: 280,
+      rightSidebarOpen: true,
+      rightSidebarWidth: 350
+    })
+    launch(saved, 'ws')
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    resize(688)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBe(true)
+    expect(pendingWrite()).toEqual({})
+    act(() => useAppStore.getState().toggleRightSidebar())
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    act(() => useAppStore.getState().toggleRightSidebar())
+    resize(1366)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    resize(688)
+    enterRoom('runtime:remote')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    enterRoom()
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    navigate('other')
+    expect(useAppStore.getState()).toMatchObject({
+      sidebarOpen: true,
+      sidebarWidth: 280,
+      rightSidebarOpen: true,
+      rightSidebarWidth: 350,
+      rightSidebarOpenBeforeBots: null
+    })
+    expect(window.localStorage.getItem('orca.bots.panelClosed')).toBeNull()
+    expect(pendingWrite()).toEqual({})
+  })
+
+  it('keeps explicit toggles usable and respects a synced workspace choice on exit', () => {
+    const resize = roomWindow(688)
+    const saved = makePersistedUI({ sidebarOpen: true, sidebarWidth: 280, rightSidebarOpen: true })
+    launch(saved, 'ws')
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    act(() => useAppStore.getState().toggleRightSidebar())
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    act(() =>
+      useAppStore.getState().hydratePersistedUI({ ...saved, rightSidebarOpen: false }, 'sync')
+    )
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    resize(1366)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    expect(pendingWrite()).toEqual({})
+  })
+
+  it('keeps an initially closed workspace panel closed after a temporary reveal', () => {
+    const resize = roomWindow(688)
+    launch(makePersistedUI({ sidebarOpen: true, sidebarWidth: 280, rightSidebarOpen: false }), 'ws')
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    act(() => useAppStore.getState().toggleRightSidebar())
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    expect(pendingWrite()).toEqual({})
+    resize(1366)
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    expect(pendingWrite()).toEqual({})
+  })
+
+  it('restores the workspace panel on a tab-only route out of a narrow room', () => {
+    roomWindow(688)
+    launch(
+      makePersistedUI({
+        sidebarOpen: true,
+        sidebarWidth: 280,
+        rightSidebarOpen: true,
+        rightSidebarTab: 'source-control'
+      }),
+      'ws'
+    )
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(false)
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBe(true)
+    expect(pendingWrite()).toEqual({})
+    act(() => {
+      useAppStore.getState().setRightSidebarTab('checks')
+      useAppStore.setState({ activeView: 'office' })
+    })
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBeNull()
+    expect(useAppStore.getState().rightSidebarTab).toBe('checks')
+    expect(pendingWrite()).toEqual({ rightSidebarTab: 'checks' })
+  })
+
+  it('honours an explicit Files reveal on the same commit as leaving a narrow room', () => {
+    roomWindow(688)
+    launch(
+      makePersistedUI({
+        sidebarOpen: true,
+        sidebarWidth: 280,
+        rightSidebarOpen: false,
+        rightSidebarTab: 'source-control'
+      }),
+      'ws'
+    )
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBe(false)
+    act(() => {
+      useAppStore.getState().showRightSidebarFiles()
+      useAppStore.setState({ activeView: 'office' })
+    })
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBeNull()
+    expect(useAppStore.getState().rightSidebarTab).toBe('explorer')
+    expect(useAppStore.getState().rightSidebarExplorerView).toBe('files')
+    expect(pendingWrite()).toMatchObject({ rightSidebarOpen: true, rightSidebarTab: 'explorer' })
+  })
+
+  it('leaves other windows, remote rooms and rooms with a hidden left list alone', () => {
+    roomWindow(688)
+    launch(makePersistedUI({ sidebarOpen: true, sidebarWidth: 280, rightSidebarOpen: true }), 'ws')
+    enterRoom('runtime:remote')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    act(() => useAppStore.setState({ sidebarOpen: false }))
+    enterRoom('local')
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
+    vi.stubGlobal('api', { ownership: { windowKey: 'tab-group', windowKind: 'tab' } })
+    act(() => useAppStore.setState({ sidebarOpen: true }))
+    expect(useAppStore.getState().rightSidebarOpenBeforeBots).toBeNull()
+    expect(useAppStore.getState().rightSidebarOpen).toBe(true)
   })
 
   it('keeps a closed workspace sidebar closed after restarting on a bot page', () => {

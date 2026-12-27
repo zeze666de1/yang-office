@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import { crewInstruction, managerDecision, progressOnly } from './decision'
+import type { Scope } from './instructions'
+
+const scope: Scope = {
+  kind: 'seat',
+  revision: 3,
+  layoutVersion: '0',
+  roomId: 'dept/design',
+  title: '设计部',
+  groupTitle: '布置组',
+  people: ['小叶', '小松', '小林', '设计主管', '生产主管'],
+  beneficiary: ['小叶'],
+  handoffs: ['设计主管']
+}
+const approval = [
+  '批准施工。已核对工单第 3 版、设计部布置第 0 版，小松和小林各占一席，无闲席可借，批准仅为小叶增设一套现有款桌椅。',
+  '@设计主管 请接办本单，核对布置组项目现场的现有桌椅及人物动作，确认选型后，在本群直接交给生产主管。',
+  '现场操作员负责可撤回试摆，设计部试用后回传结果，未经实际试用不登记采用。'
+].join('\n')
+const decide = (answer: string) => managerDecision(answer, undefined, scope)
+
+const meeting: Scope = {
+  kind: 'seat',
+  revision: 1,
+  layoutVersion: '0',
+  title: '会务执行',
+  people: ['总经理', '夏宁', '品牌与空间总监', '生产技术总监', '工务总监'],
+  beneficiary: ['夏宁'],
+  handoffs: []
+}
+const original = [
+  '**批准施工。**',
+  '已独立核实工单修订第 1 版、房间布置第 0 版，会务执行六人五席，原五席均有人使用，没有可借空位。',
+  '批准为夏宁增设一套可撤回的桌椅，保留原五席和通道，若影响通行或原有工位，仅撤回新增桌椅。',
+  '已在原群交设计核对现有桌椅，待设计确认后依次交生产、工务办理，最后由夏宁本人试用回传。',
+  '本次仅限本机虚构室内布置，不改系统、不采购、不外发、不代验。'
+].join('\n\n')
+const review = (answer: string, context = meeting) =>
+  managerDecision(answer, '会务执行 · 夏宁的工位', context)
+const productionUpdate =
+  '原单已正确记录施工批准，生产交件已核实并交工务总监接手，现场安装及夏宁本人试用尚待确认。'
+const worksUpdate = [
+  '**夏宁工位已批准施工，当前卡在工务间的原群回执核对环节。**',
+  '[夏宁工位.json](F:/team/夏宁工位.json)',
+  '生产交件与原生留版已核对一致，但工务间仍将设计、生产记为待核，尚未登记工务接手回执，因此暂未进入现场安装。',
+  '原五席、通道及夏宁本人试用均未验收，按要求保留原单，待有新情况再核，不重复派工。'
+].join('\n\n')
+const peer = { ...meeting, peerUpdate: true }
+
+describe('same-order manager follow-ups', () => {
+  it('recognizes both peer reports without granting a new approval or erasing the old one', () => {
+    for (const message of [productionUpdate, worksUpdate]) {
+      expect(review(message, peer)).toBe('review')
+      expect(progressOnly(message, peer)).toBe(true)
+      expect(progressOnly(message, meeting)).toBe(false)
+      expect(progressOnly(message, { ...peer, kind: 'software' })).toBe(false)
+      expect(progressOnly(message, { ...peer, beneficiary: ['小松'] })).toBe(false)
+    }
+    expect(review('批准施工。', peer)).toBe('approve')
+    expect(progressOnly('批准施工。', peer)).toBe(false)
+    expect(progressOnly(original, peer)).toBe(false)
+    const update =
+      '本单已记录施工批准。生产交件已核实并交给工务接手。现场安装与小叶本人试用待确认。'
+    expect(progressOnly(update, { ...scope, peerUpdate: true })).toBe(true)
+    expect(progressOnly('夏宁工位已批准施工。现场安装及夏宁本人试用尚待确认。', peer)).toBe(false)
+  })
+
+  it('keeps a later refusal, revocation or hold effective even after a progress report', () => {
+    for (const message of [productionUpdate, worksUpdate]) {
+      for (const change of ['不批准施工。', '撤回批准。', '撤销原批准。']) {
+        expect(review(message + change, peer)).toBe('decline')
+        expect(progressOnly(message + change, peer)).toBe(false)
+      }
+      const pending = ['暂缓施工。', '改为待核。', '待本人确认后方可施工。', '另报第 2 版。']
+      for (const change of pending) {
+        expect(review(message + change, peer)).not.toBe('approve')
+        expect(progressOnly(message + change, peer)).toBe(false)
+      }
+    }
+    const hold = worksUpdate.replace('暂未进入现场安装', '暂缓现场安装')
+    expect(progressOnly(hold, peer)).toBe(false)
+    expect(progressOnly(worksUpdate.replace('保留原单', '取消原单'), peer)).toBe(false)
+    expect(progressOnly(worksUpdate.replace('夏宁工位.json', '小松工位.json'), peer)).toBe(false)
+    expect(progressOnly(worksUpdate.replace('不重复派工', '暂不批准安装'), peer)).toBe(false)
+    expect(progressOnly(productionUpdate.replace('现场安装', '施工审批'), peer)).toBe(false)
+    expect(progressOnly(productionUpdate.replace('记录施工批准', '撤回施工批准'), peer)).toBe(false)
+  })
+})
+
+describe('seat decision and subsequent work', () => {
+  it('keeps a current decision separate from a conditional removal of new furniture', () => {
+    const fallback = '若影响通行或原有工位，仅撤回新增桌椅。'
+    expect(review(original)).toBe('approve')
+    expect(review(original, { ...meeting, handoffs: ['品牌与空间总监'] })).toBe('approve')
+    expect(review(original.replace(fallback, ''))).toBe('approve')
+    expect(review(`批准施工。${fallback}`)).toBe('approve')
+    expect(decide('同意开工。如果安装后挡路，只移除本次新增的一套桌椅。')).toBe('approve')
+    expect(review(fallback)).toBe('review')
+    expect(review(original.replace('**批准施工。**', ''))).toBe('review')
+  })
+
+  it('does not extend a decision to other people, locations, revisions or kinds of work', () => {
+    for (const [from, to] of [
+      ['为夏宁', '为林澄'],
+      ['由夏宁', '由林澄'],
+      ['会务执行', '行政事务'],
+      ['修订第 1', '修订第 2'],
+      ['布置第 0', '布置第 1'],
+      ['新增桌椅', '原有桌椅'],
+      ['仅撤回新增桌椅', '仅撤回新增桌椅并移走原工位']
+    ]) {
+      expect(review(original.replace(from, to))).not.toBe('approve')
+    }
+    expect(review(original, { ...meeting, kind: 'software' })).not.toBe('approve')
+    expect(review(original, { ...meeting, beneficiary: ['小松'] })).not.toBe('approve')
+  })
+
+  it('preserves revocations, deferrals, prerequisites and attributed speech', () => {
+    for (const change of ['暂不批准。', '撤回批准。', '撤销施工批准。', '停止施工。']) {
+      expect(review(original + change)).toBe('decline')
+    }
+    for (const answer of [
+      '批准施工。如有问题须另报批准后施工。',
+      '批准施工。待设计确认后再批准施工。',
+      '待设计确认后，批准施工。',
+      '转述设计意见：批准施工。',
+      '“批准施工。”是此前意见。',
+      `${original}延期办理。`,
+      `${original}改为待核。`,
+      `${original}请老板决定。`,
+      original.replace('仅撤回新增桌椅', '撤回本次施工批准')
+    ]) {
+      expect(review(answer)).not.toBe('approve')
+    }
+    expect(review('请老板决定。')).toBe('escalate')
+  })
+
+  it('keeps reversible furniture distinct from a withdrawn design selection', () => {
+    const selected = (text: string) =>
+      crewInstruction(text, 'design', meeting.people, false, meeting)
+    const answer =
+      '选用现有桌椅。夏宁工位仅增一套可撤回的橡木书桌（desk）和蓝色转椅（chair），与会务执行原五席同款。' +
+      '本机已核对两件图像和人物动作配置，支持到位落座、离席转为行走。' +
+      '现场未验证新席摆位、原五席与通道是否不受影响，也未验证夏宁本人入座、起身和通行。'
+    expect(selected(answer)).toBe(true)
+    expect(selected(answer.replace('夏宁工位', '小松工位'))).toBe(false)
+    expect(selected(`${answer}撤回选型。`)).toBe(false)
+    expect(selected(`${answer}改为其他型号。`)).toBe(false)
+    expect(selected(answer.replace('选用现有桌椅。', ''))).toBe(false)
+  })
+})
+
+describe('seat approval and reversible trial', () => {
+  it('does not treat a reversible trial as a revoked approval', () => {
+    expect(decide(approval)).toBe('approve')
+    expect(decide(`${approval}撤回批准。`)).toBe('decline')
+    expect(decide(`${approval}暂停施工。`)).not.toBe('approve')
+    expect(decide(`${approval}先等财务确认。`)).not.toBe('approve')
+    expect(decide(approval.replace('批准施工。', ''))).not.toBe('approve')
+  })
+  it('requires a matching beneficiary, group, handoff and both versions', () => {
+    for (const [from, to] of [
+      ['小叶', '小松'],
+      ['设计部布置', '生产部布置'],
+      ['布置组', '其他组'],
+      ['工单第 3', '工单第 0'],
+      ['布置第 0', '布置第 3'],
+      ['@设计主管', '@生产主管']
+    ]) {
+      expect(decide(approval.replace(from, to))).not.toBe('approve')
+    }
+    expect(managerDecision(approval, undefined, { ...scope, handoffs: [] })).not.toBe('approve')
+  })
+  it('checks the layout version separately for ordinary seat selection', () => {
+    const selected = (text: string) => crewInstruction(text, 'design', scope.people, false, scope)
+    const reply = '选用现有桌椅。已核对工单第 3 版、房间布置第 0 版。'
+    expect(selected(reply)).toBe(true)
+    expect(selected(reply.replace('第 0', '第 3'))).toBe(false)
+    expect(selected(`${reply}撤回选型。`)).toBe(false)
+  })
+  it('distinguishes an unregistered trial from a pending or withdrawn handoff', () => {
+    const accepted = (text: string) =>
+      crewInstruction(text, 'engineering', scope.people, false, scope)
+    const reply = '工务已接手工位安装。当前待现场操作员可撤回试摆，尚未登记采用。'
+    expect(accepted(reply)).toBe(true)
+    expect(accepted(`${reply}撤回接手。`)).toBe(false)
+    expect(accepted(`${reply}尚未核对部件。`)).toBe(false)
+    expect(accepted(reply.replace('已接手', '尚未接手'))).toBe(false)
+  })
+})

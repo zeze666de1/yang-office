@@ -17,6 +17,7 @@ import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { botGroupActivity } from '../../../../../shared/bots/bot-group-status'
 import { rollUpBotStatus } from '../../../../../shared/bots/bot-sidebar-workspaces'
 import { officeRoster } from '../../../../../shared/yang-company/directory'
+import { rosterBadges } from './badges'
 import { useDirectory } from './directory-store'
 
 const noGroups: readonly BotGroup[] = []
@@ -36,7 +37,10 @@ export function useCompany() {
   const listed = useSyncExternalStore(watchBotGroups, localGroups)
   const groups = listed ?? noGroups
   const { directory, problem } = useDirectory()
-  const people = useMemo(() => officeRoster(directory, bots, groups), [directory, bots, groups])
+  const people = useMemo(
+    () => rosterBadges(officeRoster(directory, bots, groups)),
+    [directory, bots, groups]
+  )
   return { bots, groups, groupsLoaded: listed !== undefined, state, people, directory, problem }
 }
 
@@ -45,6 +49,7 @@ export type Person = Company['people'][number]
 export type OfficePerson = {
   id: string
   name: string
+  badgeNumber?: number
   department: string
   departmentId?: string | null
   employment?: Person['profile']['employment']
@@ -100,7 +105,8 @@ export function useOfficePeople(
     const homeStates = new Map(homes.map(({ bot }, i) => [bot.id, activity[i]]))
     const marks = groupMarks.split(',')
     const needs = counts.split(',')
-    return people.flatMap(({ id, name, department, seated, profile, projectIds }, i) => {
+    return people.flatMap((person, i) => {
+      const { id, name, badgeNumber, department, seated, profile, projectIds } = person
       const bot = bots[i]
       const home = homeStates.get(id)
       const mark = marks[i]
@@ -137,6 +143,7 @@ export function useOfficePeople(
         {
           id,
           name,
+          badgeNumber,
           department,
           status,
           bubble,

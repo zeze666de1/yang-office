@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { request } from './request'
 import { Manager } from './manager'
@@ -336,9 +337,10 @@ export default function KnowledgePanel({
   taskId
 }: Partial<KnowledgeScope> & { taskId?: string }) {
   const [revision, setRevision] = useState(0)
+  const profile = useAppStoreKey('activeOrcaProfileId')
   const { groups, directory, problem } = useCompany()
   const target =
-    personId && projectId && !problem
+    profile && personId && projectId && !problem
       ? knowledgeRoom(groups, directory, { personId, projectId, taskId })
       : null
   return (
@@ -357,11 +359,13 @@ export default function KnowledgePanel({
             </Button>
           )}
         </header>
-        {personId && <PersonalMemory key={personId} personId={personId} />}
+        {profile && personId && (
+          <PersonalMemory key={JSON.stringify([profile, personId])} personId={personId} />
+        )}
         {target ? (
           <ScopeView
             reload={() => setRevision((v) => v + 1)}
-            key={JSON.stringify([personId, projectId, taskId, revision])}
+            key={JSON.stringify([profile, personId, projectId, taskId, revision])}
             {...target}
           />
         ) : (

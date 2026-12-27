@@ -5,6 +5,7 @@ import {
 } from '../../bots/bot-look-around-policy'
 import type { BotLookAroundStore } from '../../bots/bot-look-around-store'
 import { InvalidArgumentError } from './core'
+import { isLeisureSession } from '../../../shared/yang-engines/leisure'
 
 /** An orchestration call from a look-around run may only read: no workers, runs or messages. A
  *  tidy-up run calls nothing: its inputs are all in its prompt. */
@@ -24,7 +25,11 @@ export function assertLookAroundMayCall(
       ? params.callerSessionId
       : undefined
   for (const id of [sessionId, caller]) {
-    if (typeof id === 'string' && id && runtime.lookAround?.botOfTidyUp(id)) {
+    if (
+      typeof id === 'string' &&
+      id &&
+      (isLeisureSession(id) || runtime.lookAround?.botOfTidyUp(id))
+    ) {
       throw new InvalidArgumentError(REPLY_ONLY_REFUSAL)
     }
   }

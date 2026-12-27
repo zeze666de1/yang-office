@@ -2,6 +2,8 @@ import type { Company, OfficePerson } from '../company/roster'
 import { identity } from '../scene/layout'
 import { roomLayout } from '../rooms/catalog'
 import type { CompanyEntry } from '../company'
+import type { Space, SpaceLayout } from '../space/types'
+import { expandRooms } from '../space/rooms'
 
 export type Desk =
   | 'chat'
@@ -55,8 +57,27 @@ export type Destination = {
   itemId?: string
   entry?: CompanyEntry
   subject?: string
+  repairSite?: CompanyEntry['repairSite']
 }
 export type Navigate = (action: Action, target?: Destination) => void
+
+// A template anchor selects the action. Only the actual piece identifies the repair site.
+export function repairSiteOf(
+  layout?: SpaceLayout,
+  instanceId?: string
+): CompanyEntry['repairSite'] {
+  const piece = layout?.plan.pieces.find((item) => item.instanceId === instanceId)
+  if (!layout || !piece) {
+    return
+  }
+  return {
+    roomId: layout.plan.id,
+    roomKey: layout.plan.key,
+    instanceId: piece.instanceId,
+    kindId: piece.kindId,
+    version: String(layout.revision)
+  }
+}
 
 type Spec = readonly [
   title: string,
@@ -67,7 +88,7 @@ type Spec = readonly [
 ]
 const rooms: Record<string, Spec> = {
   boss: ['我的办公室', '收信 · 见人 · 看成果', '顶楼', 'phone', 'gallery', 'call', 'elevator'],
-  lobby: ['大堂', '迎新 · 等电梯', '一楼', 'elevator', 'elevator', 'people', 'life'],
+  lobby: ['大堂', '迎新 · 等电梯', '一楼', 'elevator', 'call', 'projects', 'life'],
   manager: [
     '安排办',
     '沙盘上分活，难事在这儿碰头',
@@ -164,9 +185,16 @@ function space(key: string, id = key, seats: string[] = []): Place {
   const [title, note, level, action] = rooms[key] ?? rooms.common
   return { id, key, title, note, level, action, seats }
 }
-export function spaces(company: Company, people: OfficePerson[]): Place[] {
+export function projectRoomId(groupId: string): string {
+  return `site/${groupId}`
+}
+export function spaces(company: Company, people: OfficePerson[], expansion?: Space): Place[] {
   const { directory, groups } = company
-  const seated = new Set(people.map((p) => p.id))
+  // Pending messages can keep a departed colleague in the phone directory.
+  // Only the native roster may grant that colleague a physical seat.
+  const released = new Set(company.people.filter((p) => p.seated === false).map((p) => p.id))
+  const present = people.filter((p) => !released.has(p.id))
+  const seated = new Set(present.map((p) => p.id))
   const result = [
     'boss',
     'lobby',
@@ -192,8 +220,11 @@ export function spaces(company: Company, people: OfficePerson[]): Place[] {
       grouped.add(id)
     }
     const i = identity({ id: '', name: '', department: dep.name })
-    const key = defaults[dep.id] ?? named[i] ?? 'common'
-    const place = space(key, `dept/${dep.id}`, ids)
+    const roomId = `dept/${dep.id}`
+    // Name heuristics choose the initial theme. Renaming must not mix two sets of walls and doors.
+    const saved = expansion?.rooms.find((room) => room.id === roomId)
+    const key = saved?.key ?? defaults[dep.id] ?? named[i] ?? 'common'
+    const place = space(key, roomId, ids)
     place.departmentId = dep.id
     if (!defaults[dep.id]) {
       place.title = dep.name
@@ -203,7 +234,7 @@ export function spaces(company: Company, people: OfficePerson[]): Place[] {
     }
     result.push(place)
   }
-  const unassigned = people.filter((p) => !grouped.has(p.id)).map((p) => p.id)
+  const unassigned = present.filter((p) => !grouped.has(p.id)).map((p) => p.id)
   if (unassigned.length) {
     result.push(space('common', 'unassigned', unassigned))
   }
@@ -212,10 +243,15 @@ export function spaces(company: Company, people: OfficePerson[]): Place[] {
     if (archived.has(group.id)) {
       continue
     }
-    const ids = group.members.map((m) => m.botId).filter((id) => seated.has(id))
+    const ids = group.members
+      .map((m) => m.botId)
+      .filter((id) => {
+        const assigned = people.find((p) => p.id === id)?.projectIds
+        return seated.has(id) && (!assigned || assigned.includes(group.id))
+      })
     const project = directory.projects.find((p) => p.groupId === group.id)
     result.push({
-      ...space('project', `site/${group.id}`, ids),
+      ...space('project', projectRoomId(group.id), ids),
       projectId: group.id,
       level: '项目',
       title: project?.title || group.name,
@@ -223,7 +259,7 @@ export function spaces(company: Company, people: OfficePerson[]): Place[] {
       action: 'group'
     })
   }
-  return result
+  return expansion ? expandRooms(result, expansion, present, space) : result
 }
 export function onObject(place: Place, id: string): Action {
   const index = roomLayout(place.key).interactions.findIndex((i) => i.id === id)

@@ -47,7 +47,6 @@ function Room({ ask, turns }: { ask: string; turns: Turn[] }): React.JSX.Element
               roomRows={new BotGroupTranscriptRows()}
               tabId="room-tab"
               isVisible
-              onStop={() => {}}
               onReply={() => {}}
               scrollMessageToTop={() => {}}
             />

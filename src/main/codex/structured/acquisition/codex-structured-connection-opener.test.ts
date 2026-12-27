@@ -43,7 +43,9 @@ let gateAsks = 0
 function opener(
   verdicts: ('unknown' | 'gone')[],
   pooled: boolean,
-  platform: NodeJS.Platform = 'linux'
+  platform: NodeJS.Platform = 'linux',
+  codexHome?: string,
+  onBackfillRecovery?: (codexHomePath: string) => Promise<void>
 ) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the opener reads only the record's run placement
   installProviderRelayRecords({ get: () => pooledRun as never, list: () => [] })
@@ -62,9 +64,14 @@ function opener(
     }
   }
   return codexConnectionOpener(
-    { sharedServers: () => pooled },
+    {
+      sharedServers: () => pooled,
+      ...(onBackfillRecovery
+        ? { ensureCodexStateDbBackfillRecoveryStarted: onBackfillRecovery }
+        : {})
+    },
     SESSION,
-    {},
+    codexHome ? { codexHome } : {},
     {},
     platform,
     () => pool
@@ -148,6 +155,19 @@ it('Windows never shares a server: its own launch waits for the last run, then r
   expect(opened.started).toBe(true)
   expect(opened.outcome).toMatchObject({ closed: true, closeResult: { root: 'exited' } })
   expect(gateAsks).toBe(2)
+})
+
+it('starts the selected home backfill supervisor before an own app-server', async () => {
+  const homes: string[] = []
+  const selectedHome = join(tmpdir(), 'orca-codex-test-home')
+  const open = opener(['unknown', 'gone'], true, 'win32', selectedHome, async (home) => {
+    homes.push(home)
+  })
+  const refused = await openWith(open)
+  expect(refused.outcome).toBeInstanceOf(KeptProviderRelayUnreachableError)
+  const opened = await openWith(open)
+  expect(opened.outcome).toMatchObject({ closed: true, closeResult: { root: 'exited' } })
+  expect(homes).toEqual([selectedHome, selectedHome])
 })
 
 it.skipIf(process.platform === 'win32')(

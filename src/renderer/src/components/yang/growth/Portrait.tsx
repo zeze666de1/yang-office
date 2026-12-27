@@ -2,13 +2,15 @@ import pins from '../../../../../../resources/yang/expressions/pins.png'
 import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import type { OfficePerson } from '../company/roster'
-import { expressionKey, portraitArt, type PortraitMood, type ExpressionArt } from '../expressions'
+import { actionArt, expressionKey, type PortraitMood, type ExpressionArt } from '../expressions'
 import { GameArt, type GameArtName } from '../illustration'
-import { makeActor } from '../play/cast'
-import { identityFor, sheetStyle } from '../play/performance'
+import { actorFigure, makeActor, staffAppearance, type StaffAppearance } from '../play/cast'
+import { identityFor, sheetStyle, wings } from '../play/performance'
 import { stateOf } from '../scene/layout'
-import { avatarFor, type Growth } from './profile'
+import type { Growth } from './profile'
 import { fairyFilter } from './wardrobe'
+import { FigureCanvas } from '../expressions/Figure'
+import { portraitMood } from '../expressions/rig'
 import '../expressions/portrait.css'
 
 // Native image downsampling keeps eyes and thin outlines legible in small roster photos.
@@ -57,9 +59,7 @@ export const accessories = [
   ['crown', '小王冠', brooch([657, 655, 540, 540])]
 ] as const
 
-type Appearance = Partial<
-  Pick<Growth, 'temporary' | 'accessory' | 'avatar' | 'uniform' | 'mood' | 'status' | 'bubble'>
->
+type Appearance = StaffAppearance & Partial<Pick<Growth, 'mood' | 'status' | 'bubble'>>
 
 export type GrowthPortraitProps = {
   person: OfficePerson &
@@ -97,8 +97,7 @@ function expression({ person, growth, visitor }: GrowthPortraitProps): PortraitM
   }
   if (
     person.handoff?.kind === 'request' ||
-    growth?.bubble ||
-    (person.bubble && !person.handoff) ||
+    ((growth?.bubble || person.bubble) && !person.handoff) ||
     stateOf(status) === 'blocked' ||
     status === 'unverifiable' ||
     status === 'interrupted'
@@ -119,46 +118,60 @@ function expression({ person, growth, visitor }: GrowthPortraitProps): PortraitM
 
 export function growthPortraitArt(props: GrowthPortraitProps) {
   const { person, growth, large } = props
-  const uniform = growth?.uniform ?? person.uniform
-  const avatar =
-    growth?.avatar ??
-    person.avatar ??
-    avatarFor({ ...person, name: person.nativeName ?? person.name })
-  const departmentId = person.departmentId ?? person.profile?.departmentId
-  const temporary =
-    growth?.temporary ??
-    person.temporary ??
-    person.fairy ??
-    (person.employment ?? person.profile?.employment) === 'temporary'
+  const appearance = staffAppearance(
+    {
+      ...person,
+      departmentId: person.departmentId ?? person.profile?.departmentId,
+      position: person.position ?? person.profile?.position,
+      fairy:
+        person.temporary ??
+        person.fairy ??
+        (person.employment ?? person.profile?.employment) === 'temporary'
+    },
+    growth
+  )
+  const actor = makeActor([0, 0], {
+    ...appearance,
+    id: person.id,
+    name: person.nativeName ?? person.name
+  })
+  const { uniform } = appearance
   // The locker passes the actual card and a separate copy with the proposed outfit.
   const preview =
     large && person.avatar != null && growth && person !== growth && growth.temporary === false
-  const key = preview
-    ? expressionKey(avatar)
-    : identityFor(
-        makeActor([0, 0], {
-          id: person.id,
-          name: person.nativeName ?? person.name,
-          avatar,
-          uniform,
-          fairy: temporary,
-          department: departmentId === 'works' ? '工务' : person.department
-        })
-      )
-  const mood = props.mood ?? (preview ? 'listen' : expression(props))
-  const art = portraitArt(key, mood)
-  const duty = !preview && mood === 'listen' ? uniform?.duty : undefined
+  const key = preview ? expressionKey(actor.avatar) : identityFor(actor)
+  const figure = actorFigure(actor)
+  if (preview) {
+    figure.maintenance = false
+  }
+  // A chosen face is not a message, a delivery or work in progress.
+  const activity = preview ? 'listen' : expression(props)
+  const mood = props.mood ?? portraitMood(uniform?.parts, activity)
+  const art = key === 'fairy' ? wings[0] : actionArt(key, 0)
+  const duty = !preview && activity === 'listen' ? uniform?.duty : undefined
+  const showActivity = activity === 'puzzled' || activity === 'work' || activity === 'speak'
   const decoration =
     duty ??
-    (mood === 'puzzled' &&
-    !growth?.bubble &&
-    !person.bubble &&
-    person.handoff?.kind !== 'request' &&
-    !['waiting', 'permission', 'pending'].includes(growth?.status ?? person.status ?? '')
-      ? 'search'
-      : ornaments[mood])
+    (person.handoff?.kind === 'delivery'
+      ? 'file'
+      : activity === 'puzzled' &&
+          !growth?.bubble &&
+          !person.bubble &&
+          person.handoff?.kind !== 'request' &&
+          !['waiting', 'permission', 'pending'].includes(growth?.status ?? person.status ?? '')
+        ? 'search'
+        : ornaments[activity])
   const filter = key === 'fairy' ? fairyFilter(uniform?.hue) : undefined
-  return { key, mood, art, decoration, duty, style: { ...sheetStyle(art), filter } }
+  return {
+    key,
+    figure,
+    mood,
+    art,
+    decoration,
+    duty,
+    showActivity,
+    style: { ...sheetStyle(art), filter }
+  }
 }
 
 export function officeFaces(
@@ -178,10 +191,20 @@ export function officeFaces(
   )
 }
 
+// Only replace portraits already eligible for the local office treatment.
+// Native pictures and remote colleagues are deliberately absent from the map.
+export function withGrowthPortraits(
+  eligible: ReturnType<typeof officeFaces>,
+  growth: ReadonlyMap<string, Growth>
+) {
+  const cards = [...growth.values()].filter((card) => eligible.has(card.id))
+  return new Map([...eligible, ...officeFaces(cards, (id) => growth.get(id))])
+}
+
 export default function GrowthPortrait(props: GrowthPortraitProps) {
-  const { person, growth, className, large, pin } = props
-  const { key, mood, decoration, art, duty, style } = growthPortraitArt(props)
-  const accessory = growth?.accessory ?? person.accessory
+  const { className, large, pin } = props
+  const { key, figure, mood, decoration, art, showActivity, style } = growthPortraitArt(props)
+  const accessory = figure.pin
   const Icon = accessories.find(([id]) => id === accessory)?.[2]
   return (
     <span
@@ -196,12 +219,27 @@ export default function GrowthPortrait(props: GrowthPortraitProps) {
           className="yang-portrait-art absolute inset-0 overflow-hidden"
           style={{ filter: style.filter }}
         >
-          <Cutout art={art} />
+          {key === 'fairy' ? (
+            <Cutout art={art} />
+          ) : (
+            <FigureCanvas
+              figure={figure}
+              pose={{ motion: 'listen', mood, close: true }}
+              play={large}
+              fallback={<Cutout art={art} />}
+            />
+          )}
         </span>
       </span>
       {Icon &&
+        (pin || key === 'fairy') &&
         (pin ? (
-          <span className="yang-portrait-pin pointer-events-auto absolute top-0 right-0">
+          <span
+            className={cn(
+              'yang-portrait-pin pointer-events-auto absolute',
+              key === 'fairy' ? 'top-0 right-0' : 'yang-pin-hit'
+            )}
+          >
             <Button
               variant="ghost"
               size="icon-sm"
@@ -209,15 +247,13 @@ export default function GrowthPortrait(props: GrowthPortraitProps) {
               title={pin.label}
               onClick={pin.open}
             >
-              <Icon className="size-full" />
+              {key === 'fairy' && <Icon className="size-full" />}
             </Button>
           </span>
         ) : (
           <Icon className="yang-portrait-pin absolute top-0 right-0" />
         ))}
-      {!large && (duty || mood !== 'listen') && (
-        <GameArt name={decoration} className="yang-portrait-mark" />
-      )}
+      {!large && showActivity && <GameArt name={decoration} className="yang-portrait-mark" />}
     </span>
   )
 }

@@ -1,5 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { z } from 'zod'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import { companyKey } from '../company/profile-key'
 
 const shortcut = z.object({
   id: z.string().min(1),
@@ -18,13 +20,14 @@ const setting = shortcut.extend({
 })
 export type Setting = z.infer<typeof setting>
 const key = 'yang.office.workshop.shortcuts.v1'
-let temporary: string | undefined
+const temporary = new Map<string, string>()
 
 function read() {
   try {
-    return temporary ?? window.localStorage.getItem(key)
+    const storage = companyKey(key)
+    return temporary.get(storage) ?? window.localStorage.getItem(storage)
   } catch {
-    return temporary ?? null
+    return null
   }
 }
 
@@ -38,13 +41,15 @@ function decode(raw: string | null): Setting[] {
 
 function subscribe(refresh: () => void) {
   const sync = (event: StorageEvent) => {
-    if (event.key === key || !event.key) {
+    if (!event.key || event.key.startsWith(key)) {
       refresh()
     }
   }
   window.addEventListener(key, refresh)
   window.addEventListener('storage', sync)
+  const stop = subscribeAppStoreKeys(['activeOrcaProfileId'], refresh)
   return () => {
+    stop()
     window.removeEventListener(key, refresh)
     window.removeEventListener('storage', sync)
   }
@@ -81,12 +86,13 @@ export function setShortcut(
       ? [...others, setting.parse({ ...item, personId, mode, picture, projectId, open })]
       : others
   )
+  const storage = companyKey(key)
   try {
-    window.localStorage.setItem(key, next)
-    temporary = undefined
+    window.localStorage.setItem(storage, next)
+    temporary.delete(storage)
   } catch {
-    temporary = next
+    temporary.set(storage, next)
   }
   window.dispatchEvent(new Event(key))
-  return temporary === undefined
+  return !temporary.has(storage)
 }

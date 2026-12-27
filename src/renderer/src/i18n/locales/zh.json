@@ -7,6 +7,43 @@
       "manual": "请从 GitHub 发布页下载新版安装包。应用不会自动下载或安装更新。",
       "open": "打开发布页",
       "restart": "重启杨氏集团"
+    },
+    "art": {
+      "menu": "画图和改图",
+      "hint": "先填草稿，出图取决于当前引擎",
+      "create": "画张新图",
+      "noImages": "当前会话不支持附图",
+      "edit": "修改已附的图",
+      "attach": "附图改图"
+    },
+    "notices": {
+      "approval": "{{name}} 想请你确认一件事",
+      "question": "{{name}} 有个问题等你回",
+      "respond": "现在答",
+      "delivery": "{{author}} 交了「{{filename}}」",
+      "colleague": "同事",
+      "viewDelivery": "取件",
+      "groupQuestion": "{{name}} 在群里等你回话",
+      "viewMessage": "看原话",
+      "backToGroup": "回群",
+      "report": "今日发现到了 · 本机原稿",
+      "backToOfficeGroup": "回总办群",
+      "discovery": "去捡宝台",
+      "directoryUnavailable": "未能接回部门名册，仍可查看原生员工。"
+    },
+    "chat": {
+      "answerUnconfirmed": "暂未确认，请在原卡片核对答复。"
+    },
+    "work": {
+      "backToItem": "回到原件",
+      "itemTitle": "回到原件 · {{label}} · 第 {{revision}} 版",
+      "assignmentChanged": "原交办有变化，请重新查看这条消息。",
+      "itemUnavailable": "原件已收起或与当时的记录不符，已打开原工单。",
+      "recordChanged": "当前公司或工单记录已变化，请回原群核对。"
+    },
+    "lessons": {
+      "changed": "带教原件、采用或工位已变化。请回工牌撤下旧草稿，重新核对。",
+      "referenceChanged": "原库引用已经变化或撤回。请回工牌撤下旧草稿，再选用现行方法。"
     }
   },
   "agentLaunch": {
@@ -2353,8 +2390,7 @@
     "mainWindow": "主窗口",
     "moveWorkspaceToNewWindow": "将工作区移至新窗口",
     "moveTabToNewWindow": "将标签页移至新窗口",
-    "moveBackToMainWindow": "移回主窗口",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "移回主窗口"
   },
   "tray": {
     "openOrca": "打开 Orca",
@@ -32696,7 +32732,8 @@
       "saving": "正在保存…",
       "allBots": "所有 bots",
       "onlyWhenMentioned": "仅在被提及时",
-      "stopValue": "停止 {{value0}}",
+      "stopMemberRoom": "停止 {{name}} 在本话题的工作（含排队）",
+      "stopRoom": "停止本话题所有人的工作（含排队）",
       "replyToValue": "回复 {{value0}}",
       "manageMembersMenu": "管理成员…",
       "removingDefault": "移除 {{name}} 后，“回复”将改为“仅在被提及时”",

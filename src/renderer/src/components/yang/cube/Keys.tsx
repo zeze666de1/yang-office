@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { GameArt, type GameArtName } from '../illustration'
 import { cn } from '@/lib/class-names'
+import { keepPhoneNavigationClear } from '../skin/chat-notifications'
 import type { PhonePage, Screen } from './navigation'
 
 export const keys = [
@@ -78,6 +79,7 @@ export function Dial({
 }) {
   return (
     <nav
+      ref={screen.page === 'chat' ? undefined : keepPhoneNavigationClear}
       aria-label="手机分页"
       className="ga-bar grid shrink-0 grid-cols-5 gap-0.5 px-1.5 py-2 text-(--yang-parchment)"
     >

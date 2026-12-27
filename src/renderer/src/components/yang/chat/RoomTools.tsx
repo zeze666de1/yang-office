@@ -50,6 +50,35 @@ const status = {
   budgetLimited: '预算受限'
 }
 
+function GoalProgress({ session }: { session: Session }) {
+  const goal = session.threadGoal?.goal
+  if (!goal || (goal.status !== 'active' && goal.status !== 'paused')) {
+    return null
+  }
+  // A goal can be active while the last turn is still a completed plan.
+  const latest = session.latestTurn
+  if (!session.readCurrent || latest === undefined) {
+    return <p>当前会话的执行状态尚未确认。</p>
+  }
+  if (latest?.turn.state === 'running') {
+    return <p>当前会话正在执行。暂停或清除目标后，已开始的回合仍可能继续。</p>
+  }
+  if (goal.status === 'paused') {
+    return <p>当前没有执行中的回合。继续目标会保留原文。</p>
+  }
+  if (session.sendOut) {
+    return <p>消息正在提交，请等候回执。</p>
+  }
+  const last = lastModeRun(session)
+  return (
+    <p>
+      当前没有执行中的回合。
+      {last?.mode === 'plan' && '上一轮是计划模式，切换模式只影响下一轮。'}
+      可在本会话补充下一步，无需重发原任务。
+    </p>
+  )
+}
+
 function GoalTool(props: RoomProps) {
   const { session, direct, label, unavailable } = props
   const [objective, setObjective] = useState('')
@@ -111,6 +140,7 @@ function GoalTool(props: RoomProps) {
               {status[goal.status]} · {goal.objective}
             </p>
           )}
+          {session && !blocked && <GoalProgress session={session} />}
           {blocked ? (
             <p>{blocked}</p>
           ) : (
@@ -137,10 +167,8 @@ function GoalTool(props: RoomProps) {
                   </Button>
                 </div>
               )}
-              <p>
-                设置后可能立即开始工作。
-                {!direct && '仅修改这位同事在当前群话题里的目标，不会代发群消息。'}
-              </p>
+              {!goal && <p>设置后可能立即开始工作。</p>}
+              {!direct && <p>仅修改这位同事在当前群话题里的目标，不会代发群消息。</p>}
               <Textarea
                 aria-label="目标内容"
                 placeholder="希望达成什么结果？"

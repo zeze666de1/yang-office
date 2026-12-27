@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, ClipboardList, FileText, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
+import { DeliveryVersion } from '../../DeliveryVersion'
 import { date, type StationProps } from './editions'
 
 export function Materials({
@@ -42,8 +43,18 @@ export function Materials({
               }
             >
               <FileText className="size-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{d.filename}</span>
-              <span className="text-xs text-muted-foreground">{date(d)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-1">
+                  <b className="break-all">{d.filename}</b>
+                  <DeliveryVersion row={d} rows={rows} />
+                  {files.includes(d.id) && (
+                    <span className="text-xs font-medium">附件 {files.indexOf(d.id) + 1}</span>
+                  )}
+                </span>
+                <span className="block text-xs break-words text-muted-foreground">
+                  {d.author} · {date(d)}
+                </span>
+              </span>
               {files.includes(d.id) ? (
                 <X className="size-4" />
               ) : (
@@ -67,9 +78,9 @@ export function Materials({
           <p className="text-xs text-muted-foreground">还没收过件。发送前可以在群里附文件。</p>
         )}
       </div>
-      {files.length > 0 && (
+      {files.length > 0 && files.every((id) => rows.some((r) => r.id === id)) && (
         <p className="mt-2 text-xs text-muted-foreground">
-          带上 {files.length} 条版本线索。需要文件内容时，在群里附上对应原件。
+          已选 {files.length} 份留版，交接时会按勾选顺序自动附上引用。
         </p>
       )}
     </div>

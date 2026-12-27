@@ -84,7 +84,7 @@ function EmployeeSettings({ bot, inProject }: { bot: Bot; inProject: boolean }) 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="min-w-0 break-words text-sm font-medium">
-          {bot.name} · {botAgentLabel(bot.agent)}
+          {bot.name} · 默认引擎 {botAgentLabel(bot.agent)}
         </h3>
         <Button
           type="button"
@@ -101,7 +101,7 @@ function EmployeeSettings({ bot, inProject }: { bot: Bot; inProject: boolean }) 
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
         {inProject && '此设置适用于该员工参与的所有项目。'}
-        模型和推理强度随引擎提供的选项变化，下条消息生效。切换引擎会在空闲时新建主会话，原会话保留在历史中。
+        模型和推理强度从下一轮生效。本轮用哪个引擎，请看对应会话。切换引擎会在空闲时新建主会话，原会话保留在历史中。
       </p>
       <BotAgentSettings bot={bot} update={update} />
       {pending ? (
@@ -132,9 +132,7 @@ function EmployeeSettings({ bot, inProject }: { bot: Bot; inProject: boolean }) 
         )
       )}
       {bot.launch?.options?.effort && (
-        <p className="text-xs text-muted-foreground">
-          已指定推理强度 · {bot.launch.options.effort}
-        </p>
+        <p className="text-xs text-muted-foreground">默认推理强度 · {bot.launch.options.effort}</p>
       )}
       <Button
         type="button"
@@ -256,7 +254,7 @@ export default function EnginePanel({ personId, projectId }: EnginePanelProps = 
               </>
             )}
             {current && current.state !== 'ready' && (
-              <span className="block">当前引擎 · {status[current.state]}</span>
+              <span className="block">员工默认引擎 · {status[current.state]}</span>
             )}
           </p>
           {connected.length > 0 && (
@@ -270,7 +268,7 @@ export default function EnginePanel({ personId, projectId }: EnginePanelProps = 
                   >
                     <span>
                       {botAgentLabel(agent)}
-                      {agent === bot?.agent && ' · 当前'}
+                      {agent === bot?.agent && ' · 员工默认'}
                     </span>
                     <span className="text-muted-foreground">
                       {status[state]} · {hints[agent] ?? '会话内核实登录'}
@@ -304,7 +302,7 @@ export default function EnginePanel({ personId, projectId }: EnginePanelProps = 
                 <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={agent}>
                   <span>
                     {botAgentLabel(agent)}
-                    {agent === bot?.agent && ' · 当前'}
+                    {agent === bot?.agent && ' · 员工默认'}
                   </span>
                   <span className="text-muted-foreground">
                     {cli && '已识别命令行 · '}

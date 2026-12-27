@@ -1,4 +1,5 @@
 import type { FollowUp } from './questions'
+import { badgeName, badgeNumbers } from '../company/badges'
 import type { Company, OfficePerson } from '../company/roster'
 import type { Growth } from '../growth/use-growth'
 import type { Destination, Navigate, Place } from '../building/places'
@@ -73,19 +74,13 @@ export function advance(stack: Screen[], screen: Screen) {
 }
 
 export function contactNames(growth: ReadonlyMap<string, Growth>) {
-  const byName = new Map<string, Growth[]>()
-  for (const p of growth.values()) {
-    const match = byName.get(p.name) ?? []
-    match.push(p)
-    byName.set(p.name, match)
-  }
+  let fallback: ReturnType<typeof badgeNumbers> | undefined
   const names = new Map<string, string>()
-  for (const peers of byName.values()) {
-    for (const p of peers) {
-      const sameDepartment = peers.filter((q) => q.department === p.department)
-      const suffix = sameDepartment.length > 1 ? ` · ${sameDepartment.indexOf(p) + 1}` : ''
-      names.set(p.id, peers.length > 1 ? `${p.name} · ${p.department}${suffix}` : p.name)
+  for (const p of growth.values()) {
+    if (p.badgeNumber === undefined) {
+      fallback ??= badgeNumbers(growth.values())
     }
+    names.set(p.id, badgeName(p, p.badgeNumber ?? fallback?.get(p.id)))
   }
   return names
 }

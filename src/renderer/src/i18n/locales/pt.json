@@ -1304,8 +1304,7 @@
     "mainWindow": "Janela Principal",
     "moveWorkspaceToNewWindow": "Mover Espaço de Trabalho para Nova Janela",
     "moveTabToNewWindow": "Mover Aba para Nova Janela",
-    "moveBackToMainWindow": "Mover de Volta para a Janela Principal",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "Mover de Volta para a Janela Principal"
   },
   "sessionHistory": {
     "status": {
@@ -33111,7 +33110,6 @@
       "saving": "Salvando…",
       "allBots": "Todos os bots",
       "onlyWhenMentioned": "Somente quando mencionado",
-      "stopValue": "Parar {{value0}}",
       "replyToValue": "Responder a {{value0}}",
       "manageMembersMenu": "Gerenciar membros…",
       "removingDefault": "Remover {{name}} muda Respostas para Somente quando mencionado.",

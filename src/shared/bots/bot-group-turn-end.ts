@@ -95,7 +95,8 @@ export function readBotGroupDisplayTurn(saved: BotGroupTurn, read?: BotGroupLive
       openerKeepsTurn: saved.openerKeepsTurn === true
     }
   }
-  const { operationId, workerDispatchIds } = saved
+  const { workerDispatchIds } = saved
+  const operationId = saved.resumedBy ?? saved.operationId
   const stretch = read.stretch?.(operationId, workerDispatchIds)
   const journalItems = stretch?.items ?? read(operationId, workerDispatchIds)
   const turn =

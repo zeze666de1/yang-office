@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import { companyKey } from './profile-key'
 import {
   DirectorySchema,
   emptyDirectory,
@@ -7,9 +9,10 @@ import {
 
 const key = 'yang.office.company.v1'
 const changes = new Set<() => void>()
-type Snapshot = { raw: string | null; directory: Directory; problem?: string }
+type Snapshot = { key: string; raw: string | null; directory: Directory; problem?: string }
 let cached: Snapshot | undefined
 const blocked: Snapshot = {
+  key: '',
   raw: null,
   directory: emptyDirectory(),
   problem: '本机存储不可用，暂时只能查看原生名册。'
@@ -17,17 +20,19 @@ const blocked: Snapshot = {
 
 function snapshot(): Snapshot {
   try {
-    const raw = window.localStorage.getItem(key)
-    if (cached?.raw === raw) {
+    const storage = companyKey(key)
+    const raw = window.localStorage.getItem(storage)
+    if (cached?.key === storage && cached.raw === raw) {
       return cached
     }
     if (raw === null) {
-      cached = { raw, directory: emptyDirectory() }
+      cached = { key: storage, raw, directory: emptyDirectory() }
     } else {
       try {
-        cached = { raw, directory: DirectorySchema.parse(JSON.parse(raw)) }
+        cached = { key: storage, raw, directory: DirectorySchema.parse(JSON.parse(raw)) }
       } catch {
         cached = {
+          key: storage,
           raw,
           directory: emptyDirectory(),
           problem: '组织资料格式异常，保留了原记录，暂停覆盖。'
@@ -48,13 +53,15 @@ function publish(): void {
 
 function subscribe(listener: () => void): () => void {
   const onChange = (e: StorageEvent): void => {
-    if (e.key === key || e.key === null) {
+    if (e.key === cached?.key || e.key === null) {
       listener()
     }
   }
   window.addEventListener('storage', onChange)
+  const stop = subscribeAppStoreKeys(['activeOrcaProfileId'], listener)
   changes.add(listener)
   return () => {
+    stop()
     changes.delete(listener)
     window.removeEventListener('storage', onChange)
   }
@@ -66,6 +73,11 @@ export function useDirectory() {
 
 export function currentDirectory(): Directory {
   return snapshot().directory
+}
+
+export function verifiedDirectory(): Directory | undefined {
+  const current = snapshot()
+  return current.problem ? undefined : current.directory
 }
 
 export async function restoreDirectory(): Promise<void> {
@@ -93,7 +105,7 @@ export function commitDirectory(before: Directory, next: Directory): void {
   }
   const raw = JSON.stringify(result.data)
   try {
-    window.localStorage.setItem(key, raw)
+    window.localStorage.setItem(current.key, raw)
   } catch {
     throw new Error('本机存储不可写，改动尚未保存。')
   }

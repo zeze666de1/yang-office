@@ -1,0 +1,20 @@
+{
+  "format": "yang-office-assets-v1",
+  "packId": "office.seat",
+  "version": "1.0.0",
+  "author": "Yang Office",
+  "license": "MIT (see repository LICENSE)",
+  "width": 20,
+  "height": 24,
+  "sha256": "54a0f8cedefa30eb6ceb1a96c6fb806cc3ca0d65fa3596e44259b462c3f8c5ee",
+  "png": "iVBORw0KGgoAAAANSUhEUgAAABQAAAAYCAYAAAD6S912AAABfklEQVR4Aa3BsWrbQACA4f/ENYv7Blk6BIEpFCEOREC00D1TJ0MNWfIM3rNl6isYEsikSZBRELhFRD6OQhfRoYseIYs0XOVgE1UYU0X6PkGP8iPHAEWZCzoEHcqP3Ho5Y4jL22eKMhfsCHaUH7n1csbHxSeG+HX/k8vbZ4oyF7QkPYvHzwwxzzZ0STqSrIHvvLDacEwQhxzicYDVhiAOCeKQIA7ZC+KQrSAO2bLacP/hC12SA4I4xGpDn9WGLasNQRwSxCHzux+kvJL0WG34H1Ybtub8y2Nikp7Fn0fGkHSkVc1bXJyeUJS8kHQ8PZxzfbUhrWqKMhccofzIPT2cc321Ia1q9gQt5UeOCRRlLiQ7Z6sVY1htUOCk8iN3tlqxZ7VhDEnr980Ne+8ZR9K6OD3h29d3jJFkDWlVI2gpP3JMoChzIdhRfuTWyxlJ1pBWNUWZC45QfuTWyxlJ1pBWNUWZC1oeE/OYmMfEPDqSrGGIJGvok3SkVc0QaVXT9xepw4UiC6u/YgAAAABJRU5ErkJggg==",
+  "parts": [
+    {
+      "partId": "birch",
+      "label": "湖蓝软垫椅",
+      "kind": "furniture",
+      "slot": "chair",
+      "frames": [{ "rect": [0, 0, 20, 24], "durationMs": 150 }]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { previewLine } from './preview-line'
 import { requestLine } from './room-receipts'
 import {
@@ -161,7 +162,7 @@ export function summarizeRoom(
 ) {
   const room = thread ?? group.id
   const branch = group.threads?.find((t) => t.id === thread)
-  const title = thread ? `${group.name} · ${branch?.title || '话题'}` : group.name
+  const title = thread ? `${group.name} · ${botGroupRoomLabel(group, thread)}` : group.name
   let at = branch?.createdAt ?? group.createdAt
   let by = ''
   let text = ''

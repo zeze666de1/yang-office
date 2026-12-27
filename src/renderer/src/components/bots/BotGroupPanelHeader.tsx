@@ -99,17 +99,21 @@ function GroupChats({ group, offline }: { group: BotGroup; offline: boolean }): 
         <Users />
         <span className="truncate">{group.name}</span>
       </DropdownMenuRadioItem>
-      {group.threads?.map((thread) => (
-        <DropdownMenuRadioItem
-          key={thread.id}
-          value={thread.id}
-          indicator="check"
-          disabled={offline}
-        >
-          <MessageSquare />
-          <span className="truncate">{botGroupRoomLabel(group, thread.id)}</span>
-        </DropdownMenuRadioItem>
-      ))}
+      {group.threads?.map((thread) => {
+        const label = botGroupRoomLabel(group, thread.id)
+        return (
+          <DropdownMenuRadioItem
+            key={thread.id}
+            value={thread.id}
+            indicator="check"
+            disabled={offline}
+            aria-label={label}
+          >
+            <MessageSquare />
+            <span className="min-w-0 wrap-anywhere whitespace-normal">{label}</span>
+          </DropdownMenuRadioItem>
+        )
+      })}
     </DropdownMenuRadioGroup>
   )
 }

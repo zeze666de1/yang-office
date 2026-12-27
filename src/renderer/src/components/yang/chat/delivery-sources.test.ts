@@ -98,3 +98,49 @@ it('offers one manual pickup for the exact path in a room, retaining both attrib
   expect(frozenDelivery([saved], { ...forward, person: 'other' })).toBeUndefined()
   expect(frozenDelivery([saved], { ...forward, operation: 'next' })).toBeUndefined()
 })
+
+it('matches an intact cabinet mention only on its own reply, path and edition', () => {
+  const original = 'F:/user/office-deliveries/v1/讲师稿.md'
+  const ref = { person: 'review', author: '质审', operation: 'explain', original }
+  const source = { ...ref, room: 'lesson' }
+  const saved: Delivery = {
+    ...source,
+    id: 'v1',
+    original: 'F:/work/讲师稿.md',
+    operation: 'first',
+    filename: '讲师稿.md',
+    bytes: 16,
+    recorded: 1,
+    adopted: null,
+    sha256: 'a'.repeat(64),
+    integrity: 'verified',
+    relays: [{ ...ref, original: original.replaceAll('/', '\\') }]
+  }
+  expect(pendingCopies([source], [saved])).toEqual([])
+  expect(frozenDelivery([saved], { ...source, original: saved.original })).toBeUndefined()
+  for (const other of [
+    { ...source, room: 'other' },
+    { ...source, person: 'other' },
+    { ...source, operation: 'later' },
+    { ...source, original: original.replace('/v1/', '/v2/') },
+    { ...source, original: original.replace('/user/', '/other/') }
+  ]) {
+    expect(frozenDelivery([saved], other)).toBeUndefined()
+  }
+  for (const patch of [
+    { id: 'v2' },
+    { person: 'other' },
+    { sha256: null },
+    { integrity: 'changed' },
+    { integrity: 'legacy' },
+    { integrity: undefined },
+    {
+      relays: [
+        { ...ref, operation: 'other' },
+        { ...ref, person: 'other' }
+      ]
+    }
+  ] satisfies Partial<Delivery>[]) {
+    expect(frozenDelivery([{ ...saved, ...patch }], source)).toBeUndefined()
+  }
+})

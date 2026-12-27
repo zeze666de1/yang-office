@@ -1,4 +1,6 @@
 import { useMemo, useState, Suspense } from 'react'
+import { chatBadge } from '../company/badges'
+import { useCompany } from '../company/roster'
 import { ArrowLeft, Users, UserRound, MessageSquarePlus } from 'lucide-react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
@@ -62,6 +64,7 @@ function ChatWorkspace({
   onProject
 }: OfficeChatProps & { initial: string }) {
   const bots = useBots()
+  const { people: badges } = useCompany()
   const groups = useBotGroups()
   const people = useMemo(() => bots.filter((b) => b.hostId === LOCAL_EXECUTION_HOST_ID), [bots])
   const rooms = useMemo(() => groups.filter((g) => g.hostId === LOCAL_EXECUTION_HOST_ID), [groups])
@@ -88,6 +91,9 @@ function ChatWorkspace({
       : found
   const person = people.find((b) => route === `dm:${b.id}`)
   const group = place?.group
+  const topic = place?.threadId ? botGroupRoomLabel(place.group, place.threadId) : undefined
+  const title = topic && group ? `${group.name} · ${topic}` : undefined
+  const ordinal = topic?.match(/ · \d+$/u)?.[0] ?? ''
   const select = (next: string) => {
     if (group && next.startsWith('dm:')) {
       setLastRoom(route)
@@ -131,10 +137,21 @@ function ChatWorkspace({
         </Button>
         <Select value={person || group ? route : ''} onValueChange={select}>
           <SelectTrigger
-            aria-label="切换项目群或单聊"
-            className="h-8 min-w-28 flex-1 overflow-hidden"
+            aria-label={title ? `切换项目群或单聊 · ${title}` : '切换项目群或单聊'}
+            title={title}
+            className="@container/room-picker h-8 min-w-28 flex-1 overflow-hidden *:data-[slot=select-value]:min-w-0"
           >
-            <SelectValue placeholder="选择项目群或同事" />
+            <SelectValue placeholder="选择项目群或同事">
+              {topic ? (
+                <span className="flex min-w-0">
+                  <span className="truncate">
+                    <span className="hidden @[16rem]/room-picker:inline">{group?.name} · </span>
+                    {ordinal ? topic.slice(0, -ordinal.length) : topic}
+                  </span>
+                  {ordinal && <span className="shrink-0 whitespace-pre">{ordinal}</span>}
+                </span>
+              ) : undefined}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent data-yo-palette="chat">
             {rooms.length > 0 && (
@@ -146,11 +163,18 @@ function ChatWorkspace({
                     {g.name}
                     {unread.has(g.folderWorkspaceId) ? ' · 未读' : ''}
                   </SelectItem>,
-                  ...(g.threads ?? []).map((thread) => (
-                    <SelectItem key={`room:${thread.id}`} value={`room:${thread.id}`}>
-                      {g.name} / {botGroupRoomLabel(g, thread.id)}
-                    </SelectItem>
-                  ))
+                  ...(g.threads ?? []).map((thread) => {
+                    const label = `${g.name} · ${botGroupRoomLabel(g, thread.id)}`
+                    return (
+                      <SelectItem
+                        key={`room:${thread.id}`}
+                        value={`room:${thread.id}`}
+                        aria-label={label}
+                      >
+                        {label}
+                      </SelectItem>
+                    )
+                  })
                 ])}
               </SelectGroup>
             )}
@@ -160,7 +184,7 @@ function ChatWorkspace({
                 {people.map((b) => (
                   <SelectItem key={b.id} value={`dm:${b.id}`}>
                     <UserRound />
-                    {b.name}
+                    {chatBadge(badges, b)}
                     {b.paused ? ' · 已暂停' : ''}
                     {unread.has(b.folderWorkspaceId) ? ' · 未读' : ''}
                   </SelectItem>
@@ -216,6 +240,7 @@ function ChatWorkspace({
             <DirectChat
               key={`${route}:${person.agent}:${person.chatSessionId ?? ''}`}
               bot={person}
+              label={chatBadge(badges, person)}
             />
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center text-sm">

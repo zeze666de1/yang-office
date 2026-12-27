@@ -3029,8 +3029,7 @@
     "mainWindow": "Fenêtre principale",
     "moveWorkspaceToNewWindow": "Déplacer l’espace de travail vers une nouvelle fenêtre",
     "moveTabToNewWindow": "Déplacer l’onglet vers une nouvelle fenêtre",
-    "moveBackToMainWindow": "Ramener dans la fenêtre principale",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "Ramener dans la fenêtre principale"
   },
   "tray": {
     "openOrca": "Ouvrir Orca",
@@ -33276,7 +33275,6 @@
       "saving": "Enregistrement…",
       "allBots": "Tous les bots",
       "onlyWhenMentioned": "Sur mention uniquement",
-      "stopValue": "Arrêter {{value0}}",
       "replyToValue": "Répondre à {{value0}}",
       "manageMembersMenu": "Gérer les membres…",
       "removingDefault": "Si vous retirez {{name}}, le réglage « Réponses » passera à « Sur mention uniquement ».",

@@ -1,4 +1,3 @@
-import { getIntlLocale } from '@/i18n/i18n'
 import { useIntlLocale } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { appStoreActions } from '@/store/actions'
@@ -12,102 +11,51 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { usageApiForHost } from '@/store/slices/usage/usage-host'
+import { loadBook, type Book, type Range } from './usage-book'
 import {
   attributeUsage,
+  usageSource,
   receiptForRun,
   matchesReceipt,
   type RunReceipt,
-  type OfficeSession,
-  inScope,
   type UsageLine,
-  type UsageSource
+  type OfficeSession,
+  inScope
 } from '../../../../../shared/yang-engines/ledger'
 import { GameArt } from '../illustration'
+import { LeisureControl } from './Leisure'
 import { ActivityCosts, UsedVersions, useLedgerScope } from './LedgerWork'
 import { engineName, openSource, useOfficeSessions } from './use-office-sessions'
-
-type Range = '7d' | '30d' | '90d' | 'all'
-type Book = {
-  source: UsageSource
-  lines: UsageLine[]
-  status: 'off' | 'error' | 'ready'
-  note: string
-  summary?: { cost: number | null; partial: boolean; count: number }
-}
-const sources = { claude: 'claudeUsage', codex: 'codexUsage', opencode: 'openCodeUsage' } as const
-const limit = 1000
-
-async function loadBook(source: UsageSource, range: Range): Promise<Book> {
-  try {
-    const api = usageApiForHost({ kind: 'local' }, sources[source])
-    const scan = await api.getScanState()
-    if (!scan.enabled) {
-      return { source, lines: [], status: 'off', note: '尚未启用用量统计' }
-    }
-    // Folder homes may have no Git worktree. Only exact provider session ids enter the ledger.
-    // getRecentSessions already requests a throttled refresh. Read the summary from that cache.
-    const recentSessions = await api.getRecentSessions({ scope: 'all', range, limit })
-    const { summary, scanState } = await api.getSnapshot({ scope: 'orca', range, limit: 0 })
-    if (!scanState.enabled) {
-      return { source, lines: [], status: 'off', note: '统计已关闭' }
-    }
-    const lines = recentSessions.map((row) => {
-      const cache =
-        'cacheReadTokens' in row
-          ? row.cacheReadTokens + row.cacheWriteTokens
-          : row.cachedInputTokens
-      return {
-        source,
-        sessionId: row.sessionId,
-        lastActiveAt: row.lastActiveAt,
-        model: row.model,
-        tokens: 'totalTokens' in row ? row.totalTokens : row.inputTokens + row.outputTokens + cache,
-        input: row.inputTokens,
-        output: row.outputTokens,
-        cache
-      }
-    })
-    const state = scanState.lastScanError
-      ? '扫描异常，以下是缓存'
-      : scanState.isScanning
-        ? '正在扫描'
-        : scanState.lastScanCompletedAt
-          ? `更新于 ${new Date(scanState.lastScanCompletedAt).toLocaleString(getIntlLocale())}`
-          : '尚未完成首次扫描'
-    return {
-      source,
-      lines,
-      status: 'ready',
-      note: state + (recentSessions.length === limit ? ` · 仅最近 ${limit} 个会话` : ''),
-      summary: {
-        cost: summary.estimatedCostUsd,
-        partial: 'hasUnpricedModels' in summary && summary.hasUnpricedModels,
-        count: summary.sessions
-      }
-    }
-  } catch {
-    return { source, lines: [], status: 'error', note: '读取失败，请稍后刷新' }
-  }
-}
 
 function usageSummary(books: Book[] | undefined, matched: number, count: number, total: number) {
   if (!books) {
     return '正在核对用量…'
   }
   if (matched) {
-    return `${amount(count)} 个词元 · ${matched} 个会话`
+    return `${matched} 个会话累计 ${amount(count)} 个词元`
   }
   if (books.every((b) => b.status === 'off')) {
-    return '用量统计尚未开启'
+    return '用量未知，统计尚未开启'
   }
   if (!books.some((b) => b.status === 'ready')) {
-    return '暂时读不到用量，请稍后刷新'
+    return '用量未知，暂时读不到记录，请稍后刷新'
   }
-  return total ? `${total} 个会话查不到这段时间的用量，合计未知` : '当前范围没有会话'
+  return total ? '当前范围的用量合计未知' : '当前范围没有会话'
 }
 
 const amount = (n: number) => n.toLocaleString('zh-CN')
+const tokenCount = (n: number) => (Number.isSafeInteger(n) && n >= 0 ? amount(n) : '未知')
+
+function tokenBreakdown(line: UsageLine) {
+  const cache = tokenCount(line.cache)
+  // Claude reports both cache buckets outside input. Codex and OpenCode include them.
+  const detail =
+    line.source === 'claude'
+      ? `未缓存输入 ${tokenCount(line.input)} · 缓存读写 ${cache}`
+      : `输入 ${tokenCount(line.input)}（含缓存${line.source === 'codex' ? '读取' : '读写'} ${cache}）`
+  return `${detail} · 输出 ${tokenCount(line.output)}`
+}
+
 function money(n: number) {
   return n > 0 && n < 0.0001
     ? '不足 0.0001 美元'
@@ -189,17 +137,18 @@ function RunCosts({
       {entries.map(({ session, run }) => (
         <div key={run.id} className="break-words border-t pt-1">
           <p>
-            {session.bot.name} · {session.title} · {run.model || engineName(session.summary.agent)}
+            {session.bot.name} · {session.title} · {engineName(session.summary.agent)} ·{' '}
+            {run.model || '模型未知'}
           </p>
           <p>
             {new Date(run.at).toLocaleString(locale)} · 任务尾号 {run.id.slice(-8)} ·{' '}
             {run.tokens == null ? '词元未知' : `${amount(run.tokens)} 个词元`} ·{' '}
-            {run.estimate === null ? '费用未知' : `估算 ${money(run.estimate)}`}
+            {run.estimate === null ? '费用未知' : `本次标价估算 ${money(run.estimate)}`}
           </p>
         </div>
       ))}
       <p className="text-muted-foreground">
-        按任务结算记录时间筛选。只列能核对到同一会话的标价估算，可能与会话统计重叠，不再相加。
+        按用量采集时间筛选。只列可核对到同一会话的已完成任务。标价估算不代表实际扣费，任务用量不再加到会话合计中。
       </p>
     </div>
   )
@@ -239,7 +188,8 @@ export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
   const models = Array.from(new Set(scoped.flatMap(({ line }) => (line.model ? [line.model] : []))))
   const model = models.includes(chosenModel) ? chosenModel : ''
   const selected = scoped.filter(({ line }) => !model || line.model === model)
-  const unreported = scopedSessions.length - scoped.length
+  const matched = new Set(scoped.map(({ session }) => session.summary.sessionId))
+  const unreported = scopedSessions.filter((s) => !matched.has(s.summary.sessionId))
   const count = selected.reduce((n, r) => n + r.line.tokens, 0)
   const work = useLedgerScope(localGroups, personId, projectId, range)
   return (
@@ -296,7 +246,7 @@ export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="flex items-center gap-2 text-sm font-semibold">
               <GameArt name="cost" size={23} />
-              会话用量
+              工作会话用量
             </h4>
             {models.length > 0 && (
               <Select value={model || '*'} onValueChange={(id) => setModel(id === '*' ? '' : id)}>
@@ -318,16 +268,53 @@ export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
             <b className="text-sm tabular-nums">
               {usageSummary(books, selected.length, count, scopedSessions.length)}
             </b>
-            {selected.length > 0 && unreported > 0 && (
-              <p>另有 {unreported} 个会话查不到这段时间的用量，未计入。</p>
-            )}
           </div>
+          {books && unreported.length > 0 && (
+            <details>
+              <summary className="cursor-pointer">
+                {unreported.length} 个会话用量未知，未计入合计{model && '（全部模型）'}
+              </summary>
+              {unreported.map((session) => (
+                <div
+                  key={session.summary.sessionId}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span>
+                    {session.bot.name} · {session.title} · {engineName(session.summary.agent)} ·{' '}
+                    {session.summary.sessionId.slice(-8)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => openSource(session)}
+                  >
+                    查看原会话
+                  </Button>
+                </div>
+              ))}
+            </details>
+          )}
           <p className="text-muted-foreground">
-            按最后活跃时间筛选。词元（Token）按整段会话统计，换过模型的会话只列代表模型。
+            按最后活跃时间筛选。多轮和重试合并计入会话，无法拆算单次调用或交件。模型筛选只看代表模型。
           </p>
         </section>
         <UsedVersions {...work} />
       </div>
+      {!projectId && (
+        <LeisureControl
+          personId={personId}
+          since={work.since}
+          lines={books?.flatMap((book) => book.lines)}
+          work={
+            new Set(
+              sessions.map(({ summary }) =>
+                JSON.stringify([usageSource(summary.agent), summary.providerSession?.id])
+              )
+            )
+          }
+        />
+      )}
       <ActivityCosts key={work.project} {...work} selected={selected} model={model} />
       <RunCosts key={revision} sessions={scopedSessions} since={work.since} model={model} />
       {books && (
@@ -342,8 +329,11 @@ export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
               {summary &&
               summary.count > 0 &&
               summary.cost != null &&
-              (source !== 'opencode' || summary.cost > 0)
-                ? (summary.partial ? '部分估算 ' : '估算 ') + money(summary.cost)
+              Number.isFinite(summary.cost) &&
+              summary.cost >= 0 &&
+              (summary.cost > 0 || (!summary.partial && source !== 'opencode'))
+                ? (summary.partial || source === 'opencode' ? '已知部分估算 ' : '估算 ') +
+                  money(summary.cost)
                 : '费用未知'}{' '}
               · {note}
             </p>
@@ -360,11 +350,11 @@ export function UsageLedger({ personId, projectId }: UsageLedgerProps = {}) {
               <span>
                 {session.bot.name} · {session.title}
               </span>
-              <span className="tabular-nums">{amount(line.tokens)} 个词元</span>
+              <span className="tabular-nums">会话累计 {amount(line.tokens)} 个词元</span>
             </div>
             <p>
-              {engineName(session.summary.agent)} · {line.model || '模型未知'} · 输入{' '}
-              {amount(line.input)} · 输出 {amount(line.output)} · 缓存 {amount(line.cache)}
+              {engineName(session.summary.agent)} · {line.model || '模型未知'} ·{' '}
+              {tokenBreakdown(line)}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-1 text-muted-foreground">
               <span>

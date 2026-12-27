@@ -3,7 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('../runtime/rpc/methods/bots-chats', () => ({ readBotChats: vi.fn() }))
 vi.mock('./bot-chat-tree-host', () => ({ readSharedBotChatTree: vi.fn() }))
 
-import { botRecentChatsSection, type BotRecentChat } from './bot-recent-chats'
+import type { BotGroup } from '../../shared/bots/bot-group'
+import {
+  botRecentChatsSection,
+  type BotRecentChat,
+  visibleBotRecentChats
+} from './bot-recent-chats'
 
 const now = 1_000_000_000
 const chat = (lastSaid: string | null): BotRecentChat => ({
@@ -16,6 +21,45 @@ const chat = (lastSaid: string | null): BotRecentChat => ({
 })
 
 describe('botRecentChatsSection', () => {
+  it('limits a project to the same employee’s live seats before ranking recent chats', () => {
+    const root = 'bot-group-member-project'
+    const thread = 'bot-group-member-topic'
+    const former = 'bot-group-member-former'
+    const colleague = 'bot-group-member-colleague'
+    const group: BotGroup = {
+      id: 'project',
+      name: 'Project',
+      hostId: 'local',
+      folder: '/work/project',
+      folderWorkspaceId: 'folder:project',
+      revision: 1,
+      createdAt: 0,
+      replyMode: { kind: 'all' },
+      members: [
+        { botId: 'a', sessionId: root },
+        { botId: 'b', sessionId: colleague }
+      ],
+      formerSessionIds: [former],
+      threads: [{ id: 'topic', createdAt: 0, members: [{ botId: 'a', sessionId: thread }] }]
+    }
+    const scope = { root, groups: [group], botId: 'a' }
+    const rows = [
+      ...Array.from({ length: 10 }, (_, n) => ({
+        ...chat('private reply'),
+        id: `other-${n}`,
+        title: '/other/file.txt'
+      })),
+      { ...chat('former reply'), id: former },
+      { ...chat('colleague reply'), id: colleague },
+      { ...chat('same project'), id: thread, lastActivityAt: now - 1 }
+    ]
+    expect(visibleBotRecentChats(rows, now, scope)).toEqual([rows.at(-1)])
+    expect(visibleBotRecentChats(rows, now, { ...scope, root: former })).toEqual([])
+    expect(visibleBotRecentChats(rows, now, { ...scope, root: 'unknown' })).toEqual([])
+    expect(visibleBotRecentChats(rows, now, { ...scope, botId: 'b' })).toEqual([])
+    expect(visibleBotRecentChats(rows, now)).toEqual(rows.slice(0, 10))
+  })
+
   it('quotes dollar signs reversibly in every Codex reference field', () => {
     const recent = {
       ...chat('지난 대화의 $sample-note'),

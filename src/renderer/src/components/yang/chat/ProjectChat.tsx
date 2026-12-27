@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { BotGroupChat, type BotGroupRoomTools } from '@/components/bots/BotGroupChat'
 import { BotGroupOwnerTextContext } from '@/components/bots/BotGroupMessageList'
 import { addressedGroupDraft, type RoomRouting } from '@/components/bots/bot-group-room-tools'
+import { useBotGroupFollowUps } from '@/components/bots/use-bot-group-follow-ups'
 import { ChatLanguage } from './ChatLanguage'
 import { GroupPaper } from './GroupPaper'
 import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '@/components/native-chat/drafts/native-chat-draft-scope'
@@ -23,13 +24,17 @@ import {
 } from '../../../../../shared/bots/bot-group-mentions'
 import { isReleased, projectOf } from '../../../../../shared/yang-company/directory'
 import { useDirectory } from '../company/directory-store'
+import { chatBadge } from '../company/badges'
+import { useCompany } from '../company/roster'
+import { staffLabel } from '../works/identity'
+import { useWorkPostAction } from './use-work-post-action'
 import { officeRouting } from './room-routing'
 import { useRoomSourceDetails } from './room-source-details'
-import { roomProgress, recordedPost } from './room-receipts'
+import { missedHandoff, roomProgress } from './room-receipts'
+import { recoverRoomPost } from './room-post'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { Receipts, RoomStatus } from './Receipts'
-import { callBotGroupRpc } from '@/lib/bot-group-rpc'
-import type { BotGroupTranscript } from '../../../../../shared/bots/bot-group-transcript'
+import { ReceiptMessages } from './ReceiptMessages'
 import { GroupDeliveries } from '../GroupDeliveries'
 import { RoomTools } from './RoomTools'
 import { roomRecipient } from './session-controls'
@@ -56,14 +61,7 @@ export default function ProjectChat(props: ProjectProps) {
     )
   )
   const viewTab = useMemo(
-    () =>
-      tab
-        ? {
-            tabId: tab.id,
-            worktreeId,
-            conversation: `room:${roomId}`
-          }
-        : null,
+    () => (tab ? { tabId: tab.id, worktreeId, conversation: `room:${roomId}` } : null),
     [tab, worktreeId, roomId]
   )
   const { directory } = useDirectory()
@@ -73,6 +71,7 @@ export default function ProjectChat(props: ProjectProps) {
   )
   const project = useMemo(() => projectOf(directory, props.roster), [directory, props.roster])
   const ownerTextDetails = useRoomSourceDetails(group, project)
+  const renderOwnerAction = useWorkPostAction(props.roster, roomId)
   const defaultId = routing.leadId ?? botGroupSingleRecipient('', group, props.people)
   const lead = props.people.find(
     (person) =>
@@ -83,15 +82,9 @@ export default function ProjectChat(props: ProjectProps) {
       !isReleased(project, props.roster, person.id) &&
       (!routing.leadId || botGroupQuotedReplyDraft(person.id, '', group, props.people) !== null)
   )
-  const [followUps, setMode] = useState<'queue' | 'steer'>('steer')
-  const recoverPost = async (messageId: string) => {
-    const threadId = roomId === group.id ? undefined : roomId
-    const page = await callBotGroupRpc<BotGroupTranscript>(group, 'bots.groups.read', {
-      groupId: group.id,
-      threadId
-    })
-    return recordedPost(page.messages, group.id, threadId, messageId)
-  }
+  const { mode: followUps = 'steer', setMode } = useBotGroupFollowUps(group.hostId, roomId)
+  const recoverPost = (messageId: string) =>
+    recoverRoomPost(group, roomId === group.id ? undefined : roomId, messageId)
   return (
     <ChatLanguage tab={viewTab} lead={lead?.name} archived={Boolean(project.archivedAt)}>
       <BotGroupOwnerTextContext.Provider value={ownerTextDetails}>
@@ -104,6 +97,8 @@ export default function ProjectChat(props: ProjectProps) {
           followUps={followUps}
           routing={routing}
           recoverPost={recoverPost}
+          MessageList={ReceiptMessages}
+          renderOwnerAction={renderOwnerAction}
           renderRoomTools={(tools) => (
             <RoomBar
               {...props}
@@ -136,7 +131,8 @@ function RoomBar({
   toggle: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const { directory } = useDirectory()
+  const company = useCompany()
+  const { directory } = company
   const project = projectOf(directory, roster)
   const { sessions, sending, loading } = tools
   const notice = useRoomSignals().find((row) => row.room === roomId)
@@ -178,6 +174,7 @@ function RoomBar({
       id: m.botId,
       person,
       released: isReleased(project, roster, m.botId),
+      missed: missedHandoff(session, tools.messages, m.stoppedThroughSequence),
       work: progress.running.get(m.sessionId),
       working: progress.running.has(m.sessionId),
       interrupts: session?.steerInterrupts,
@@ -230,16 +227,21 @@ function RoomBar({
     !speaker.released &&
     !speaker.person.paused &&
     !project.archivedAt
-  const activeName = speaker?.person?.name ?? '同事'
+  const display = (bot?: Bot) => (bot ? chatBadge(company.people, bot) : '同事')
+  const missed = members
+    .filter((m) => m.person && !m.released && m.missed)
+    .map((m) => display(m.person))
+    .join('、')
+  const activeName = display(speaker?.person)
   const idle = !recipient
     ? '群聊'
     : recipient.person.paused || isReleased(project, roster, recipient.person.id)
       ? '请换位同事'
-      : `交给${recipient.person.name}`
+      : `交给${display(recipient.person)}`
   const work = speaker?.work
   const action = work && progress.joined.has(work.operation) ? '本轮收到' : '在做'
   const status = waiting.length
-    ? `等你答复 · ${waiting.map((m) => m.person?.name ?? '同事').join('、')}`
+    ? `等你答复 · ${waiting.map((m) => display(m.person)).join('、')}`
     : sending
       ? '正在发送…'
       : loading
@@ -247,7 +249,7 @@ function RoomBar({
         : project.archivedAt
           ? '项目已归档'
           : active.length > 1
-            ? `${active.length} 人在做 · ${active.map((m) => m.person?.name).join('、')}`
+            ? `${active.length} 人在做 · ${active.map((m) => display(m.person)).join('、')}`
             : speaker
               ? [action, activeName, work?.task].filter(Boolean).join(' · ')
               : progress.summary || idle
@@ -259,13 +261,13 @@ function RoomBar({
         className="flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs"
       >
         <RoomStatus status={status} question={question} />
-        <Receipts tools={tools} />
+        <Receipts tools={tools} missed={missed} />
         <GroupDeliveries key={roomId} room={roomId} tools={tools} agent={recipient?.person.agent} />
         {narrow && <div className="h-0 w-full" aria-hidden />}
         <RoomTools
           key={recipient?.id ?? 'unaddressed'}
           compact={compact}
-          label={recipient ? `${recipient.person.name} · 群聊` : '请点名一位同事'}
+          label={recipient ? `${display(recipient.person)} · 群聊` : '请点名一位同事'}
           agent={recipient?.person.agent}
           session={recipient?.session}
           composerRef={tools.composerRef}
@@ -289,7 +291,7 @@ function RoomBar({
                 ({ id, person, working, waiting, released, interrupts }) =>
                   person && (
                     <div key={id} className="flex items-center gap-1 p-1">
-                      <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm">{display(person)}</span>
                       <span className="text-xs text-muted-foreground">
                         {waiting
                           ? '待答'
@@ -350,7 +352,7 @@ function RoomBar({
             {narrow ? '排队' : '改为排队'}
           </Button>
         )}
-        {(active.length > 0 || queuedOnly || followUps === 'queue') && (
+        {(tools.stops.length > 0 || queuedOnly || followUps === 'queue') && (
           <Popover>
             <PopoverTrigger asChild>
               <Button size="xs" variant="ghost" aria-label="发送方式与停止" title="发送方式与停止">
@@ -365,24 +367,31 @@ function RoomBar({
                     ? '这位同事不能中途接话，可以排到下一轮。'
                     : followUps === 'steer'
                       ? '直接发送会尝试插话，收到后回执会更新。'
-                      : '接下来的消息会排到下一轮。'}
+                      : '这条消息会排到下一轮。'}
                 </p>
                 {!queuedOnly && (
                   <Button size="xs" variant="outline" disabled={sending} onClick={toggle}>
                     {followUps === 'steer' ? '改为排队' : '恢复同轮插话'}
                   </Button>
                 )}
-                {active.map((member) => (
-                  <Button
-                    key={member.id}
-                    size="xs"
-                    variant="ghost"
-                    disabled={sending}
-                    onClick={() => tools.stop(member.id)}
-                  >
-                    <span className="truncate">停止{member.person?.name ?? '这位同事'}</span>
-                  </Button>
-                ))}
+                {tools.stops.length > 0 && (
+                  <p>下方按人停止本话题的执行和排队工作。输入框旁的方块会停止本话题所有人。</p>
+                )}
+                {tools.stops.map((target) => {
+                  const label = staffLabel(company, target.botId)
+                  return label ? (
+                    <Button
+                      key={target.expectedMember.sessionId}
+                      size="xs"
+                      variant="ghost"
+                      className="h-auto whitespace-normal break-all"
+                      disabled={sending || loading}
+                      onClick={() => tools.stop(target)}
+                    >
+                      停止{label}在本话题的工作
+                    </Button>
+                  ) : null
+                })}
               </div>
             </PopoverContent>
           </Popover>

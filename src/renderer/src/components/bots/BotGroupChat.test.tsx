@@ -105,7 +105,12 @@ const allBots: readonly Bot[] = [...bots, ...largeBots]
 vi.mock('@/lib/bot-group-list', () => ({ useBotGroups: () => allGroups }))
 vi.mock('@/lib/bot-catalog', () => ({ useBots: () => allBots }))
 vi.mock('./use-bot-group-transcript', () => ({
-  useBotGroupTranscript: () => ({ data: null, apply: vi.fn(), loadEarlier: vi.fn() })
+  useBotGroupTranscript: () => ({
+    data: null,
+    apply: vi.fn(),
+    loadEarlier: vi.fn(),
+    refresh: vi.fn()
+  })
 }))
 vi.mock('./use-bot-group-room-read', () => ({ useBotGroupRoomRead: () => {} }))
 vi.mock('./BotGroupTranscriptOwner', () => ({
@@ -113,11 +118,21 @@ vi.mock('./BotGroupTranscriptOwner', () => ({
   useBotGroupFileContexts: () => new Map()
 }))
 vi.mock('./use-bot-group-composer-room', () => ({
-  useBotGroupComposerRoom: () => ({ room: undefined, mentionNames: [], recipientId: null }),
+  useBotGroupComposerRoom: () => ({
+    room: undefined,
+    mentionNames: [],
+    recipientId: null,
+    localBots: allBots
+  }),
   useBotGroupRoomNotices: () => ({ notices: [], setError: () => {} })
 }))
 vi.mock('./use-bot-group-composer-transport', () => ({
-  useBotGroupComposerTransport: () => ({})
+  useBotGroupComposerTransport: () => ({
+    transport: { runtime: 'local', sendOut: false },
+    pendingPost: null,
+    retryPendingPost: vi.fn(),
+    discardPendingPost: vi.fn()
+  })
 }))
 vi.mock('./use-bot-transcript-follow', () => ({
   useBotTranscriptFollow: () => ({

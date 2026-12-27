@@ -11,6 +11,14 @@ export type NewBotDialogProps = {
   /** Closed with `made` once that bot is created, else dismissed. */
   onOpenChange: (open: boolean, made?: Bot) => void
   onCreated?: (bot: Bot) => void
+  /** A local staff form owns navigation after creation and can show a role preview. */
+  localHire?: {
+    title: string
+    preview: React.ReactNode
+    onPick: () => void
+    dirty?: boolean
+    look?: (disabled: boolean) => React.ReactNode
+  }
   /** A suggested name; mount the dialog when it opens so the suggestion is fresh. */
   initialName?: string
   /** A suggested purpose, seeded into SOUL.md like a typed one. */

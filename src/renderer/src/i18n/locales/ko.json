@@ -2353,8 +2353,7 @@
     "mainWindow": "기본 창",
     "moveWorkspaceToNewWindow": "워크스페이스를 새 창으로 이동",
     "moveTabToNewWindow": "탭을 새 창으로 이동",
-    "moveBackToMainWindow": "기본 창으로 되돌리기",
-    "windowTitleFormat": "{{title}} — Orca"
+    "moveBackToMainWindow": "기본 창으로 되돌리기"
   },
   "tray": {
     "openOrca": "Orca 열기",
@@ -33126,7 +33125,6 @@
       "saving": "저장 중…",
       "allBots": "모든 봇",
       "onlyWhenMentioned": "멘션될 때만",
-      "stopValue": "{{value0}} 중지",
       "replyToValue": "{{value0}}에 답장",
       "manageMembersMenu": "멤버 관리…",
       "removingDefault": "{{name}}을(를) 제거하면 답장 설정이 “멘션될 때만”으로 바뀝니다.",

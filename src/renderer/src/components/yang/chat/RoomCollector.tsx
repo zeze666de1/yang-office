@@ -10,7 +10,7 @@ import { isPathOutsideAllowedDirectoriesError } from '../../../../../shared/file
 import { callBotGroupRpc } from '@/lib/bot-group-rpc'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { catchUpRoom, parseCursor } from './room-cursor'
-import { deliverySources } from './delivery-sources'
+import { deliveryDirectories, deliverySources } from './delivery-sources'
 import { onManualReceipt, reportIssue, updateDesk } from './inbox-store'
 import { deliveryLinks } from './room-receipts'
 import { forgetRoom, signalRoom } from './room-signals'
@@ -37,6 +37,8 @@ export function RoomCollector({
   // Don't keep reopening the same out-of-project file on every streamed group event.
   // Keep the operation on the existing retry cursor until picked or the workspace reconnects.
   const outside = useRef(new Set<string>())
+  // A still-unwritten sibling keeps this turn on the retry cursor, not its known folders.
+  const folders = useRef(new Map<string, Set<string>>())
   const collect = useEffectEvent(async (signal: AbortSignal) => {
     const args = { groupId, threadId }
     const result = await catchUpRoom({
@@ -75,7 +77,21 @@ export function RoomCollector({
             )
           ).items
         let incomplete = false
-        for (const source of deliverySources(room, turn, items, context)) {
+        const sources = deliverySources(room, turn, items, context)
+        const directories = folders.current.get(turn.operationId) ?? new Set<string>()
+        const paths = sources
+          .filter(
+            (s) => !s.image && !directories.has(s.original) && !outside.current.has(fileKey(s))
+          )
+          .map((s) => s.original)
+        for (const path of await deliveryDirectories(paths, signal)) {
+          directories.add(path)
+        }
+        signal.throwIfAborted()
+        for (const source of sources) {
+          if (!source.image && directories.has(source.original)) {
+            continue
+          }
           signal.throwIfAborted()
           if (outside.current.size && outside.current.has(fileKey(source))) {
             incomplete = true
@@ -91,8 +107,12 @@ export function RoomCollector({
           }
         }
         if (incomplete) {
+          if (directories.size) {
+            folders.current.set(turn.operationId, directories)
+          }
           throw new Error('仍有交件待核')
         }
+        folders.current.delete(turn.operationId)
         if (
           !context &&
           deliveryLinks({ ...turn, reply: botGroupCompletedReply(items)?.full ?? turn.reply })
@@ -166,6 +186,7 @@ export function RoomCollector({
     }
     const reconnect = () => {
       outside.current.clear()
+      folders.current.clear()
       run()
     }
     window.addEventListener('online', reconnect)
@@ -184,6 +205,7 @@ export function RoomCollector({
   }, [key, groupId, group.hostId, group.name, room])
   useEffect(() => {
     outside.current.clear()
+    folders.current.clear()
     again.current?.()
   }, [ready, key, group.name, group.hostId, groupId])
   return null

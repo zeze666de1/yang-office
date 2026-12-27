@@ -1,15 +1,14 @@
-import { useState } from 'react'
-import {
-  portraitArt,
-  type PortraitMood,
-  type ExpressionArt,
-  type ExpressionKey
-} from '../expressions'
+import { useSyncExternalStore } from 'react'
+import { actionArt, type PortraitMood } from '../expressions'
 import { stateOf } from '../scene/layout'
 import { fairyFilter } from '../growth/wardrobe'
-import { fallbackArt, type Actor } from './cast'
-import { identityFor, sheetStyle } from './performance'
+import { actorFigure, type Actor } from './cast'
+import { pawnLabel } from './labels'
+import { fairyLetter, identityFor, sheetStyle, wings } from './performance'
+import { expressionClock } from './figure'
+import type { Room } from './room'
 import type { RoomScreen } from './screen'
+import { FigureCanvas } from '../expressions/Figure'
 
 function expression(actor: Actor): PortraitMood {
   const p = actor.person
@@ -22,42 +21,51 @@ function expression(actor: Actor): PortraitMood {
   if (!p?.handoff && stateOf(p?.status) === 'idle' && /喜|开心|雀跃|兴奋/.test(p?.mood ?? '')) {
     return 'happy'
   }
-  return stateOf(p?.status) === 'busy' ? 'work' : 'speak'
+  return stateOf(p?.status) === 'busy' ? 'work' : 'listen'
 }
 
-export function Face({ actor, mood }: { actor: Actor; mood?: PortraitMood }) {
-  const [loaded, setLoaded] = useState<{ key: ExpressionKey; sheet: ExpressionArt }>()
+export function Face({ actor, mood, room }: { actor: Actor; mood?: PortraitMood; room?: Room }) {
   const chosen = mood ?? expression(actor)
   const key = identityFor(actor)
-  const sheet = portraitArt(key, chosen)
-  const prior = loaded?.key === key ? loaded.sheet : undefined
-  const ready = prior?.url === sheet.url
-  const visible = ready ? sheet : prior
-  return (
+  const uniform = actor.person?.uniform
+  const source = actor.person ? room?.people.get(actor.person.id) : room?.boss
+  const clock = expressionClock(source)
+  const frame = useSyncExternalStore(clock.subscribe, clock.snapshot)
+  const art = key === 'fairy' ? (fairyLetter(frame.visit) ?? wings[frame.wing]) : actionArt(key, 0)
+  const fallback = (
     <span
-      className="yp-portrait"
-      data-face-art={key}
-      data-mood={chosen}
-      aria-hidden
+      className="absolute inset-0"
       style={{
-        ...(visible ? sheetStyle(visible) : fallbackArt(actor)),
-        filter: key === 'fairy' ? fairyFilter(actor.person?.uniform?.hue) : undefined
+        ...sheetStyle(art),
+        filter: key === 'fairy' ? fairyFilter(uniform?.hue) : undefined
       }}
-    >
-      {!ready && (
-        <img
-          hidden
-          alt=""
-          src={sheet.url}
-          key={sheet.url}
-          onLoad={() => setLoaded({ key, sheet })}
+    />
+  )
+  return (
+    <span className="yp-portrait" data-face-art={key} data-mood={chosen} aria-hidden>
+      {key === 'fairy' ? (
+        fallback
+      ) : (
+        <FigureCanvas
+          figure={actorFigure(actor)}
+          pose={{
+            motion: chosen === 'speak' ? 'speak' : 'listen',
+            mood: chosen,
+            close: true,
+            blink: frame.blink,
+            inhale: frame.inhale,
+            speak: frame.speak
+          }}
+          play={!source}
+          devicePixels
+          fallback={fallback}
         />
       )}
     </span>
   )
 }
 
-export function Encounter({ screen }: { screen: RoomScreen }) {
+export function Encounter({ screen, room }: { screen: RoomScreen; room?: Room }) {
   const { target, actors, chat, holding } = screen
   if (!target || chat) {
     return null
@@ -66,12 +74,11 @@ export function Encounter({ screen }: { screen: RoomScreen }) {
   if (!staff?.person) {
     return null
   }
-  const person = staff.person
   return (
     <div className="yp-encounter ga-bar" aria-hidden data-met={holding}>
-      <Face actor={staff} />
-      <strong>{person.name}</strong>
-      <Face actor={actors[0]} mood="listen" />
+      <Face actor={staff} room={room} />
+      <strong>{pawnLabel(staff.person, actors).short}</strong>
+      <Face actor={actors[0]} mood="listen" room={room} />
     </div>
   )
 }

@@ -1,5 +1,7 @@
-import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { InFlightPromiseDedupe } from '../../../../shared/concurrency/in-flight-promise-dedupe'
 import { errnoCodeOrUnknown } from '../../../../shared/errors/errno-code'
+import { renameWithWindowsRetry } from '../../../filesystem/windows-rename-retry'
 import {
   importLegacyHistoriesIfSharedAbsent,
   legacyHistoryInputsKey
@@ -89,7 +91,7 @@ async function writeTextAtomically(path: string, text: string): Promise<void> {
   await rm(tmpPath, { force: true })
   try {
     await writeFile(tmpPath, text, { encoding: 'utf-8', flag: 'wx' })
-    await rename(tmpPath, path)
+    await renameWithWindowsRetry(tmpPath, path)
   } finally {
     await rm(tmpPath, { force: true })
   }
@@ -132,11 +134,16 @@ async function retryLegacyHistoryImport(
   await writeTextAtomically(paths.statePath, `${JSON.stringify(state)}\n`)
 }
 
-/**
- * Off the startup path: imports the shared history until it settles, retrying on later launches.
- * Never rejects.
- */
-export async function settleLegacyHistoryImport(paths: LegacyHistoryImportPaths): Promise<void> {
+// Multiple services can reach the same marker during startup. A competing pass could
+// remove a live import copy or the other writer's .tmp. Don't expire an active copy.
+const historyImports = new InFlightPromiseDedupe<void>(0)
+
+export function settleLegacyHistoryImport(paths: LegacyHistoryImportPaths): Promise<void> {
+  return historyImports.run(paths.statePath, () => settleOnce(paths))
+}
+
+/** Off the startup path. Never rejects, so a failed import can retry on a later launch. */
+async function settleOnce(paths: LegacyHistoryImportPaths): Promise<void> {
   try {
     const text = await readTextIfPresent(paths.statePath)
     const state = text === null ? {} : parseLegacyHistoryState(text)

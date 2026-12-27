@@ -1,19 +1,24 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CircleGauge, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { GameArt } from '../../illustration'
+import { LeisureControl } from '../../engines/Leisure'
 import { MotorArt } from '../../motor'
 import { changeLife, useLifePreferences } from '../../life/preferences'
 import { setBuilding, useBuilding } from '../preferences'
 
-export function BuildingControls({ onTeam }: { onTeam: () => void }) {
+type Props = { onTeam: () => void; children?: ReactNode }
+
+export function BuildingControls({ onTeam, children }: Props) {
   const { quick, name, motorDisplay } = useBuilding()
   const { quiet } = useLifePreferences()
   const [renaming, changeName] = useState(false)
   const [draft, write] = useState(name)
   return (
     <div className="yt-settings scrollbar-sleek">
+      {children}
+      <LeisureControl compact />
       <Button variant="ghost" size="sm" onClick={onTeam}>
         <GameArt name="plus" size={20} />
         加部门和工位

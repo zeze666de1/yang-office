@@ -10,6 +10,7 @@ const {
   directory,
   child,
   inventory,
+  digest: fileDigest,
   projectReference,
   offlineDatabase,
   readJSON,
@@ -99,12 +100,36 @@ function botForSandbox(row) {
   )
   return bot
 }
-function rooms(file, historyOnly = false) {
+// The live store creates temporary views and claims old homes. Keep the offline snapshot query-only.
+function offlineGroupReader(db, profile) {
+  const owner = one(db, "SELECT 1 FROM pragma_table_info('bot_groups') WHERE name = 'profile_id'")
+    ? 'profile_id'
+    : 'NULL'
+  const homes = JSON.stringify(profile.folderWorkspaces.map((w) => w.id))
+  const scope = `WITH active_bot_groups AS (
+      SELECT rowid AS ordinal, id, record FROM main.bot_groups
+      WHERE ${owner} = ? OR (${owner} IS NULL AND
+        json_extract(record, '$.folderWorkspaceId') IN (SELECT value FROM json_each(?)))
+    ), active_bot_group_messages AS (
+      SELECT * FROM main.bot_group_messages WHERE group_id IN (SELECT id FROM active_bot_groups)
+    )`
+  function prepare(sql) {
+    const statement = db.prepare(`${scope} ${sql}`)
+    return {
+      all: (...args) => statement.all(profileId, homes, ...args),
+      get: (...args) => statement.get(profileId, homes, ...args)
+    }
+  }
+  return { db: { prepare } }
+}
+
+function rooms(file, profile, historyOnly = false) {
   return readOnly(file, (db) => {
-    const groups = listBotGroupListing.call({ db }).sort((a, b) => a.id.localeCompare(b.id))
+    const reader = offlineGroupReader(db, profile)
+    const groups = listBotGroupListing.call(reader).sort((a, b) => a.id.localeCompare(b.id))
     check(groups.length === one(db, 'SELECT count(*) n FROM bot_groups').n, 'native group parsing')
     const messages = groups
-      .flatMap((g) => listBotGroupMessages.call({ db }, g.id, -1))
+      .flatMap((g) => listBotGroupMessages.call(reader, g.id, -1))
       .sort((a, b) => a.sequence - b.sequence)
     check(
       messages.length === one(db, 'SELECT count(*) n FROM bot_group_messages').n,
@@ -114,7 +139,7 @@ function rooms(file, historyOnly = false) {
       db,
       'SELECT group_id, latest FROM bot_group_sidebar WHERE latest IS NOT NULL ORDER BY group_id'
     ).map((s) => ({ id: s.group_id, latest: JSON.parse(s.latest) }))
-    const pending = listPendingBotGroupTurns.call({ db }).length
+    const pending = listPendingBotGroupTurns.call(reader).length
     const queues = Object.fromEntries(
       [
         'bot_group_pending',
@@ -238,12 +263,12 @@ function readState(dir, strict) {
   })
 }
 
-function readRooms(dir, historyOnly = false) {
+function readRooms(dir, profile, historyOnly = false) {
   const db = join(dir, 'orchestration.db')
   if (!fs.existsSync(db)) {
     return { groups: [], messages: [], sidebars: [], operations: [], pending: 0, queues: {} }
   }
-  return offlineDatabase(db, (file) => rooms(file, historyOnly))
+  return offlineDatabase(db, (file) => rooms(file, profile, historyOnly))
 }
 
 function validateOwners(profile, room) {
@@ -510,12 +535,18 @@ function verify(stage, target = stage) {
   const receipts = directory(join(stage, receiptFolder))
   const receipt = readJSON(join(receipts, 'receipt.json'))
   check(receipt.version === 1, 'unknown receipt')
+  if (receipt.historySha256 !== undefined) {
+    check(
+      fileDigest(regular(join(receipts, 'history.json'))) === receipt.historySha256,
+      'history changed after import'
+    )
+  }
   check(
     receipt.homeFiles === digest(inventory(join(stage, 'bots'))),
     'employee files changed after import'
   )
   const { profile } = readState(stage, true)
-  const room = readRooms(stage)
+  const room = readRooms(stage, profile)
   validateOwners(profile, room)
   check(
     profile.automations.length === 0 &&
@@ -565,7 +596,7 @@ async function run(action, options) {
   }
   const source = root(options.source)
   const { profile, revision } = readState(source, false)
-  const room = readRooms(source, action === 'history')
+  const room = readRooms(source, profile, action === 'history')
   if (action === 'history') {
     return require('./history.cjs').history(source, options, profile, room, readOnly)
   }
@@ -602,7 +633,21 @@ async function run(action, options) {
   }
   const inputs = [source, homesDir, ...Object.values(mapping)]
   return publishNew(target, inputs, async (stage) => {
-    const receipts = fs.mkdirSync(join(stage, receiptFolder), { recursive: true })
+    const receipts = join(stage, receiptFolder)
+    // Read the same offline company before detaching private sessions. Publish only
+    // when both the normal import and its optional read-only archive verify.
+    const history = options.history
+      ? await require('./history.cjs').history(
+          source,
+          { target: receipts, files: options.files },
+          profile,
+          room,
+          readOnly
+        )
+      : null
+    if (!history) {
+      fs.mkdirSync(receipts)
+    }
     fs.mkdirSync(join(stage, 'bots'))
     fs.mkdirSync(join(stage, 'project-roots'))
     for (const repo of domains.repos) {
@@ -628,14 +673,15 @@ async function run(action, options) {
     writeJSON(join(receipts, 'directory.json'), dir)
     writeJSON(join(receipts, 'receipt.json'), {
       version: 1,
+      ...(history && { historySha256: fileDigest(join(receipts, 'history.json')) }),
       homeFiles: digest(inventory(join(stage, 'bots'))),
-      summary,
+      summary: history ? { ...summary, history } : summary,
       hashes: fingerprints(domains, room, homes, dir)
     })
     const readback = verify(stage, target)
     check(
       readState(source, false).revision === revision &&
-        digest(readRooms(source)) === digest(room) &&
+        digest(readRooms(source, profile)) === digest(room) &&
         digest(projectedHomes(homesDir, profile, options.memory)) === digest(homes),
       'source changed during import'
     )

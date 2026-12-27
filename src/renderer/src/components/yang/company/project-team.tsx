@@ -163,8 +163,7 @@ export function TemporarySeats({
   disabled: boolean
   save: (next: Project) => void
 }) {
-  const [selected, setSelected] = useState('')
-  const [handover, setHandover] = useState('')
+  const [draft, setDraft] = useState({ id: '', slot: '', text: '' })
   const [error, setError] = useState<string | null>(null)
   const staff = company.people.filter(
     (p) =>
@@ -174,7 +173,11 @@ export function TemporarySeats({
   if (!staff.length && !form.released?.length) {
     return null
   }
-  const person = staff.find((p) => p.id === selected) ?? staff[0]
+  const person = staff.find((p) => p.id === draft.id) ?? staff[0]
+  const session = room.members.find((m) => m.botId === person?.id)?.sessionId
+  // A catalog refresh can reorder the list or replace a member's session while typing.
+  const slot = JSON.stringify([room.id, person?.id, session])
+  const handover = draft.slot === slot ? draft.text : ''
   const out = person && isReleased(form, room, person.id)
   const lead =
     person &&
@@ -188,7 +191,9 @@ export function TemporarySeats({
       const next = changeSeat(form, room, person.profile, out ? null : handover, Date.now())
       setError(null)
       save(next)
-      setHandover('')
+      if (out) {
+        setDraft({ id: person.id, slot: '', text: '' })
+      }
     } catch (err) {
       setError(explain(err))
     }
@@ -201,9 +206,8 @@ export function TemporarySeats({
           <Choice
             label="临时工位"
             value={person.id}
-            onChange={(v) => {
-              setSelected(v)
-              setHandover('')
+            onChange={(id) => {
+              setDraft({ id, slot: '', text: '' })
               setError(null)
             }}
             options={staff.map((p) => [p.id, `${p.name} · ${p.nativeName}`])}
@@ -219,7 +223,7 @@ export function TemporarySeats({
                 maxLength={800}
                 rows={2}
                 value={handover}
-                onChange={(e) => setHandover(e.target.value)}
+                onChange={(e) => setDraft({ id: person.id, slot, text: e.target.value })}
                 placeholder="交付位置、接手人和下一步"
               />
             </Field>

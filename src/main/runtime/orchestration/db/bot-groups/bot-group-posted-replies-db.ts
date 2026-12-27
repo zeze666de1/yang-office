@@ -7,6 +7,7 @@ import {
   type BotGroupReplyOrder
 } from '../../../../../shared/bots/bot-group-schema'
 import type { OrchestrationDbConnection } from '../orchestration-db'
+import { requireBotGroup } from './bot-group-profile'
 
 const DETACHED_REPLY_LIMIT = 40
 const FULL_WAKE_RECORD_LIMIT = 32 * 1024
@@ -92,6 +93,7 @@ export function postBotGroupReply(
   reply = message.turns[0]?.reply
 ): boolean {
   const { id, groupId, threadId, turns } = message
+  requireBotGroup(this, groupId)
   const {
     operationId,
     frozenItems: _frozen,
@@ -126,7 +128,7 @@ function replyWake({ db }: OrchestrationDbConnection, row: Record<string, unknow
     .prepare(`SELECT CASE WHEN octet_length(m.record) <= ? THEN json_extract(m.record, '$.turns[0]')
            ELSE coalesce(p.turn_excerpt, json_remove(json_extract(m.record, '$.turns[0]'), '$.frozenItems')) END AS turn,
            p.turn_excerpt IS NULL AND octet_length(m.record) > ? AS legacy_archive
-      FROM bot_group_posted_replies p JOIN bot_group_messages m ON m.id = p.message_id WHERE p.id = ?`)
+      FROM bot_group_posted_replies p JOIN active_bot_group_messages m ON m.id = p.message_id AND m.group_id = p.group_id WHERE p.id = ?`)
     .get(FULL_WAKE_RECORD_LIMIT, FULL_WAKE_RECORD_LIMIT, position.id)
   const raw = stored?.turn
   const turn = typeof raw === 'string' && BotGroupTurnSchema.safeParse(JSON.parse(raw)).data
@@ -158,7 +160,7 @@ export function latestBotGroupReplyId(
 ): number {
   const row = this.db
     .prepare(`SELECT max(id) AS id FROM bot_group_posted_replies
-    WHERE group_id = ? AND thread_id = ?`)
+    WHERE group_id = ? AND thread_id = ? AND group_id IN (SELECT id FROM active_bot_groups)`)
     .get(groupId, threadId ?? '')
   return Number(row?.id ?? 0)
 }
@@ -170,7 +172,7 @@ export function* listBotGroupRoomReplyWakes(
   { first, last, afterId, throughId, after }: BotGroupReplyRange
 ): Generator<ReplyWake> {
   const select = `SELECT id, operation_id, after_sequence, reply_order, reply_tie
-    FROM bot_group_posted_replies WHERE group_id = ? AND thread_id = ?`
+    FROM bot_group_posted_replies WHERE group_id = ? AND thread_id = ? AND group_id IN (SELECT id FROM active_bot_groups)`
   const scope = [groupId, threadId ?? ''] as const
   const anchor = after?.anchor ?? 0
   const same =
@@ -204,6 +206,7 @@ export async function findBotGroupReplyAnchor(
   completedAt: number,
   isCurrent: () => boolean
 ): Promise<number | undefined> {
+  requireBotGroup(this, groupId)
   const { db } = this
   const scope = [groupId, threadId ?? ''] as const
   const newest = db

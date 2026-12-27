@@ -1,0 +1,63 @@
+{
+  "format": "yang-office-assets-v1",
+  "packId": "office.sample",
+  "version": "1.0.0",
+  "author": "Yang Office",
+  "license": "MIT (see repository LICENSE)",
+  "width": 128,
+  "height": 64,
+  "sha256": "0875a4c3dfae295e169774fda165b73b8b24bc69a89381e3219308f68a097acb",
+  "png": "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",
+  "parts": [
+    {
+      "partId": "walnut",
+      "label": "胡桃木书桌",
+      "kind": "furniture",
+      "slot": "desk",
+      "frames": [{ "rect": [1, 5, 30, 23], "durationMs": 160 }]
+    },
+    {
+      "partId": "plum",
+      "label": "梅紫短发",
+      "kind": "hair",
+      "slot": "hair",
+      "frames": [{ "rect": [33, 1, 30, 27], "durationMs": 160 }]
+    },
+    {
+      "partId": "blue",
+      "label": "湖蓝台灯",
+      "kind": "object",
+      "slot": "lamp",
+      "frames": [{ "rect": [69, 2, 22, 27], "durationMs": 160 }]
+    },
+    {
+      "partId": "oak",
+      "label": "金橡木地板",
+      "kind": "style",
+      "slot": "floor",
+      "frames": [{ "rect": [96, 0, 32, 32], "durationMs": 160 }]
+    },
+    {
+      "partId": "wand",
+      "label": "星星手杖",
+      "kind": "accessory",
+      "slot": "prop",
+      "frames": [
+        { "rect": [0, 32, 32, 32], "durationMs": 160 },
+        { "rect": [32, 32, 32, 32], "durationMs": 160 },
+        { "rect": [64, 32, 32, 32], "durationMs": 160 }
+      ]
+    },
+    {
+      "partId": "signal",
+      "label": "星星闪烁",
+      "kind": "action",
+      "slot": "action",
+      "frames": [
+        { "rect": [0, 32, 32, 32], "durationMs": 160 },
+        { "rect": [32, 32, 32, 32], "durationMs": 160 },
+        { "rect": [64, 32, 32, 32], "durationMs": 160 }
+      ]
+    }
+  ]
+}

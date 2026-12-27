@@ -71,7 +71,6 @@ function renderMemberTurn(
         roomRows={new BotGroupTranscriptRows()}
         tabId="room-tab"
         isVisible
-        onStop={() => {}}
         onReply={() => {}}
         scrollMessageToTop={() => {}}
       />
@@ -94,9 +93,9 @@ it("draws a member's quiet result as its bot chat does, never its marker", () =>
 })
 
 it('shows a mail wake steered into a turn its opener keeps only while that turn works', () => {
-  expect(
-    renderMemberTurn('running', 'Peer replied', true).querySelector('[aria-label="Stop Triage"]')
-  ).not.toBeNull()
+  const wake = renderMemberTurn('running', 'Peer replied', true)
+  expect(wake.querySelector('[data-group-turn="mail-op"]')).not.toBeNull()
+  expect(wake.querySelector('[aria-label="Stop Triage"]')).toBeNull()
   cleanup()
   expect(renderMemberTurn('completed', 'Peer replied', true).textContent).toBe('')
   cleanup()
@@ -159,7 +158,6 @@ it('hides item comments and status moves in a group room while keeping Needs you
         roomRows={new BotGroupTranscriptRows()}
         tabId="room-tab"
         isVisible
-        onStop={() => {}}
         onReply={() => {}}
         scrollMessageToTop={() => {}}
       />

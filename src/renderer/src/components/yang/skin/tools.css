@@ -1,12 +1,16 @@
 /* Crop the same measured frames as illustration/atlas.ts in CSS-only
    surfaces. The original SVG, its accessible name and button stay in place. */
 @media (forced-colors: none) {
+  .yo-paper[data-yo-portal='hire'],
+  :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background])
+    :is(.yo-desk, [data-cube-page='chat']) {
+    --yo-icon-people: url('../../../../../../resources/yang/interface/office.png') 66.362% 1.0929% /
+      409.0395% 306.7797% no-repeat;
+  }
   :root:not([data-plugin-app-theme], [data-window-material], [data-theme-background])
     :is(.yo-desk, [data-cube-page='chat']) {
     --yo-icon-group: url('../../../../../../resources/yang/interface/office.png') 33.7766% 4.3081% /
       452.5% 339.375% no-repeat;
-    --yo-icon-people: url('../../../../../../resources/yang/interface/office.png') 66.362% 1.0929% /
-      409.0395% 306.7797% no-repeat;
     --yo-icon-chat: url('../../../../../../resources/yang/interface/office.png') 3.4632% 7.4401% /
       494.198% 370.6485% no-repeat;
     --yo-icon-book: url('../../../../../../resources/yang/interface/office.png') 33.8865% 95.7854% /

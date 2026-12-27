@@ -14,10 +14,12 @@ import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import {
   historyPage,
   HistoryReference,
+  sameHistoryOriginal,
   visibleHistory,
   HistoryRequest,
   type HistoryRow,
   type HistoryFile,
+  type HistoryFileIntent,
   type HistoryResult
 } from '../../shared/yang-history'
 import { readStreamedSessionDocument } from '../ai-vault/transcripts/session-document-stream'
@@ -64,36 +66,52 @@ function localPath(raw: string, root: string) {
   return { file, key: normalizeRuntimePathForLocalPlatform(file, process.platform) }
 }
 
-// The manifest grants a single exact file. A link must also occur in this employee's visible reply.
+// A normalized name can reject a conflict, but only a manifest spelling can grant access.
 function references(raw: unknown, root: string) {
   const entries = new Map<string, HistoryReference | null>()
+  const originals = new Map<string, { key: string; entry: HistoryReference }>()
   if (Array.isArray(raw)) {
-    for (const [slot, item] of raw.entries()) {
-      const result = HistoryReference.safeParse(item)
-      if (!result.success) {
+    const records: unknown[] = raw
+    for (const [slot, item] of records.entries()) {
+      if (!item || typeof item !== 'object' || !('file' in item) || typeof item.file !== 'string') {
         continue
       }
-      const path = localPath(result.data.file, root)
+      const path = localPath(item.file, root)
       if (!path) {
+        continue
+      }
+      const previous = entries.get(path.key)
+      const result = HistoryReference.safeParse(item)
+      if (previous === null || !result.success || result.data.status === 'blocked') {
+        entries.set(path.key, null)
         continue
       }
       const verified =
         result.data.resolvedPath === undefined ? path : localPath(result.data.resolvedPath, root)
       if (verified?.key !== path.key) {
+        entries.set(path.key, null)
         continue
       }
       const value = { ...result.data, slot, file: verified.file }
-      entries.set(path.key, entries.has(path.key) || value.status === 'blocked' ? null : value)
+      if (previous && !sameHistoryOriginal(previous, value)) {
+        entries.set(path.key, null)
+        continue
+      }
+      entries.set(path.key, value)
+      if (!originals.has(result.data.file)) {
+        originals.set(result.data.file, { key: path.key, entry: value })
+      }
     }
   }
   return (row?: HistoryRow) => {
     const found = new Map<number, HistoryReference>()
     if (row?.role === 'assistant' && entries.size) {
+      const seen = new Set<string>()
       for (const link of deliveryLinks({ reply: row.text })) {
-        const path = localPath(link.path, root)
-        const entry = path && entries.get(path.key)
-        if (entry) {
-          found.set(entry.slot, entry)
+        const grant = originals.get(link.path)
+        if (grant && entries.get(grant.key) && !seen.has(grant.key)) {
+          seen.add(grant.key)
+          found.set(grant.entry.slot, grant.entry)
         }
       }
     }
@@ -101,7 +119,11 @@ function references(raw: unknown, root: string) {
   }
 }
 
-async function inspect(entry: HistoryReference, reveal?: () => boolean): Promise<HistoryFile> {
+async function inspect(
+  entry: HistoryReference,
+  permittedNow?: () => boolean,
+  intent?: HistoryFileIntent
+): Promise<HistoryFile> {
   const { file, slot, bytes, sha256, status } = entry
   const item = (state: HistoryFile['state']) => ({ slot, name: basename(file), state })
   if (status === 'missing') {
@@ -124,7 +146,7 @@ async function inspect(entry: HistoryReference, reveal?: () => boolean): Promise
       return item('blocked')
     }
     let changed = before.size !== bytes
-    if (reveal) {
+    if (permittedNow) {
       // Hash only on an explicit request, never while paging through letters.
       if (!changed) {
         const { handle, stats } = await openLocalRegularFile(file)
@@ -148,12 +170,15 @@ async function inspect(entry: HistoryReference, reveal?: () => boolean): Promise
         after.nlink !== 1 ||
         before.ctimeMs !== after.ctimeMs ||
         relative(await realpath(file), file) ||
-        !reveal()
+        !permittedNow()
       ) {
         return item('blocked')
       }
-      // Always locate the current item in its folder. Never run a linked program or script.
-      shell.showItemInFolder(file)
+      // A normal click can reveal only the verified original. A replacement has its own action.
+      if (intent !== 'verify' && (!changed || intent === 'existing')) {
+        shell.showItemInFolder(file)
+        return { ...item(changed ? 'changed' : 'current'), revealed: true }
+      }
     }
     return item(changed ? 'changed' : 'current')
   } catch (error) {
@@ -176,7 +201,7 @@ async function answer(
     if (!entry || entry.status !== 'readable') {
       return { status: 'unavailable' }
     }
-    const file = await inspect(entry, () => permitted(store, botId))
+    const file = await inspect(entry, () => permitted(store, botId), window.intent)
     result = { status: 'file', botId, file }
   } else {
     result = historyPage(rows, request, revision)

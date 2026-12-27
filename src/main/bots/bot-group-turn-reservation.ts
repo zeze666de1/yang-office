@@ -5,10 +5,17 @@ import {
   type BotGroupTurn
 } from '../../shared/bots/bot-group'
 import type { Bot } from '../../shared/bot-types'
+import { readAgentSessionRecordStore } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { completedGroupReplies } from './bot-group-completed-replies'
 import type { BotGroupRuntime } from './bot-group-runtime'
 import { collectRemoteAnswers } from './bot-group-remote-answers'
+import { botSessionAgent } from './bot-preamble'
+
+/** A room or topic can keep its member session after the bot changes its default agent. */
+export function groupMemberAgent(bot: Pick<Bot, 'agent'>, sessionId: string) {
+  return botSessionAgent(bot.agent, readAgentSessionRecordStore()?.getRecord(sessionId)?.provider)
+}
 
 /** One turn per bot in `botIds` that is a member, each with the room history its session has not
  *  seen (remote members' answers included), owed until native admission; and that history. */
@@ -39,7 +46,7 @@ export async function reserveGroupTurns(
     }
     const operationId = operationIdOf(botId) ?? mintAgentSessionOperationId(Date.now())
     contexts.set(operationId, botGroupContext(history, completed, member))
-    const { name: botName, avatar, avatarColor, avatarOutfit, agent } = bot
+    const { name: botName, avatar, avatarColor, avatarOutfit } = bot
     return [
       {
         operationId,
@@ -48,7 +55,7 @@ export async function reserveGroupTurns(
         avatar,
         ...(avatarColor ? { avatarColor } : {}),
         ...(avatarOutfit ? { avatarOutfit } : {}),
-        agent,
+        agent: groupMemberAgent(bot, member.sessionId),
         sessionId: member.sessionId
       }
     ]

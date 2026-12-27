@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAppStore } from '@/store'
 import { makeAutomation } from '@/components/automations/automations-page-fixtures'
 import { botAutomationFacts } from '../../../../../shared/bots/bot-automation-rows'
 import { fixtureBot, fixtureCube, fixtureReport, fixtureRoom } from './workshop-fixtures'
@@ -35,6 +36,7 @@ function source(version: string, days = 0): DiscoveryResult {
 
 function setup(initial: string) {
   return () => {
+    useAppStore.setState({ activeOrcaProfileId: 'local-fixture-paper' })
     issue = initial === 'unlinked' || initial === 'missing' ? { status: initial } : source(initial)
     reads = 0
     const load: DiscoveryBridge = async (request) => {
@@ -127,12 +129,12 @@ export const both = defineFixture({
   render: () => <Desk transcript={group()} engineers={new Set(['demo-1'])} />,
   interact: async (frame) => {
     await paint()
-    check(frame, '原群已有回帖')
+    check(frame, '本群已有回帖')
     check(frame, '原帖 09:20')
     check(frame, '10:30 更新')
     check(frame, '只属于原群的回文', false)
     check(frame, '文件原文', false)
-    check(frame, '给书签加页码，先用样稿比一次。')
+    check(frame, '给书签加页码，先用样稿比一次。', false)
     await click(frame, '读今日原稿')
     check(frame, '发现岗摘报', false)
     check(frame, '文件原文')
@@ -195,7 +197,7 @@ export const stale = defineFixture({
     await click(frame, '刷新')
 
     check(frame, '今日新稿')
-    check(frame, '原群已有回帖', false)
+    check(frame, '本群已有回帖', false)
   }
 })
 
@@ -206,7 +208,7 @@ export const noSource = defineFixture({
   interact: async (frame) => {
     await paint()
     check(frame, '还没选日报文件夹')
-    check(frame, '原群已有回帖', false)
+    check(frame, '本群已有回帖', false)
     check(frame, '读今日原稿', false)
   }
 })
@@ -225,7 +227,7 @@ export const missing = defineFixture({
     if (frame.querySelectorAll('[data-testid="yang-paper-notice"]').length !== 1) {
       throw new Error('缺稿时群内不占位置')
     }
-    check(frame, '原群已有回帖')
+    check(frame, '本群已有回帖')
     check(frame, '今天的原稿还没放进来')
     check(frame, '读今日原稿', false)
   }
@@ -256,7 +258,7 @@ export const phone = defineFixture({
     await paint()
     await click(frame, '读今日原稿')
     check(frame, '独立原稿')
-    check(frame, '原群已有回帖', false)
+    check(frame, '本群已有回帖', false)
     await click(frame, '去捡宝台')
     check(frame, 'discovery')
   }
@@ -284,9 +286,9 @@ export const rooms = defineFixture({
     check(cards[0], '本地新版')
     check(cards[0], '问样书员')
     check(cards[1], '回总办群')
-    check(cards[0], '原群已有回帖')
+    check(cards[0], '本群已有回帖')
     check(frame, 'report-source', false)
-    check(cards[1], '原群已有回帖')
+    check(cards[1], '本群已有回帖')
     check(cards[1], '本地新版', false)
     check(frame, '只属于原群的回文')
     await click(cards[0], '收起原稿')

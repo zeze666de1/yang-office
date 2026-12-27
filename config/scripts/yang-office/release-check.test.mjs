@@ -17,7 +17,8 @@ import { verifyPackage } from './release-check.mjs'
 import { checkRendererNotices } from './renderer-notices.mjs'
 
 const require = createRequire(import.meta.url)
-const { createPackage } = require('@electron/asar')
+const { createPackage, uncache } = require('@electron/asar')
+const { createPack } = require('./asset-pack.cjs')
 const { FileMatcher, copyFiles } = require('app-builder-lib/out/fileMatcher.js')
 const builder = require('../../electron-builder.config.cjs')
 const { assetFolders } = require('./asset-notices.cjs')
@@ -34,6 +35,21 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+it('keeps authoring paths out of a portable atlas and rejects invalid frame bounds', () => {
+  const { png, ...sample } = require('../../../docs/readme/office-chair.yang.json')
+  const dir = temp()
+  const image = join(dir, 'private-source-image.png')
+  const input = join(dir, 'private-manifest.json')
+  writeFileSync(image, Buffer.from(png, 'base64'))
+  writeFileSync(input, JSON.stringify(sample))
+  expect(JSON.parse(createPack(input, image))).toEqual({ ...sample, png })
+  const parts = [{ ...sample.parts[0], frames: [{ rect: [0, 0, 21, 24] }] }]
+  writeFileSync(input, JSON.stringify({ ...sample, parts }))
+  expect(() => createPack(input, image)).toThrow()
+  writeFileSync(input, JSON.stringify({ ...sample, path: image }))
+  expect(() => createPack(input, image)).toThrow()
+})
+
 it('uses the commit in a source ZIP and rejects missing or malformed provenance', () => {
   const dir = temp()
   const marker = join(dir, '.yang-source-commit')
@@ -121,14 +137,15 @@ it('checks the embedded commit, renderer inputs, attribution and absence of an u
     if (!existsSync(source)) {
       continue
     }
-    for (const name of readdirSync(source, { recursive: true })) {
+    for (const name of readdirSync(source, { recursive: true, encoding: 'utf8' })) {
       if (folder === 'motor' && name === 'helmet.png') {
         continue
       }
       if (/\.(png|woff2)$/.test(name)) {
+        // Vite adds a content hash. Keep both scene/stride.png and expressions/stride.png.
         copyFileSync(
           join(source, name),
-          file(join('resources/app.asar.unpacked/out/renderer/assets', name))
+          file(join('resources/app.asar.unpacked/out/renderer/assets', `${folder}-${name}`))
         )
       }
     }
@@ -152,11 +169,16 @@ it('checks the embedded commit, renderer inputs, attribution and absence of an u
   await createPackage(join(dir, 'archive'), file('resources/app.asar'))
   expect(verifyPackage(dir, commit)).toMatch(/^[0-9a-f]{64}$/)
   expect(() => verifyPackage(dir, 'f'.repeat(40))).toThrow('Missing source commit')
-  const helmet = file('resources/app.asar.unpacked/out/renderer/assets/helmet-ant.png')
+  const helmet = file('resources/app.asar.unpacked/out/renderer/assets/motor-helmet-ant.png')
   const absent = `${helmet}.absent`
   renameSync(helmet, absent)
-  expect(() => verifyPackage(dir, commit)).toThrow('Missing renderer input helmet-ant.png')
+  expect(() => verifyPackage(dir, commit)).toThrow('Missing renderer input motor/helmet-ant.png')
   renameSync(absent, helmet)
   writeFileSync(file('resources/app-update.yml'), 'blocked')
   expect(() => verifyPackage(dir, commit)).toThrow()
+  rmSync(file('resources/app-update.yml'))
+  writeFileSync(file('archive/resources/yang/rooms/private.yang.json'), '{}')
+  uncache(file('resources/app.asar'))
+  await createPackage(join(dir, 'archive'), file('resources/app.asar'))
+  expect(() => verifyPackage(dir, commit)).toThrow('Unexpected private files')
 })

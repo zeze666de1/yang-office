@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { redactBotText } from './bots/bot-text-scan'
 import { lazyZodSchema } from './schema/lazy-zod-schema'
 
+const fileIntents = ['verify', 'existing'] as const
+export type HistoryFileIntent = (typeof fileIntents)[number]
+
 export const HistoryRequest = lazyZodSchema(() => {
   const position = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
   return z
@@ -18,7 +21,14 @@ export const HistoryRequest = lazyZodSchema(() => {
           z.object({ kind: z.literal('before'), at: position }).strict(),
           z.object({ kind: z.literal('after'), at: position }).strict(),
           z.object({ kind: z.literal('around'), at: position }).strict(),
-          z.object({ kind: z.literal('reveal'), at: position, slot: position }).strict(),
+          z
+            .object({
+              kind: z.literal('reveal'),
+              at: position,
+              slot: position,
+              intent: z.enum(fileIntents).optional()
+            })
+            .strict(),
           z.object({ kind: z.literal('part'), at: position, part: position }).strict()
         ])
         .optional()
@@ -32,6 +42,7 @@ export type HistoryFile = {
   slot: number
   name: string
   state: 'current' | 'changed' | 'missing' | 'outside' | 'blocked'
+  revealed?: true
 }
 export type HistoryLine = {
   files?: HistoryFile[]
@@ -168,3 +179,17 @@ export const HistoryReference = lazyZodSchema(() =>
   })
 )
 export type HistoryReference = z.infer<typeof HistoryReference> & { slot: number }
+
+/** Only two complete import proofs for the exact same original may share a row. */
+export function sameHistoryOriginal(a: HistoryReference, b: HistoryReference): boolean {
+  return (
+    a.status === 'readable' &&
+    b.status === 'readable' &&
+    a.resolvedPath !== undefined &&
+    a.resolvedPath === b.resolvedPath &&
+    a.bytes !== undefined &&
+    a.bytes === b.bytes &&
+    a.sha256 !== undefined &&
+    a.sha256.toLowerCase() === b.sha256?.toLowerCase()
+  )
+}

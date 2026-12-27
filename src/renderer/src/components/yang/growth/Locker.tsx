@@ -1,79 +1,51 @@
 import { useState } from 'react'
-import { RefreshCw, Sparkles, Volume2, VolumeX } from 'lucide-react'
+import { Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { openBotSettings } from '@/components/bots/bot-settings-open'
 import { BotSoulBody } from '@/components/settings/bots/BotSoulAndMemoryBodies'
 import { useBotHome } from '@/components/settings/bots/use-bot-home-file'
 import type { Bot } from '../../../../../shared/bot-types'
 import { PersonalMemory } from '../knowledge/Memory'
-import { changeLife, dress, useLifePreferences } from '../life/preferences'
+import { changeLife, useLifePreferences } from '../life/preferences'
 import { voice } from '../life/stories'
-import GrowthPortrait, { accessories } from './Portrait'
+import { Atelier, lookFigure, type FittingPreview } from '../expressions/Atelier'
+import { accessories } from './Portrait'
 import type { Growth } from './profile'
-import { outfitCount } from './wardrobe'
 
-export function Locker({ card }: { card: Growth }) {
+export function useFittingBadge() {
+  const { scope } = useLifePreferences()
+  const [preview, setPreview] = useState<FittingPreview>()
+  function badgeFor(card: Growth): Growth {
+    if (preview?.personId !== card.id || preview.scope !== scope) {
+      return card
+    }
+    // Only project the outfit. The current card still owns activity, deliveries and pins.
+    const figure = lookFigure(card, preview.draft)
+    return {
+      ...card,
+      avatar: figure.avatar,
+      accessory: accessories.find(([id]) => id === figure.pin)?.[0] ?? 'none',
+      uniform: {
+        duty: 'department',
+        hue: 0,
+        ...card.uniform,
+        parts: figure.parts,
+        maintenance: !!figure.maintenance
+      }
+    }
+  }
+  return { badgeFor, setPreview }
+}
+
+export function Locker({
+  card,
+  onPreview
+}: {
+  card: Growth
+  onPreview?: (preview?: FittingPreview) => void
+}) {
   const prefs = useLifePreferences()
-  return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="mr-auto font-semibold">
-          {card.temporary ? '先选好转正的样子' : '挑个新造型'}
-        </h4>
-        <Button size="xs" variant="ghost" onClick={() => dress(card.id, null)}>
-          <RefreshCw />
-          恢复原样
-        </Button>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {Array.from({ length: outfitCount }, (_, i) => (
-          <Button
-            key={i}
-            size="xs-tight"
-            className="h-auto min-w-0"
-            variant={!card.uniform?.maintenance && card.avatar === i ? 'secondary' : 'outline'}
-            aria-label={`造型 ${i + 1}`}
-            aria-pressed={!card.uniform?.maintenance && card.avatar === i}
-            onClick={() => dress(card.id, { avatar: i })}
-          >
-            <GrowthPortrait
-              person={card}
-              large
-              className="my-1 aspect-square w-full max-w-24"
-              growth={{ ...card, temporary: false, avatar: i }}
-            />
-          </Button>
-        ))}
-      </div>
-      <h4 className="font-semibold">工牌挂饰</h4>
-      <div className="flex flex-wrap gap-1">
-        {accessories.map(([id, name, Icon]) => (
-          <Button
-            key={id}
-            size="sm"
-            variant={card.accessory === id ? 'secondary' : 'outline'}
-            aria-pressed={card.accessory === id}
-            onClick={() =>
-              dress(
-                card.id,
-                id === 'none' ? { accessory: id, keepsake: undefined } : { accessory: id }
-              )
-            }
-          >
-            {Icon && <Icon />}
-            {name}
-          </Button>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {card.keepsake
-          ? '换个挂饰也能带着原作。选「不戴」会取下作品胸针。'
-          : card.adopted.length > 0 && '在作品页选「别到工牌」，再点胸针就能回到原作。'}
-        {prefs.temporary ? '这次装扮只在当前窗口保留。' : '装扮跟着这张工牌，保存在本机。'}
-        {card.temporary ? '小精灵先戴挂饰，转正后穿上新造型。' : '原生聊天头像保持原样。'}
-      </p>
-    </section>
-  )
+  return <Atelier card={card} key={`${prefs.scope}/${card.id}`} onPreview={onPreview} />
 }
 
 export function Personal({

@@ -18,7 +18,7 @@
 
 ## 兼容已有授权
 
-应用用户数据目录可保留管理员的 yang-knowledge.json。界面新增、停用和恢复记录写入同目录的 yang-knowledge-managed.json，书签指向保存在 yang-knowledge-bookmarks.json。只有本机可信主窗口能管理授权。实际配置仅存于用户目录，不随产品分发。普通绑定对应一个 Bot.id 和一个 BotGroup.id 的组合，相同组合下 id 必须唯一。
+默认本机公司的配置仍在应用用户数据目录。其他公司各用自己的配置档目录，初次打开没有来源，也不继承默认公司的书签和检索偏好。管理员的来源记录保存在 yang-knowledge.json。界面新增、停用和恢复记录写入同目录的 yang-knowledge-managed.json，书签指向保存在 yang-knowledge-bookmarks.json。只有本机可信主窗口能管理授权。实际配置仅存于用户目录，不随产品分发。普通绑定对应一个 Bot.id 和一个 BotGroup.id 的组合，相同组合下 id 必须唯一。
 
 需要跨群共用时，本机管理员可将经过审核的只读联邦方法设置为 localMethods。仅当 personId 和 projectId 同为星号、noteIds 明确列出全部编号、methodVersions 逐条对应原发布的内容哈希且未启用写回时有效。只在默认本机配置和没有远端成员的原生群内，按当前员工与实时群成员关系提供。退出、换人或版本变化即停止取用。不会复制其他来源、书签和项目设置。仍可对当前员工与项目单独移除来源，或为项目和话题关闭自动检索。未配置时默认没有来源。
 

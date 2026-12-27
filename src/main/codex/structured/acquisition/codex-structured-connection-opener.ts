@@ -27,6 +27,7 @@ import {
   providerRelayFrontPinned,
   refuseFrontOutsideRelay
 } from '../../../provider-relay/provider-relay-front-pins'
+import { ensureCodexStateDbBackfillRecoveryStarted } from '../../history/index/codex-state-db-backfill-recovery'
 import type {
   CodexStructuredLaunch,
   CodexStructuredSessionAdapterDeps
@@ -49,7 +50,10 @@ export function codexConnectionOpener(
   deps: Pick<
     CodexStructuredSessionAdapterDeps,
     'openConnection' | 'sharedServers' | 'systemDefaultHomeSelected'
-  >,
+  > & {
+    /** Test seam for the per-home backfill supervisor. Production uses the shared recovery owner. */
+    ensureCodexStateDbBackfillRecoveryStarted?: (codexHomePath: string) => Promise<void>
+  },
   sessionId: string,
   launch: Pick<
     CodexStructuredLaunch,
@@ -61,7 +65,7 @@ export function codexConnectionOpener(
     | 'ephemeral'
     | 'threadConfig'
     | 'launchAccount'
-  >,
+  > & { codexHome?: string | null },
   /** The chat's start: cancelled or superseded, or its Stop aborted the signal. */
   startup: { attempt?: { readonly cancelled: boolean }; signal?: AbortSignal | undefined } = {},
   platform: NodeJS.Platform = process.platform,
@@ -87,6 +91,12 @@ export function codexConnectionOpener(
   const own =
     (fallbackReason?: CodexServerFallbackReason): CodexConnectionOpen =>
     async (connectionLaunch, handlers) => {
+      if (launch.codexHome) {
+        await (
+          deps.ensureCodexStateDbBackfillRecoveryStarted ??
+          ensureCodexStateDbBackfillRecoveryStarted
+        )(launch.codexHome)
+      }
       const connection = await launchOwn(connectionLaunch, handlers)
       reportCodexServerLaunch(
         wantsShared ? 'fallback' : 'dedicated',

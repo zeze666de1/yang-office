@@ -63,6 +63,7 @@ function snapshot(
     body
   }))
   return {
+    sessionId: SESSION,
     items,
     submissions: [journalSubmission({ clientMessageId: id, providerItemId: userItemId })]
   }

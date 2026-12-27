@@ -2,6 +2,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
 import { expect, it, vi } from 'vitest'
+import { installFakeAppEnvironment } from '../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
+import { initOrcaProfilePaths } from '../orca-profiles/profile-storage-paths'
+import { openBookmarks } from './bookmarks'
+import { handleKnowledge } from './index'
 import { BotGroupSchema } from '../../shared/bots/bot-group-schema'
 import { makeTestBot } from '../../shared/bots/bot.test-fixture'
 import { getOrcaProfileDataFile } from '../../shared/orca-profiles/profile-state-storage-paths'
@@ -140,6 +144,43 @@ it('resolves exact read-only methods against live local members and preserves op
     delete desktop.db
     desktop.isQuitting = false
     db.close()
+    await closeTestStores()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+it('isolates identical employee, room and source IDs across profiles and returns to legacy pins', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'yang-profile-'))
+  try {
+    installFakeAppEnvironment({ getPath: () => root })
+    initOrcaProfilePaths()
+    const open = (id: string) =>
+      createSqliteTestStore(Store, { dataFile: getOrcaProfileDataFile(id, root) })
+    const scope = { personId: 'a', projectId: 'room' }
+    const binding = policySchema.parse([
+      { ...grant, ...scope, localMethods: undefined, workspaceRoot: root }
+    ])[0]!
+    const path = (dir: string) => join(dir, 'yang-knowledge.json')
+    const data = JSON.stringify([binding])
+    await writeFile(path(root), data)
+    const first = open('local-default')
+    const second = open('another')
+    const query = (store: Store, action: string) =>
+      handleKnowledge({ ...scope, action }, undefined, store)
+    const hit = { title: 'Sample', reference: 'one', summary: '' }
+    await openBookmarks(root).pin(scope, binding, hit, hash, true)
+    const saved = { action: 'bookmarks', items: [{ reference: 'one' }] }
+    expect(await query(first, 'bookmarks')).toMatchObject(saved)
+    expect(await query(second, 'list')).toEqual({ action: 'list', sources: [] })
+    await writeFile(path(second.getProfileStorageDirectory()), data)
+    expect(await query(second, 'list')).toMatchObject({ sources: [{ id: 'guide' }] })
+    expect(await query(second, 'bookmarks')).toEqual({ action: 'bookmarks', items: [] })
+    await handleKnowledge({ ...scope, action: 'remove', sourceId: 'guide' }, undefined, second)
+    expect(await query(second, 'list')).toEqual({ action: 'list', sources: [] })
+    await closeTestStores()
+    expect(await query(open('local-default'), 'bookmarks')).toMatchObject(saved)
+    expect(await readFile(path(root), 'utf8')).toBe(data)
+  } finally {
     await closeTestStores()
     await rm(root, { recursive: true, force: true })
   }

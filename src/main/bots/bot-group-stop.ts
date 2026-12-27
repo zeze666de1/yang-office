@@ -1,4 +1,5 @@
-import { botGroupRemoteKey, botGroupRoom } from '../../shared/bots/bot-group'
+import type { z } from 'zod'
+import { botGroupRemoteKey, botGroupRoom, type BotGroupStop } from '../../shared/bots/bot-group'
 import { structuredAgentSessionPayloadFingerprint } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -15,12 +16,28 @@ export function stopBotGroup(
   groups: BotGroupRuntime,
   groupId: string,
   botId?: string,
-  threadId?: string
+  threadId?: string,
+  expectedMember?: z.infer<typeof BotGroupStop>['expectedMember']
 ) {
   return runKeyedSerializedOperation(groups.queues, groupId, async () => {
     const group = groups.store.get(groupId)
     const previous = botGroupRoom(group, threadId)
     const sequence = groups.store.roomMessages(groupId, threadId, 1)[0]?.sequence ?? 0
+    // Recheck inside the room queue, before writing the cutoff or cancelling any session.
+    if (expectedMember) {
+      const owners = previous.members.filter(
+        (m) => m.botId === botId || m.sessionId === expectedMember.sessionId
+      )
+      if (
+        !botId ||
+        owners.length !== 1 ||
+        owners[0].botId !== botId ||
+        owners[0].sessionId !== expectedMember.sessionId ||
+        sequence !== expectedMember.throughSequence
+      ) {
+        throw new BotFailureError('groupChanged')
+      }
+    }
     const stopping = (member: { botId: string }) => !botId || member.botId === botId
     const members = previous.members.map((member) =>
       stopping(member) ? { ...member, stoppedThroughSequence: sequence } : member

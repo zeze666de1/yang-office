@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { badgeName } from '../company/badges'
 import { GameArt } from '../illustration'
 import { useRoomSignals } from '../chat/room-signals'
 import { previewLine } from '../chat/preview-line'
@@ -84,7 +85,7 @@ export function ChatRail({ people, groups, growth, go, selectedPerson, selectedG
           type="button"
           key={p.id}
           className="yo-chat-row"
-          title={Array.from(new Set([p.name, p.department, status, card?.mood]))
+          title={Array.from(new Set([badgeName(p), p.department, status, card?.mood]))
             .filter(Boolean)
             .join(' · ')}
           onClick={() => go('call', { personId: p.id })}
@@ -97,7 +98,7 @@ export function ChatRail({ people, groups, growth, go, selectedPerson, selectedG
             <GrowthPortrait person={p} className="block size-9" growth={card} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{p.name}</span>
+            <span className="block truncate">{badgeName(p)}</span>
             <span className="block truncate text-xs text-muted-foreground">
               {status}
               {!p.name.includes(p.department) && ` · ${p.department}`}

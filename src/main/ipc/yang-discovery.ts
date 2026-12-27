@@ -132,7 +132,11 @@ async function pickDirectory() {
   return selected.canceled || !selected.filePaths[0] ? null : localDirectory(selected.filePaths[0])
 }
 
-async function loadToday(root: string, reveal?: string): Promise<DiscoveryResult> {
+async function loadToday(
+  root: string,
+  stillGranted: () => Promise<boolean>,
+  reveal?: string
+): Promise<DiscoveryResult> {
   const day = beijingDay(Date.now())
   const path = join(root, `${day}.md`)
   let data
@@ -152,11 +156,17 @@ async function loadToday(root: string, reveal?: string): Promise<DiscoveryResult
     return { status: 'empty' }
   }
   const version = createHash('sha256').update(path).update('\0').update(raw).digest('hex')
+  if (beijingDay(Date.now()) !== day || !(await stillGranted())) {
+    return { status: 'changed' }
+  }
   if (reveal) {
     if (reveal !== version) {
       return { status: 'changed' }
     }
     const { shell } = await import('electron')
+    if (!(await stillGranted()) || beijingDay(Date.now()) !== day) {
+      return { status: 'changed' }
+    }
     shell.showItemInFolder(path)
   }
   return {
@@ -196,8 +206,11 @@ export async function handleDiscovery(store: Store, raw: unknown): Promise<Disco
     if (!directory) {
       return { status: 'unlinked' }
     }
+    const expected = request.action === 'pick' ? JSON.stringify({ directory }) : previous
     const result = await loadToday(
       await localDirectory(directory),
+      async () =>
+        (await preference(path)) === expected && profile === store.getProfileStorageDirectory(),
       request.action === 'reveal' ? request.version : undefined
     )
     return profile === store.getProfileStorageDirectory() ? result : { status: 'changed' }

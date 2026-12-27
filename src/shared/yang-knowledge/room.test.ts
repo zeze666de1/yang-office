@@ -25,6 +25,23 @@ it('uses the parent grant for a topic and rejects unrelated rooms, nonmembers an
   const target = { personId: 'a', projectId: 'g', taskId: 't' }
   expect(knowledgeRoom(groups, dir, fromCounter)).toEqual(target)
   expect(knowledgeRoom(groups, dir, target)).toEqual(target)
+  expect(knowledgeRoom(groups, dir, { ...target, taskId: 'removed' })).toBeNull()
+  const external: BotGroup = {
+    ...group,
+    remoteMembers: [
+      {
+        botId: 'guest',
+        environmentId: 'other',
+        computer: 'remote',
+        chatSessionId: 'other',
+        name: 'Remote',
+        avatar: null,
+        agent: 'codex',
+        joinedAfter: 0
+      }
+    ]
+  }
+  expect(knowledgeRoom([external], dir, target)).toBeNull()
   expect(knowledgeRoom(groups, dir, { ...fromCounter, personId: 'b' })).toBeNull()
   expect(knowledgeRoom(groups, dir, { ...target, projectId: 'another' })).toBeNull()
   expect(knowledgeRoom(groups, dir, { ...fromCounter, projectId: 'missing' })).toBeNull()

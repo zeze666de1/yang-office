@@ -1,10 +1,17 @@
+import { bindBotGroupWorker, getBotGroupWorkerOperation } from './bot-group-peer-mail-db'
 import { BotGroupMessageSchema } from '../../../../../shared/bots/bot-group-schema'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { BotGroupMessage, BotGroupTurn } from '../../../../../shared/bots/bot-group'
-import { botGroupRoomMailAddress } from '../../../../../shared/bots/bot-group-room-mail'
+import {
+  botGroupRoomMailAddress,
+  botGroupOfRoomMailAddress
+} from '../../../../../shared/bots/bot-group-room-mail'
+import { requireBotGroup } from './bot-group-profile'
 import type { OrchestrationDb, OrchestrationDbConnection } from '../orchestration-db'
 import type { MessageRow } from '../orchestration-records'
 import { MESSAGE_COLUMN_LIST } from '../row-column-lists'
+
+export { bindBotGroupWorker, getBotGroupWorkerOperation }
 
 const MessageRecordSchema = lazyZodSchema(() => BotGroupMessageSchema.omit({ sequence: true }))
 const ALIASED_MESSAGE_COLUMNS = MESSAGE_COLUMN_LIST.split(', ')
@@ -62,7 +69,7 @@ export function listBotGroupMessages(
 ): BotGroupMessage[] {
   return this.db
     .prepare(
-      'SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?'
+      'SELECT sequence, record FROM active_bot_group_messages WHERE group_id = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?'
     )
     .all(groupId, beforeSequence, limit)
     .toReversed()
@@ -78,7 +85,7 @@ export function listBotGroupRoomMessages(
 ): BotGroupMessage[] {
   return this.db
     .prepare(
-      `SELECT sequence, record FROM bot_group_messages WHERE group_id = ? AND sequence < ?
+      `SELECT sequence, record FROM active_bot_group_messages WHERE group_id = ? AND sequence < ?
          AND coalesce(json_extract(record, '$.threadId'), '') = ? ORDER BY sequence DESC LIMIT ?`
     )
     .all(groupId, beforeSequence, threadId ?? '', limit)
@@ -91,7 +98,7 @@ export function getBotGroupMessage(
   id: string
 ): BotGroupMessage | null {
   const row = this.db
-    .prepare('SELECT sequence, record FROM bot_group_messages WHERE id = ?')
+    .prepare('SELECT sequence, record FROM active_bot_group_messages WHERE id = ?')
     .get(id)
   return row ? messageRowFromDb(this, row) : null
 }
@@ -122,6 +129,7 @@ export function appendBotGroupMessage(
   contexts = new Map<string, string>()
 ): BotGroupMessage {
   runBotGroupTransaction.call(this, () => {
+    requireBotGroup(this, message.groupId)
     this.db
       .prepare('INSERT INTO bot_group_messages(id, group_id, record) VALUES (?, ?, ?)')
       .run(message.id, message.groupId, JSON.stringify(message))
@@ -157,7 +165,9 @@ export function updateBotGroupMessage(
 ): void {
   const turns = message.turns.map(({ workerDispatchIds: _workers, ...turn }) => turn)
   this.db
-    .prepare('UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ?')
+    .prepare(
+      'UPDATE bot_group_messages SET record = ? WHERE id = ? AND group_id = ? AND group_id IN (SELECT id FROM active_bot_groups)'
+    )
     .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
 }
 
@@ -177,31 +187,11 @@ export function retargetBotGroupMessage(
   })
 }
 
-export function bindBotGroupWorker(
-  this: OrchestrationDbConnection,
-  dispatchId: string,
-  operationId: string
-): void {
-  this.db
-    .prepare(
-      'INSERT OR IGNORE INTO bot_group_worker_operations(dispatch_id, operation_id) VALUES (?, ?)'
-    )
-    .run(dispatchId, operationId)
-}
-
-export function getBotGroupWorkerOperation(
-  this: OrchestrationDbConnection,
-  dispatchId: string
-): string | null {
-  const row = this.db
-    .prepare('SELECT operation_id FROM bot_group_worker_operations WHERE dispatch_id = ?')
-    .get(dispatchId)
-  return row ? String(row.operation_id) : null
-}
-
 export function listPendingBotGroupTurns(this: OrchestrationDbConnection): PendingGroupTurn[] {
   return this.db
-    .prepare('SELECT operation_id FROM bot_group_pending')
+    .prepare(
+      'SELECT operation_id FROM bot_group_pending WHERE group_id IN (SELECT id FROM active_bot_groups)'
+    )
     .all()
     .flatMap((row) => {
       const message = getBotGroupOperationMessage.call(this, String(row.operation_id))
@@ -215,7 +205,9 @@ export function getBotGroupPendingContext(
   operationId: string
 ): string | null {
   const row = this.db
-    .prepare('SELECT context FROM bot_group_pending WHERE operation_id = ?')
+    .prepare(
+      'SELECT context FROM bot_group_pending WHERE operation_id = ? AND group_id IN (SELECT id FROM active_bot_groups)'
+    )
     .get(operationId)
   return row ? String(row.context) : null
 }
@@ -224,7 +216,9 @@ export function markBotGroupOperationsDelivered(
   this: OrchestrationDbConnection,
   operationIds: readonly string[]
 ): void {
-  const remove = this.db.prepare('DELETE FROM bot_group_pending WHERE operation_id = ?')
+  const remove = this.db.prepare(
+    'DELETE FROM bot_group_pending WHERE operation_id = ? AND group_id IN (SELECT id FROM active_bot_groups)'
+  )
   for (const operationId of operationIds) {
     remove.run(operationId)
   }
@@ -238,7 +232,7 @@ export function findBotGroupMailLine(
   const prefix = `mail:${sessionId}:`
   const id = this.db
     .prepare(
-      `SELECT id FROM bot_group_messages WHERE id >= ? AND id < ? AND instr(id, ?) > 0
+      `SELECT id FROM active_bot_group_messages WHERE id >= ? AND id < ? AND instr(id, ?) > 0
        ORDER BY sequence DESC`
     )
     .all(prefix, `${prefix}\uffff`, mailId)
@@ -263,10 +257,16 @@ export function listBotGroupRemoteAnswerMessages(
        JOIN peer_mail_messages p ON p.message_id = m.id
        JOIN peer_mail_conversations c ON c.conversation_id = p.conversation_id
        WHERE c.role = 'home' AND c.local_party = ? AND c.environment_id = ?
-         AND m.to_handle = ? AND m.thread_id = ?
+         AND m.to_handle = ? AND m.thread_id = ? AND ? IN (SELECT id FROM active_bot_groups)
        ORDER BY m.sequence`
     )
-    .all(address, environmentId, address, requestId) as MessageRow[]
+    .all(
+      address,
+      environmentId,
+      address,
+      requestId,
+      botGroupOfRoomMailAddress(address)
+    ) as MessageRow[]
 }
 
 export function listUnreadBotGroupRoomMail(
@@ -276,14 +276,15 @@ export function listUnreadBotGroupRoomMail(
   // Preserve node:sqlite's returned rows so unread backlog processing does not copy every row.
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: query projects exactly the narrow row shape.
   return this.db
-    .prepare('SELECT id, thread_id FROM messages WHERE to_handle = ? AND read = 0')
-    .all(address) as UnreadBotGroupRoomMailRow[]
+    .prepare(`SELECT id, thread_id FROM messages WHERE to_handle = ? AND read = 0
+      AND NOT EXISTS (SELECT 1 FROM bot_groups WHERE id = ? AND id NOT IN (SELECT id FROM active_bot_groups))`)
+    .all(address, botGroupOfRoomMailAddress(address)) as UnreadBotGroupRoomMailRow[]
 }
 
 export function listBotGroupIdsWithUnreadRoomMail(this: OrchestrationDb): string[] {
   const unread = this.db.prepare('SELECT 1 FROM messages WHERE to_handle = ? AND read = 0 LIMIT 1')
   const groupIds: string[] = []
-  for (const row of this.db.prepare('SELECT id FROM bot_groups').all()) {
+  for (const row of this.db.prepare('SELECT id FROM active_bot_groups').all()) {
     const groupId = String(row.id)
     if (unread.get(botGroupRoomMailAddress(groupId))) {
       groupIds.push(groupId)
