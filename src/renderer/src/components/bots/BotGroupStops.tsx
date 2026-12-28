@@ -49,14 +49,33 @@ export function useRoomStop(
 export function BotGroupStops({
   stops,
   stop,
-  bots
-}: Pick<BotGroupRoomTools, 'stops' | 'stop'> & { bots: readonly Bot[] }) {
+  bots,
+  queue
+}: Pick<BotGroupRoomTools, 'stops' | 'stop'> & {
+  bots: readonly Bot[]
+  queue?: { reason: string; selected: boolean; toggle: () => void }
+}) {
   const t = useTranslate()
-  if (!stops.length) {
+  if (!stops.length && !queue) {
     return null
   }
   return (
     <div className="scrollbar-sleek flex max-h-24 flex-wrap gap-1 overflow-auto">
+      {queue && (
+        <div className="flex items-center gap-2 text-xs">
+          <span role="status">
+            {queue.selected
+              ? t(
+                  'bots.followUpsChangeDialog.queueDescription',
+                  'Current work isn’t interrupted, but your message waits its turn.'
+                )
+              : queue.reason}
+          </span>
+          <Button size="xs" variant="outline" aria-pressed={queue.selected} onClick={queue.toggle}>
+            {t('components.native-chat.composer.previewQueue', 'Queue')}
+          </Button>
+        </div>
+      )}
       {stops.map((target) => {
         const bot = bots.find((b) => b.id === target.botId)
         if (!bot) {

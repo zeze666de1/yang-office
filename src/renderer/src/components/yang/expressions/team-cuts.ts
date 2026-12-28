@@ -4,12 +4,9 @@ import { knowledge, production } from './specialist-cuts'
 
 // All paths are local to the original sheet crop. The same edge separates
 // replacement hair from the visible face and keeps dye off the uniform.
-export type TeamFrame = {
+type HairCut = { cx: number; cy: number; unit: number; keep: string }
+export type TeamFrame = HairCut & {
   size: number
-  cx: number
-  cy: number
-  unit: number
-  keep: string
   hairKeep?: string
   face: string
   hands: string
@@ -20,17 +17,11 @@ export type TeamFrame = {
   ear: { x: number; y: number }
 }
 
-type HairCut = Pick<TeamFrame, 'cx' | 'cy' | 'unit' | 'keep'>
 export type PortraitCut = HairCut & { foreground: string; temple?: string; brim?: string }
 
-type Team = {
+type Team = Record<'stance' | 'step' | 'stride' | 'read' | 'inspect', TeamFrame> & {
   badge: HairCut
   portraits?: Partial<Record<'puzzled' | 'work', PortraitCut>>
-  stance: TeamFrame
-  step: TeamFrame
-  stride: TeamFrame
-  read: TeamFrame
-  inspect: TeamFrame
 }
 
 const managerWalk = {
@@ -70,11 +61,11 @@ const manager: Team = {
       temple: 'M224 109L262 115L267 148L229 151Z',
       brim: 'M115 70H252V97L135 118Z',
       keep:
-        'M0 171H125L131 142Q123 113 142 98L166 96Q174 110 179 134Q187 143 196 140L216 111' +
+        'M0 171H125L131 142Q123 113 142 98L158 96C171 95 168 134 181 142Q192 145 198 138L216 111' +
         'L233 117L249 125L253 150Q270 125 285 148Q293 168 258 180L248 190L274 211' +
         'H410V410H0Z',
       foreground:
-        'M0 358H96L109 220L104 198L141 162L150 122L166 119L181 148L222 130L240 167L247 197' +
+        'M0 358H96L109 220L104 198L141 162L150 122L166 124L181 152L222 130L240 167L247 197' +
         'L289 233H410V410H0Z'
     }
   },
@@ -261,6 +252,67 @@ const fitted: Partial<Record<number, Team>> = {
   6: knowledge,
   7: engineering,
   8: finance
+}
+
+// The speaking cells share the listen head anchors but lift hands above
+// the collar. Keep the outer hand silhouettes and put the hair behind them.
+export const speakingHands: Partial<Record<number, PortraitCut>> = {
+  1: {
+    ...designer.badge,
+    keep:
+      'M0 207H124L125 185L127 181Q110 168 119 153L137 164L131 136L154 125' +
+      'L167 129Q187 121 185 88Q226 81 237 126L238 145Q254 134 253 156L245 172' +
+      'Q262 193 238 201L221 195L213 203H368V368H0ZM83 196L85 183L93 183L109 197L114 237H99Z',
+    foreground: 'M85 190L103 201L115 240L93 240Z'
+  },
+  3: {
+    ...production.badge,
+    keep: `${production.badge.keep}M257 196H365V240H257Z`,
+    foreground: 'M264 245L292 209L291 229L335 218L319 240L270 263Z'
+  },
+  4: {
+    ...manager.badge,
+    keep: `${manager.badge.keep}M90 164H126V216H90Z`,
+    foreground: 'M100 178L108 178L118 210L122 237L101 235L106 209Z'
+  },
+  5: {
+    ...people.badge,
+    keep:
+      `${people.badge.keep}M74 368L80 334L82 316L87 311L92 278L97 249L117 235L149 242L194 368Z` +
+      'M268 216H365V253H268Z',
+    foreground: 'M100 350L115 268L155 282L160 345ZM280 251L307 233L332 244L297 268Z'
+  },
+  6: {
+    ...knowledge.badge,
+    keep:
+      'M136 368L137 359L126 341L123 325L119 312L122 302L127 276L136 248L145 239L165 232L187 222L187 215L159 201' +
+      'Q119 200 134 170L151 169L151 144Q189 137 196 100Q242 88 262 141' +
+      'L276 157L273 189L254 203L234 217L256 226H368V368ZM269 178H329V250H269Z',
+    foreground: 'M278 243L296 186L303 185L304 211L316 235L304 253Z'
+  }
+}
+
+export const smilingStance: Partial<Record<number, PortraitCut>> = {
+  1: {
+    ...designer.stance,
+    temple: 'M132 96L176 90L171 137L147 136Z',
+    foreground: 'M119 222L162 148L212 166L247 216L216 310H145Z',
+    keep:
+      'M0 165H141L144 149Q128 136 139 123L155 133L169 134Q159 117 160 104L176 94L187 98' +
+      'Q201 87 200 66Q234 59 242 100L244 128L255 141L269 108L277 92H418V418H0Z'
+  },
+  5: {
+    ...people.stance,
+    foreground: 'M107 193L153 180L177 252L132 269Z',
+    keep: `${people.stance.keep}M103 190L125 182L128 168Q138 160 146 172L157 169L152 208H108Z`
+  },
+  8: {
+    // Leave room for the braid inside the inset smile crop, behind the hand on the frames.
+    ...finance.stance,
+    cx: 197,
+    keep: finance.stance.hairKeep,
+    foreground: finance.stance.hands
+  }
 }
 
 export function teamCuts(id: number) {

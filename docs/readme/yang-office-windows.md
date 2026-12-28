@@ -194,6 +194,12 @@ try {
 
 在启动程序之前保留原始包和校验值。检查实际分发包的两个 Rust 程序、应用归档及解包目录，确认未包含构建机用户名、工程目录和私有缓存路径。换一个本地目录并使用全新测试档做冷启动与重开。该开关不改变安装身份，不能用安装器的 `/D` 参数在已有正式安装的系统上隔离测试。
 
+### 同机打包时重复编译原生模块
+
+如果桌面构建通过，到了 `package:win` 却报 `Could not find any Visual Studio installation to use`，先检查 C++ 工具链和 Windows SDK。打包器可能已经移除了某个模块。用当前提交重新编译缺件，运行 `node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node --check-only` 和 `pnpm run ensure:electron-runtime`，确认两种运行时都能加载本次构建的模块。
+
+仅在同一份桌面与原生构建输出、同为 Windows x64 的情况下，可在保留上述分发环境的 PowerShell 中临时设置 `$env:ORCA_REUSE_PREPARED_NATIVE_RUNTIME = '1'`，再运行 `pnpm run package:win`。完成后恢复该变量的原值。此选项省去打包器强制发起的重复编译，模块加载检查仍会执行。继续运行 `release-check.mjs --unpacked`，核对解包程序、安装器内容和实际加载路径。更换提交、架构或依赖后，重新执行完整构建。
+
 ### 隔离验证
 
 开发分支增加了 `--renderer-assets`。源码中支持该参数且已有同版渲染输出时，可用 `node config/scripts/yang-office/release-check.mjs --renderer-assets out/renderer/assets` 先核对 PNG 和 WOFF2 的实际内容。命令只读并列出全部缺件。重建上面的 1.5.7 标签时跳过这一步。打包后仍用 `--unpacked` 核对完整程序、许可和来源。

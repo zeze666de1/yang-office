@@ -18,12 +18,14 @@ import {
   normalized,
   saveCard
 } from '../../../../../shared/yang-company/directory'
-import { commitDirectory } from './directory-store'
+import { commitDirectory, currentDirectory } from './directory-store'
 import { registerTemporary, temporaryPurpose } from './temporary-invite'
 import { Choice, Field, Problem, box, explain, heading, hint, row } from './elements'
 import type { Company, Person } from './roster'
 
+import { beforeAliasChange } from './office-address'
 import type { CompanyEntry } from './index'
+type Hire = { name: string; purpose: string; temporary?: boolean; departmentId?: string }
 type Route = {
   company: Company
   personId?: string
@@ -49,7 +51,11 @@ function CardEditor({
   const projects = company.groups.filter((g) => g.members.some((m) => m.botId === person.id))
   function save() {
     try {
-      commitDirectory(original, saveCard(original, company.bots, card))
+      const directory =
+        initial.alias === card.alias.trim()
+          ? original
+          : beforeAliasChange(original, company.groups, company.bots, card.botId)
+      commitDirectory(original, saveCard(directory, company.bots, card))
       close()
     } catch (err) {
       setError(explain(err))
@@ -184,9 +190,7 @@ function Roster(props: Route) {
   const [mode, setMode] = useState<'list' | 'hire' | 'departments'>('list')
   const [editing, setEditing] = useState<string | null>(props.personId ?? null)
   const [hireError, setHireError] = useState<string | null>(null)
-  const [hire, setHire] = useState<null | { name: string; purpose: string; temporary?: boolean }>(
-    null
-  )
+  const [hire, setHire] = useState<Hire | null>(null)
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState(props.departmentId ?? '*')
   const close = () => {
@@ -270,7 +274,7 @@ function Roster(props: Route) {
                   type="button"
                   className="flex items-start gap-3 rounded-xl border p-3 text-left hover:bg-accent disabled:opacity-60"
                   disabled={company.state !== 'ready' || exists}
-                  onClick={() => setHire({ name, purpose })}
+                  onClick={() => setHire({ name, purpose, departmentId: id })}
                 >
                   <Contact className="mt-0.5 size-4 shrink-0" />
                   <span className="grid gap-1">
@@ -279,7 +283,8 @@ function Roster(props: Route) {
                       {exists ? ' · 已入职' : ''}
                     </strong>
                     <span className={hint}>
-                      {department} · {purpose}
+                      {directory.departments.find((d) => d.id === id)?.name ?? department} ·{' '}
+                      {purpose}
                     </span>
                   </span>
                 </button>
@@ -363,14 +368,27 @@ function Roster(props: Route) {
               setHire(null)
               if (made && made.hostId === LOCAL_EXECUTION_HOST_ID) {
                 setHireError(null)
-                if (hire.temporary) {
-                  try {
+                try {
+                  if (hire.temporary) {
                     registerTemporary(made, dept)
-                  } catch (err) {
-                    setHireError(
-                      `员工已创建，临时工牌未能保存。请在工牌中补选聘用方式。${explain(err)}`
-                    )
+                  } else if (hire.departmentId) {
+                    const before = currentDirectory()
+                    if (!before.cards.some((c) => c.botId === made.id)) {
+                      const next = saveCard(before, [made], {
+                        botId: made.id,
+                        alias: '',
+                        departmentId: hire.departmentId,
+                        position: 'director',
+                        employment: 'regular'
+                      })
+                      commitDirectory(before, next)
+                    }
                   }
+                } catch (err) {
+                  const problem = hire.temporary
+                    ? '临时工牌未能保存。请在工牌中补选聘用方式。'
+                    : '岗位未能登记。请在工牌中核对部门和岗位。'
+                  setHireError(`员工已创建，${problem}${explain(err)}`)
                 }
                 setMode('list')
                 setEditing(made.id)

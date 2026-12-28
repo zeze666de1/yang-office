@@ -37,7 +37,7 @@ import { MessageRow } from '../native-chat/messages/rows/NativeChatMessageRow'
 import { BotGroupSessionReader, useBotGroupSessions } from './BotGroupSessionReader'
 import {
   roomMemberStops,
-  roomSkillCatalog,
+  roomComposer,
   type BotGroupRoomTools,
   type RoomRouting
 } from './bot-group-room-tools'
@@ -242,7 +242,7 @@ export function BotGroupChat({
     },
     [apply, jumpToLatest]
   )
-  const { transport, pendingPost, retryPendingPost, discardPendingPost } =
+  const { transport, pendingPost, retryPendingPost, discardPendingPost, draft } =
     useBotGroupComposerTransport({
       roomId,
       threadId,
@@ -257,6 +257,7 @@ export function BotGroupChat({
       onError: setError,
       onSubmitted: jumpToLatest
     })
+  const { composer, queue } = roomComposer(transport, chosen, draft, !!renderRoomTools, followUps)
   const pendingRow = pendingPost && !ownerRows.has(pendingPost.id) ? pendingPost : null
   const stops =
     data && group && !pendingPost && (threadId ?? group.id) === roomId
@@ -281,7 +282,9 @@ export function BotGroupChat({
           sending={pendingPost !== null}
           refresh={refresh}
         />
-        {!renderRoomTools && <BotGroupStops stops={stops} stop={stop} bots={localBots} />}
+        {!renderRoomTools && (
+          <BotGroupStops stops={stops} stop={stop} bots={localBots} queue={queue} />
+        )}
         {group
           ? readers.map((turn) => (
               <BotGroupSessionReader
@@ -393,9 +396,7 @@ export function BotGroupChat({
             draftScopeKey={roomScope}
             targetPtyId={null}
             agent={readers.find((reader) => reader.sessionId === chosenId)?.agent ?? 'claude'}
-            structuredTransport={
-              renderRoomTools ? roomSkillCatalog(transport, chosen, followUps) : transport
-            }
+            structuredTransport={composer}
             room={room}
             isWorking={working}
             canSend={Boolean(sendGroup)}

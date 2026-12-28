@@ -8,6 +8,7 @@ import type { Navigate } from '../building/places'
 import type { Workshop, WorkshopItem } from './use-workshop'
 import { setShortcut, type Setting } from './preferences'
 import { retainedPicture } from './facility'
+import { trialRooms } from './trial-rooms'
 
 type Props = {
   personId: string
@@ -25,6 +26,10 @@ export function Workpiece({ personId, item, store, setting, go }: Props) {
   const person = company.people.find((p) => p.id === personId)
   const group = threadId ?? room?.id
   const pinned = setting?.mode === 'pin'
+  const rebind =
+    shown && pinned && room && group !== setting.projectId
+      ? trialRooms([room]).find((target) => target.id === group)
+      : undefined
   const initial = action ?? setting?.open ?? 'view'
   const original = retainedPicture(setting, deliveries ?? [])
   const pictures = (deliveries ?? []).filter((d) => imageFile.test(d.filename))
@@ -43,7 +48,7 @@ export function Workpiece({ personId, item, store, setting, go }: Props) {
     setShown(false)
   }
 
-  function place(reset: boolean) {
+  function place(reset: boolean, rebindTo?: string) {
     if (!reset && blocked) {
       return
     }
@@ -55,7 +60,8 @@ export function Workpiece({ personId, item, store, setting, go }: Props) {
           ? { id: active.id, adopted: active.adopted != null }
           : undefined
     const saved = setShortcut(personId, item, 'pin', {
-      projectId: group,
+      // Existing shortcuts can be unbound. Only new ones default to the current trial room.
+      projectId: rebindTo ?? (setting ? setting.projectId : group),
       picture,
       open: initial === 'view' ? undefined : initial
     })
@@ -155,6 +161,17 @@ export function Workpiece({ personId, item, store, setting, go }: Props) {
             <Button size="xs" onClick={() => place(false)} disabled={blocked}>
               {active ? '用这张图摆好' : '按这样摆好'}
             </Button>
+            {rebind && (
+              <Button
+                size="xs"
+                variant="secondary"
+                className="h-auto max-w-full whitespace-normal wrap-anywhere"
+                disabled={blocked}
+                onClick={() => place(false, rebind.id)}
+              >
+                同时改绑到「{rebind.label}」
+              </Button>
+            )}
             {pinned && setting.picture && (
               <Button size="xs" variant="ghost" onClick={() => place(true)}>
                 <RotateCcw />

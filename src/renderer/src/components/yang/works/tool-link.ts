@@ -113,7 +113,11 @@ export function toolSite(
   }
   const { pin, tool } = selected
   if (pin.projectId !== target.projectId) {
-    throw new Error('此快捷项未指定原项目。请在原项目选「换工位外观和动作」，核实项目后再保存。')
+    throw new Error(
+      target.projectId
+        ? '快捷项与原桌的项目不一致。请在装备间选回原群或话题，打开「换工位外观和动作」，核对名称后点「同时改绑到」。'
+        : '这张改进单没有关联项目，快捷项已指定项目。请从该项目重新提出改进。'
+    )
   }
   const here = findPiece(space, target)
   const room = workPlaces(company, space).find((p) => p.id === here?.room.id)

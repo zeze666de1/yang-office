@@ -38,6 +38,8 @@ export const DirectorySchema = lazyZodSchema(() => {
   })
   const task = {
     brief: z.string().trim().max(1200),
+    // Only explicit addressees are fixed. Ordinary briefs follow the current project owner.
+    briefRecipientId: id.nullable().optional(),
     due: z.string().trim().max(80),
     acceptance: z.string().trim().max(800)
   }
@@ -121,13 +123,13 @@ export function cardOf(directory: Directory, bot: Member): Card {
   }
 }
 
+const emptyTask: Task = { brief: '', acceptance: '', due: '' }
+
 export function projectOf(directory: Directory, room: Room): Project {
   const saved = directory.projects.find((p) => p.groupId === room.id)
   const leadId = saved?.leadId ?? (room.replyMode.kind === 'bot' ? room.replyMode.botId : null)
   return {
-    brief: '',
-    acceptance: '',
-    due: '',
+    ...emptyTask,
     handover: '',
     archivedAt: null,
     ...saved,
@@ -136,26 +138,27 @@ export function projectOf(directory: Directory, room: Room): Project {
   }
 }
 
-type Task = Pick<Project, 'brief' | 'acceptance' | 'due'>
+type Task = Pick<Project, 'brief' | 'briefRecipientId' | 'acceptance' | 'due'>
 
 export function taskFor(project: Project, roomId: string): Task {
   const saved =
     roomId === project.groupId ? project : project.topics?.find((item) => item.threadId === roomId)
-  return { brief: saved?.brief ?? '', due: saved?.due ?? '', acceptance: saved?.acceptance ?? '' }
+  const { brief, briefRecipientId, acceptance, due } = saved ?? emptyTask
+  return { brief, briefRecipientId, acceptance, due }
 }
 
 export function changeProject(project: Project, roomId: string, values: Partial<Project>): Project {
-  if (
-    'projectId' in values &&
-    values.projectId !== project.projectId &&
-    !('projectSource' in values)
-  ) {
+  const rebind = 'projectId' in values && values.projectId !== project.projectId
+  if (rebind && !('projectSource' in values)) {
     values = { ...values, projectSource: undefined }
+  }
+  if (values.brief !== undefined && !('briefRecipientId' in values)) {
+    values = { ...values, briefRecipientId: undefined }
   }
   if (roomId === project.groupId) {
     return { ...project, ...values }
   }
-  const { brief, acceptance, due, ...rest } = values
+  const { brief, briefRecipientId, acceptance, due, ...rest } = values
   if (brief === undefined && acceptance === undefined && due === undefined) {
     return { ...project, ...rest }
   }
@@ -163,6 +166,7 @@ export function changeProject(project: Project, roomId: string, values: Partial<
   const next = {
     threadId: roomId,
     brief: brief ?? saved.brief,
+    briefRecipientId: brief === undefined ? saved.briefRecipientId : briefRecipientId,
     acceptance: acceptance ?? saved.acceptance,
     due: due ?? saved.due
   }

@@ -314,5 +314,5 @@ export function useBotGroupComposerTransport(props: {
     }
   }
 
-  return { transport, pendingPost, retryPendingPost, discardPendingPost }
+  return { transport, pendingPost, retryPendingPost, discardPendingPost, draft }
 }

@@ -21,7 +21,7 @@ import { Choice, Field, Problem, box, explain, heading, hint, row } from './elem
 import { prepareGroupDraft } from './project-draft'
 import { useProjectWork, WorkList, History } from './project-activity'
 import { bindLead, postOrder, addThread, checkRoom, type Order } from './native-group'
-import { previewAssignment } from './office-address'
+import { editedBrief, previewAssignment, rememberRecipients } from './office-address'
 import {
   teamLabels,
   ProjectBinding,
@@ -70,7 +70,8 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
   const archived = Boolean(form.archivedAt)
   const ready = company.state === 'ready' && work.ready
   const stale = before !== company.directory
-  const canArchive = ready && !work.busy && !room.remoteMembers?.length && !stale
+  const local = !room.remoteMembers?.length
+  const canArchive = ready && !work.busy && local && !stale
   const names = new Map(company.people.map((p) => [p.id, p]))
   const labels = teamLabels(members, names)
   const available = labels.filter(
@@ -79,12 +80,7 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
   const memberIds = new Set(available.map(([id]) => id))
   const invalidLead = Boolean(form.leadId && !memberIds.has(form.leadId))
   const invalidPeer = Boolean(peer && !memberIds.has(peer))
-  const blocked =
-    stale ||
-    !!company.problem ||
-    !!room.remoteMembers?.length ||
-    company.state !== 'ready' ||
-    pending
+  const blocked = stale || !!company.problem || !local || company.state !== 'ready' || pending
   const task = { ...form, ...taskFor(form, target) }
   const fingerprint = JSON.stringify([
     target,
@@ -113,7 +109,8 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
   }
   function save(next: Project, source = room): boolean {
     try {
-      const updated = saveProject(before, source, next)
+      const saved = rememberRecipients(next, source, company.bots, before)
+      const updated = saveProject(before, source, saved)
       commitDirectory(before, updated)
       const now = currentDirectory()
       setBefore(now)
@@ -180,7 +177,7 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
         // Pass the unprojected ID so dispatch rechecks the same registration even if
         // Orca changes the visible project ID again while preparing this order.
         project: { ...task, projectId: draft.projectId },
-        expectedLeadId: preview.leadId,
+        expectedLeadId: task.briefRecipientId ?? preview.leadId,
         peer,
         kind: 'work',
         directory: before,
@@ -310,7 +307,9 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
                   rows={3}
                   maxLength={1200}
                   value={task.brief}
-                  onChange={(e) => change({ brief: e.target.value })}
+                  onChange={(e) =>
+                    change(editedBrief(task, e.target.value, room, company.bots, before))
+                  }
                   placeholder="一句话交代就好。开头可用 @工牌名 或 @原名 点一位同事"
                 />
               </Field>

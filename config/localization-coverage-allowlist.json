@@ -18088,6 +18088,14 @@
   {
     "filePath": "src/renderer/src/components/yang/workshop/Workpiece.tsx",
     "kind": "jsx-text",
+    "text": "同时改绑到「",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office workshop and daily bulletin uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/workshop/Workpiece.tsx",
+    "kind": "jsx-text",
     "text": "还原图标",
     "dynamic": false,
     "count": 1,

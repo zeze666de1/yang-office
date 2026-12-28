@@ -12,7 +12,7 @@ import { portraitSheet, type material } from './materials'
 import type { Figure, Pose } from './rig'
 import { featureChange } from './cast-features'
 import { castLayers } from './cast-layers'
-import { teamCuts } from './team-cuts'
+import { smilingStance, speakingHands, teamCuts } from './team-cuts'
 import { audit } from './service-cuts'
 
 type Override = (slot: LookSlot) => ReturnType<typeof material> | undefined
@@ -191,28 +191,36 @@ export function drawOriginalPortrait(
   if (!originalLook(figure, custom)) {
     const id = figure.maintenance ? 12 : figure.avatar
     const anchor = anchors[id]
-    // These two speakers show a palm or touch the rim. Keep the whole
-    // speaking pose through a pause and swap only the mouth when closed.
-    const gesture = (id === 7 || id === 8) && mood === 'speak'
     const team = teamCuts(id)
     const portraits = id === 2 ? audit.portraits : team?.portraits
-    const portrait = mood === 'puzzled' || mood === 'work' ? portraits?.[mood] : undefined
     const hair = custom('hair')
     const glasses = custom('glasses')
     const fitted = id === 2 || !!team
-    if (mood !== 'listen' && mood !== 'speak') {
-      if (!portrait || glasses || chosen(figure, ['skin', 'visage', 'glasses'])) {
-        return false
-      }
-      if (!hair && partFor('hair', figure.parts?.hair)?.index === undefined) {
-        return false
-      }
+    const hairOnly =
+      !glasses &&
+      !chosen(figure, ['skin', 'visage', 'glasses']) &&
+      (!!hair || partFor('hair', figure.parts?.hair)?.index !== undefined)
+    // Keep the speaking pose during pauses. The two existing speakers
+    // already support gesture changes independently of a hairstyle.
+    const gesture = mood === 'speak' && (id === 7 || id === 8 || (fitted && hairOnly))
+    const smile = mood === 'happy' && hairOnly && fitted
+    const action = gesture ? speakingHands[id] : smile ? smilingStance[id] : undefined
+    const portrait = mood === 'puzzled' || mood === 'work' ? portraits?.[mood] : action
+    if (mood !== 'listen' && mood !== 'speak' && !smile && !(portrait && hairOnly)) {
+      return false
     }
-    const cell = frame(figure, portrait ? mood : gesture ? 'speak' : 'listen')
+    const cell = smile
+      ? originalCell(figure, 0)
+      : frame(figure, portrait || gesture ? mood : 'listen')
     if (!anchor || !cell || (!fitted && (hair || chosen(figure, ['hair'])))) {
       return false
     }
     ctx.save()
+    if (smile) {
+      // The default happy crop is offset inside the 418px standing cell.
+      ctx.translate((-62 * ctx.canvas.width) / 294, 0)
+      ctx.scale(418 / 294, 418 / 294)
+    }
     ctx.scale(ctx.canvas.width / 142, ctx.canvas.height / 142)
     castLayers(
       ctx,
@@ -229,7 +237,14 @@ export function drawOriginalPortrait(
           ? frame(figure, 'speak')
           : undefined,
       anchor.slice(2),
-      fitted ? { standing: false, ink: cell, portrait } : undefined
+      fitted
+        ? {
+            standing: smile,
+            ink: cell,
+            portrait,
+            move: smile && !portrait ? team?.stance : undefined
+          }
+        : undefined
     )
     ctx.restore()
     return true

@@ -161,7 +161,9 @@ export function Bench({
     if (!bot) {
       return
     }
-    if (!setShortcut(bot.id, item, choice)) {
+    const firstPin =
+      choice === 'pin' && !setting ? { projectId: store.threadId ?? store.room?.id } : undefined
+    if (!setShortcut(bot.id, item, choice, firstPin)) {
       toast('本次选择只在当前窗口有效。')
     }
   }

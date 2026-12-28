@@ -4,6 +4,7 @@ import type { BotGroup, BotGroupMessage } from '../../../../shared/bots/bot-grou
 import type { Bot } from '../../../../shared/bot-types'
 import { botGroupQuotedReplyDraft } from '../../../../shared/bots/bot-group-mentions'
 import type { BotGroupSession } from './BotGroupSessionReader'
+import type { useBotGroupFollowUps } from './use-bot-group-follow-ups'
 import type { useBotGroupFileContexts } from './BotGroupTranscriptOwner'
 
 export const NO_ROOM_OPTIONS: NativeChatStructuredComposerTransport['optionsSurface'] = {
@@ -142,6 +143,34 @@ export function groupPost(
   }
 }
 
+function roomQueueNotice(chosen: BotGroupSession | undefined) {
+  return chosen?.isWorking && chosen.steerInterrupts
+    ? '当前引擎不能同轮接话，请改为排队或先停止。'
+    : undefined
+}
+
+// The workbench has its own stop row. Reuse the original room's one-send draft choice.
+export function roomComposer(
+  transport: NativeChatStructuredComposerTransport,
+  chosen: BotGroupSession | undefined,
+  draft: ReturnType<typeof useBotGroupFollowUps>,
+  office: boolean,
+  followUps?: 'queue' | 'steer'
+) {
+  if (office) {
+    return { composer: roomSkillCatalog(transport, chosen, followUps) }
+  }
+  const reason = roomQueueNotice(chosen)
+  if (!reason || transport.sendBlockedReason || transport.sessionPending) {
+    return { composer: transport }
+  }
+  const selected = (followUps ?? draft.mode) === 'queue'
+  return {
+    queue: { reason, selected, toggle: () => draft.setMode(selected ? 'steer' : 'queue') },
+    composer: selected ? transport : { ...transport, sendBlockedReason: reason }
+  }
+}
+
 // Show the addressed session's skill names. The room keeps its own message and attachment transport.
 export function roomSkillCatalog(
   transport: NativeChatStructuredComposerTransport,
@@ -152,15 +181,13 @@ export function roomSkillCatalog(
     return transport
   }
   const { sessionCommands, refreshCommands, setCommandsMenuOpen, commandsChecking } = chosen
-  const blocked = chosen.isWorking && chosen.steerInterrupts && followUps === 'steer'
+  const reason = followUps === 'steer' && roomQueueNotice(chosen)
   return {
     ...transport,
     sessionCommands,
     refreshCommands,
     setCommandsMenuOpen,
     commandsChecking,
-    ...(blocked && !transport.sendBlockedReason
-      ? { sendBlockedReason: '当前引擎不能同轮接话，请改为排队或先停止。' }
-      : {})
+    ...(reason && !transport.sendBlockedReason ? { sendBlockedReason: reason } : {})
   }
 }
