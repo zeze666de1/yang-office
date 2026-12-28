@@ -1,12 +1,11 @@
 import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
-import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { GameArt } from '../illustration'
 import { dateLabel } from '../history/reader'
 import { dayOf, isDiscoveryReport, roomRows, type RoomSource } from './history'
 import { PaperQuestion } from './PaperQuestion'
 import { PaperContents, PaperLead } from './DailyPaper'
-import { markPaperRead, useDailyPaper, usePaper } from './use-daily-paper'
+import { markPaperRead, useDailyPaper, usePaper, usePaperDay } from './use-daily-paper'
 
 const noEngineers = new Set<string>()
 
@@ -186,6 +185,6 @@ function Issue({
 
 export function PaperNotice(props: PaperNoticeProps) {
   // Reset open state on the Beijing calendar boundary.
-  const today = useNowSnapshot(60_000, dayOf)
+  const today = usePaperDay()
   return <Issue key={today} today={today} {...props} />
 }

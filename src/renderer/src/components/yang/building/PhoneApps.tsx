@@ -24,7 +24,7 @@ const apps = [
   ['idea', '我有想法', 'pen'],
   ['discovery', '今日捡宝', 'spark'],
   ['gear', '装技能', 'gear'],
-  ['wiring', '接插件', 'tool'],
+  ['wiring', '接应用', 'tool'],
   ['engines', '换引擎', 'engine'],
   ['ledger', '算账房', 'cost'],
   ['maintenance', '报个修', 'build'],

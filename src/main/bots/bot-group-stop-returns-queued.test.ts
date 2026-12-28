@@ -2,7 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { BotGroup, BotGroupMessage } from '../../shared/bots/bot-group'
+import {
+  botGroupSavedTurnNoReplyKind,
+  type BotGroup,
+  type BotGroupMessage
+} from '../../shared/bots/bot-group'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
@@ -127,7 +131,11 @@ it('a Stop returns the queued card of a stopped turn and shows its room turn as 
   await groups.stop(GROUP, 'bot-0', undefined, current)
 
   const card = await rig.journal().queuedMessages.get(operationId)
-  expect(card).toMatchObject({ state: 'returned', holdReason: null })
+  expect(card).toMatchObject({
+    state: 'returned',
+    holdReason: null,
+    returnedRejection: { kind: 'cancelled', neverReachedAgent: true }
+  })
   expect(
     queuedMessageReturnedNotice(
       {
@@ -138,10 +146,13 @@ it('a Stop returns the queued card of a stopped turn and shows its room turn as 
       []
     )
   ).toBe('withdrawn')
-  expect(groups.store.message(ROOM_MESSAGE)!.turns[0]).toMatchObject({
-    operationId,
-    error: 'This group request or member is no longer active.'
-  })
+  const stopped = groups.store.message(ROOM_MESSAGE)!.turns[0]!
+  expect(stopped).toMatchObject({ operationId, reply: null, outcome: 'cancellation' })
+  expect(stopped.error).toBeUndefined()
+  expect(stopped.failure).toBeUndefined()
+  expect(stopped.durationMs).toBeUndefined()
+  expect(botGroupSavedTurnNoReplyKind(stopped)).toBe('stopped')
+  expect(rig.dispatch.mock.calls.some(([call]) => call.clientMessageId === operationId)).toBe(false)
 
   const later = await groups.send(
     {

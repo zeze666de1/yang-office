@@ -11,6 +11,7 @@ import type { Workshop, WorkshopItem } from './use-workshop'
 import type { Navigate } from '../building/places'
 import { failedUse, teachingReference, toolRecords } from './improvement'
 import { lendingRooms, workerLabel } from './trial-rooms'
+import { paperOwner } from './use-daily-paper'
 import type { Setting } from './preferences'
 
 export type Destinations = {
@@ -86,6 +87,10 @@ export function Workpad({
   const groupBlocked = !inRoom || released || !!project?.archivedAt || !!room?.remoteMembers?.length
   async function write(direct: boolean) {
     if (!recipient || !intent || request.current || blocked || (!direct && groupBlocked)) {
+      return
+    }
+    if (paper && !paperOwner(item.id.slice('paper:'.length))) {
+      setError('日报已更新，请先核对今天的原稿。')
       return
     }
     const controller = new AbortController()

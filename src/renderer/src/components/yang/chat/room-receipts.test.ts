@@ -108,6 +108,10 @@ it('only treats the addressed live root turn as working, never a queued handover
     roomProgress([post], new Map([[turn.sessionId, read]]))
   expect(progress(session).running.size).toBe(0)
   expect(receiptLabel(turn, session)).toBe('已排队')
+  expect(receiptLabel({ ...turn, reply: null, outcome: 'cancellation' })).toBe('已中止')
+  expect(
+    receiptLabel({ ...turn, error: 'This group request or member is no longer active.' })
+  ).toBe('投递失败')
   const handed = { ...session, submissions: [{ ...pending, handedOverAt: 10 }] }
   expect(progress(handed).running.size).toBe(0)
   expect(

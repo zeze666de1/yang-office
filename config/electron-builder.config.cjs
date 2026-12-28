@@ -867,6 +867,15 @@ module.exports = {
         to: 'licenses/yang-office/renderer-licenses.txt'
       },
       { from: 'docs/readme/yang-office-windows.md', to: 'licenses/yang-office/README.md' },
+      // Keep the original filenames for offline navigation in both directions.
+      {
+        from: 'docs/readme/yang-office-windows.md',
+        to: 'licenses/yang-office/yang-office-windows.md'
+      },
+      {
+        from: 'docs/readme/yang-office-player.md',
+        to: 'licenses/yang-office/yang-office-player.md'
+      },
       ...officeAssets.noticeResources,
       {
         from: 'resources/win32/bin/orca.cmd',

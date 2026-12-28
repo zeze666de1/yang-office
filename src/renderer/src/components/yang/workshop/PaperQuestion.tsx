@@ -11,7 +11,7 @@ import { prepareEmptyGroupDraft } from '../company/project-draft'
 import { useCompany } from '../company/roster'
 import { headOffice } from './head-office'
 import { dayOf, type SessionRow } from './history'
-import { markPaperRead } from './use-daily-paper'
+import { markPaperRead, paperOwner } from './use-daily-paper'
 
 /** A past reporter is a contact for questions, not the author of today's file. */
 export function PaperQuestion({
@@ -66,6 +66,7 @@ export function PaperQuestion({
           author.paused ||
           author.name !== person.name ||
           dayOf(Date.now()) !== today ||
+          !paperOwner(version) ||
           !text ||
           botGroupSingleRecipient(text, group, members) !== botId
         ) {

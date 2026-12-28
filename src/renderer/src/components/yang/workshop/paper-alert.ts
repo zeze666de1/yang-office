@@ -7,7 +7,7 @@ import { companyKey } from '../company/profile-key'
 import { useCompany } from '../company/roster'
 import { localHeadOffice } from './head-office'
 import { dayOf, isDiscoveryReport, roomRows } from './history'
-import { releasePaper, usePaper, usePaperCalendar } from './use-daily-paper'
+import { paperOwner, releasePaper, usePaper, usePaperCalendar } from './use-daily-paper'
 
 type Receipt = { at: number; engineer?: string }
 type Indicator = { version: string; room?: string; at?: number | null; unread: boolean }
@@ -16,8 +16,8 @@ const useReports = create<Map<string, Receipt[]>>(() => new Map())
 
 /** Announcing an edition once does not mark it read. Keep only its opaque version per profile. */
 export function claimPaperNotice(version: string) {
-  const { profile, result } = usePaper.getState()
-  if (!profile || result?.status !== 'ready' || result.version !== version) {
+  const profile = paperOwner(version)
+  if (!profile) {
     return false
   }
   try {

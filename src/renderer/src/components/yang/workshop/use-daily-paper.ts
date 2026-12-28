@@ -46,9 +46,19 @@ const minuteOf = (now: number) => Math.floor(now / 60_000)
 let checked = -1
 let flight: { day: string; action: DiscoveryRequest['action'] } | undefined
 
-export function markPaperRead(version: string, fold = false) {
+/** Check the click against the current edition even between clock ticks. */
+export function paperOwner(version: string) {
   const { profile, result } = usePaper.getState()
-  if (!profile || result?.status !== 'ready' || result.version !== version) {
+  return result?.status === 'ready' &&
+    result.version === version &&
+    result.day === dayOf(Date.now())
+    ? profile
+    : null
+}
+
+export function markPaperRead(version: string, fold = false) {
+  const profile = paperOwner(version)
+  if (!profile) {
     return
   }
   usePaper.setState({ seen: version, folded: fold ? version : undefined })
@@ -73,6 +83,9 @@ export function releasePaper(profile = usePaper.getState().profile) {
 }
 
 async function load(request: DiscoveryRequest) {
+  if (request.action === 'reveal' && !paperOwner(request.version)) {
+    request = { action: 'read' }
+  }
   const read = bridge()
   const day = dayOf(Date.now())
   if (
@@ -138,9 +151,14 @@ function useSource(today: string, revision: number, monitor = false) {
   return profile
 }
 
+// Share the window's visible clock. Only a change of Beijing date re-renders a reader.
+export function usePaperDay() {
+  return useNowSnapshot(1_000, dayOf)
+}
+
 // A morning draft can be revised while the office stays open. All readers share one check.
 export function usePaperCalendar() {
-  const today = useNowSnapshot(60_000, dayOf)
+  const today = usePaperDay()
   const waiting = usePaper(({ result }) => !!result && result.status !== 'unlinked')
   const minute = useNowSnapshot(60_000, minuteOf, waiting)
   useSource(today, 0, true)
@@ -169,10 +187,15 @@ export function useDailyPaper(today: string, revision = 0) {
     }
   }, [ready, pending, open, folded, seen])
   function show(next: boolean) {
+    if (next && (!ready || !profile || paperOwner(ready.version) !== profile)) {
+      void load({ action: 'read' })
+      return false
+    }
     setExpanded(next ? source : undefined)
     if (next && ready) {
       markPaperRead(ready.version)
     }
+    return true
   }
   const message = !profile
     ? '正在核对当前公司…'

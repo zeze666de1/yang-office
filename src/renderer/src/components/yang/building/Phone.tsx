@@ -212,7 +212,7 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
                   className="ga-button px-3 text-(--yang-ink)"
                   onClick={() => toDesk(props.go, target)}
                 >
-                  大工作台
+                  展开聊天
                 </Key>
               </div>
               {origin && <QuestionOrigin item={origin} replyId={target.replyId} />}

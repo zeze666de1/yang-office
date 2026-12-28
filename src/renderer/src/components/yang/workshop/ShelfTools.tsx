@@ -2,12 +2,12 @@ import { Cable, PlugZap, Puzzle, ScrollText, WandSparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { openMcpServersSettings } from '@/components/settings/navigation/open-mcp-servers-settings'
 import { botTarget, ownBotHost } from '@/lib/bot-hosts'
-import { useNowSnapshot } from '@/lib/window-activity/use-now'
 import { appStoreActions } from '@/store/actions'
 import { hint, row } from '../company/elements'
 import { openConnectors } from './Bench'
 import { dayOf } from './history'
 import { DailyPaper } from './DailyPaper'
+import { usePaperDay } from './use-daily-paper'
 import { Workpad } from './Workpad'
 import type { Workshop, WorkshopStation } from './use-workshop'
 export function ShelfTools({
@@ -24,7 +24,7 @@ export function ShelfTools({
   onPerson: (id: string) => void
 }) {
   const { main, news, bot, newsProblem, items } = store
-  const today = useNowSnapshot(60_000, dayOf)
+  const today = usePaperDay()
   const reports = items
     .filter((item) => item.report && dayOf(item.report.post.createdAt) === today)
     .sort((a, b) => (b.report?.post.sequence ?? 0) - (a.report?.post.sequence ?? 0))

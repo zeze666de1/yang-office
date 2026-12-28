@@ -115,6 +115,9 @@ it('checks the embedded commit, renderer inputs, attribution and absence of an u
     )
   await copyFiles(matchers, null, false)
   for (const item of [
+    'README.md',
+    'yang-office-windows.md',
+    'yang-office-player.md',
     'icon/NOTICE.txt',
     'expressions/NOTICE.txt',
     'fonts/README.md',

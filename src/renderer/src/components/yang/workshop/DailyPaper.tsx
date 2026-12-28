@@ -87,8 +87,9 @@ export function DailyPaper({
             variant="outline"
             aria-expanded={trying === ready.version && open}
             onClick={() => {
-              setTrying(trying === ready.version && open ? undefined : ready.version)
-              show(true)
+              if (show(true)) {
+                setTrying(trying === ready.version && open ? undefined : ready.version)
+              }
             }}
           >
             {trying === ready.version && open ? '收起试用' : '试一招'}

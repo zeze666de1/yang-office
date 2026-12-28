@@ -1224,7 +1224,7 @@
   {
     "filePath": "src/renderer/src/components/yang/building/Phone.tsx",
     "kind": "jsx-text",
-    "text": "大工作台",
+    "text": "展开聊天",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office floor map and room desks uses Chinese in game (README.en.md, Enter the office)."

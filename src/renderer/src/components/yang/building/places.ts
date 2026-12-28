@@ -152,8 +152,8 @@ const rooms: Record<string, Spec> = {
     'elevator'
   ],
   engine: ['机房', '挑员工，看模型和推理强度', '地下', 'engines', 'growth', 'engines', 'ledger'],
-  equipment: ['装备间', '试一招，教给同事', '地下', 'gear', 'gear', 'gear', 'discovery'],
-  wiring: ['接线间', '接插件、连接器和服务', '地下', 'wiring', 'wiring', 'wiring', 'wiring'],
+  equipment: ['装备间', '试技能、选插件套件', '地下', 'gear', 'gear', 'gear', 'discovery'],
+  wiring: ['接线间', '接入应用、设置主机 MCP', '地下', 'wiring', 'wiring', 'wiring', 'wiring'],
   drawing: ['制图室', '带参考图来，画一张或改一版', '二楼', 'art', 'art', 'gallery', 'delivery'],
   delivery: ['成品柜', '留版、取件和实际采用', '一楼', 'delivery', 'gallery', 'gallery', 'letters']
 }
