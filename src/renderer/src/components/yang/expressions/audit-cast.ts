@@ -101,7 +101,7 @@ export function nativeHair(
   cut: CastCut
 ) {
   const { standing, move } = cut
-  const plan = headFor(figure)
+  const plan = headFor(figure, figure.fitManner)
   const rect = fitHair(plan, index)
   const size = cell.rect[2]
   const team = typeof move === 'object' ? move : undefined

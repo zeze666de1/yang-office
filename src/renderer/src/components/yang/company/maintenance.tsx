@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { LazyBotGroupMembersDialog } from '@/components/bots/lazy-bot-dialogs'
 import { botGroupMemberBots } from '../../../../../shared/bots/bot-sidebar-entries'
+import { ellipsizeCodeUnits } from '../../../../../shared/text/surrogate-safe-text-slice'
 import {
   isManager,
   managerFor,
@@ -222,14 +223,12 @@ export function Maintenance({
           }}
           options={[
             ['-', '新报修或安排工位'],
-            ...orders.map((item): [string, string] => [
+            ...orders.map((item): [string, string, string] => [
               item.id,
-              [
-                orderTitle(item, company),
-                `第 ${item.revision} 版`,
-                workStatusLabel(item.status),
-                item.description.split('\n').at(-1)?.slice(0, 35)
-              ].join(' · ')
+              [orderTitle(item, company), `第 ${item.revision} 版`, workStatusLabel(item.status)]
+                .filter(Boolean)
+                .join(' · '),
+              ellipsizeCodeUnits(item.description.trim().split('\n').at(-1) ?? '', 60)
             ])
           ]}
         />

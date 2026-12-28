@@ -77,7 +77,7 @@ export function officeAddress(
   }
   const member = members.find((b) => b.id === candidate.ids[0])
   if (candidate.match === 'ambiguous' || !member) {
-    throw new Error('工牌名有重名，请从交付主责里选人，或用唯一的原名。')
+    throw new Error('工牌名有重名，请改用唯一的原名点名，或删去点名交给主责。')
   }
   if (!room.members.some((m) => m.botId === member.id)) {
     throw new Error('这位同事不在当前群，请先核对成员。')

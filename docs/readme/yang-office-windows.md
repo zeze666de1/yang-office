@@ -196,29 +196,55 @@ try {
 
 ### 同机打包时重复编译原生模块
 
-如果桌面构建通过，到了 `package:win` 却报 `Could not find any Visual Studio installation to use`，先检查 C++ 工具链和 Windows SDK。打包器可能已经移除了某个模块。用当前提交重新编译缺件，运行 `node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=node --check-only` 和 `pnpm run ensure:electron-runtime`，确认两种运行时都能加载本次构建的模块。
+如果桌面构建通过，到了 `package:win` 却报 `Could not find any Visual Studio installation to use`，先检查 C++ 工具链和 Windows SDK。打包器可能已经移除了某个模块。用当前提交重新编译缺件，再从仓库根目录检查构建目录中的原生模块。`--check-only` 在当前进程中实际加载模块，不会重编译。分别用 Node 和项目的 Electron 执行，单改 `--runtime` 不会切换进程。
 
-仅在同一份桌面与原生构建输出、同为 Windows x64 的情况下，可在保留上述分发环境的 PowerShell 中临时设置 `$env:ORCA_REUSE_PREPARED_NATIVE_RUNTIME = '1'`，再运行 `pnpm run package:win`。完成后恢复该变量的原值。此选项省去打包器强制发起的重复编译，模块加载检查仍会执行。继续运行 `release-check.mjs --unpacked`，核对解包程序、安装器内容和实际加载路径。更换提交、架构或依赖后，重新执行完整构建。
+```powershell
+$check = 'config/scripts/native-build/node-addons/ensure-native-runtime.mjs'
+node $check --runtime=node --check-only
+if ($LASTEXITCODE -ne 0) { throw 'Node native check failed' }
+$previous = $env:ELECTRON_RUN_AS_NODE
+try {
+    $env:ELECTRON_RUN_AS_NODE = '1'
+    $probe = Start-Process -FilePath '.\node_modules\electron\dist\electron.exe' -WindowStyle Hidden -Wait -PassThru -ArgumentList $check,'--runtime=electron','--check-only'
+    if ($probe.ExitCode -ne 0) { throw 'Electron native check failed' }
+} finally {
+    $env:ELECTRON_RUN_AS_NODE = $previous
+}
+```
+
+仅在同一份桌面与原生构建输出、同为 Windows x64 的情况下，可在保留上述分发环境的 PowerShell 中临时设置 `$env:ORCA_REUSE_PREPARED_NATIVE_RUNTIME = '1'`，再运行 `pnpm run package:win`。完成后恢复该变量的原值。此选项省去打包器强制发起的重复编译，模块加载检查仍会执行。更换提交、架构或依赖后，重新执行完整构建。
 
 ### 隔离验证
 
-开发分支增加了 `--renderer-assets`。源码中支持该参数且已有同版渲染输出时，可用 `node config/scripts/yang-office/release-check.mjs --renderer-assets out/renderer/assets` 先核对 PNG 和 WOFF2 的实际内容。命令只读并列出全部缺件。重建上面的 1.5.7 标签时跳过这一步。打包后仍用 `--unpacked` 核对完整程序、许可和来源。
+开发分支增加了 `--renderer-assets`。源码中支持该参数且已有同版渲染输出时，可用 `node config/scripts/yang-office/release-check.mjs --renderer-assets out/renderer/assets` 先核对 PNG 和 WOFF2 的实际内容。命令只读并列出全部缺件。重建上面的 1.5.7 标签时跳过这一步。
 
-先在构建机运行仓库已有的打包后 CLI 和终端检查。CLI 检查包含技能安装及更新的 dry run，终端检查使用包内 Electron 加载原生 PTY。
+**解包目录和安装器归档**分别检查。`--unpacked` 对照源码静态核对解包目录中的程序文件、版本、提交标记、资源和许可，返回 `app.asar` 的 SHA256。它不读取安装器，也不加载原生模块。
+
+```powershell
+node config/scripts/yang-office/release-check.mjs --unpacked dist/win-unpacked
+$version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+$installer = "dist/yang-office-$version-x64-setup.exe"
+node config/scripts/desktop-distribution/windows/verify-windows-installer-archive.cjs $installer
+```
+
+第二个脚本检查安装器内层 7z 文件条目、NSIS 解码兼容性和适用的模板路径。它不逐件比对解包目录。下文发布命令会另行解出安装器内容，复核包内版本、提交标记、资源和许可。
+
+**包内运行检查**包括 CLI 的技能安装与更新预演，以及用解包版 Electron 实际加载原生 PTY。其他原生模块的包内加载路径需单独验证。
 
 ```powershell
 node config/scripts/desktop-distribution/runtime-verification/smoke-packaged-cli.mjs --app-dir=dist/win-unpacked
 node tests/tools/windows-pty-native-capability-smoke/run.mjs "--exe=dist/win-unpacked/Yang Office.exe"
 ```
 
-安装检查使用预先核对的安装包路径 `$installer` 和 SHA256 摘要 `$hash`。
+**系统安装检查**使用上面的 `$installer`。从可信的构建或发布清单中取得该安装器的 SHA256。
 
 ```powershell
+$hash = Read-Host 'Installer SHA256'
 $probe = 'config/scripts/yang-office/install-check.ps1'
 & $probe -Installer $installer -Sha256 $hash -Preflight
 ```
 
-`-Preflight` 只核对输入。实装使用一次性的 64 位 Windows Sandbox 或托管 Windows CI 客户机，仅映射脚本和已核验的安装包。移去 `-Preflight` 可在客户机内测空白安装、CLI、快捷方式、协议、文档打开方式、同版重装、卸载和模拟旧资料保护。提供 `-PreviousInstaller` 和 `-PreviousSha256` 以验证跨版升级。测试结束丢弃客户机。图形界面首次启动、重开、项目取件和真实原版并存需另外验证。
+`-Preflight` 只检查文件名、版本信息和摘要，返回 `Executed = False`。仅在全新的 Windows Sandbox 或 GitHub 托管的 Windows 运行器中，用 64 位 PowerShell 移去该参数。脚本会实际安装、检查 CLI、桌面快捷方式、协议和文档打开方式，再重装、卸载并核对模拟旧资料。要测跨版升级，同时传入 `-PreviousInstaller` 和 `-PreviousSha256`，以旧版作为首次安装。测试结束丢弃客户机。图形界面首次启动、冷重开、项目取件、旧版恢复和原版并存需另验。
 
 ## 维护和发布
 

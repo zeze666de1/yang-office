@@ -184,7 +184,7 @@ function restyle(ctx: Surface, figure: Figure, id: number, cell: Art, own?: Art,
   }
   const [x, y, u, v] = features[id]
   const center = (x + u) / 2
-  const p = headFor(figure)
+  const p = headFor(figure, figure.fitManner)
   const rect = fitHair(p, own ? 0 : hair!)
   const left = center + rect.x - p.center + (hair === 11 && !own ? 13 : 0)
   const top = y + rect.y - p.eyeY - 2

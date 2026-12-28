@@ -2,8 +2,10 @@ import { englishTextHash } from '../../../../../shared/text/english-text-hash'
 import type { Company, OfficePerson } from '../company/roster'
 import type { GameArtName } from '../illustration'
 import { roleOf } from '../life/habits'
+import { voice } from '../life/stories'
 import type { Costume, useLifePreferences } from '../life/preferences'
 import type { Look } from '../expressions/catalogue'
+import { faceMannerFor, type FaceManner } from '../expressions/face-styles'
 
 type Preferences = Pick<ReturnType<typeof useLifePreferences>, 'costumes'>
 type Colleague = OfficePerson & {
@@ -13,6 +15,7 @@ type Colleague = OfficePerson & {
 
 export type Uniform = {
   parts?: Look
+  fitManner?: FaceManner
   role?: number
   original?: number
   maintenance: boolean
@@ -59,12 +62,12 @@ export function costumeFor(preferences: Preferences, id: string) {
   return preferences.costumes?.[`local:${id}`]
 }
 
-function roleFor(person: Colleague) {
-  return roleOf({
+function wearerOf(person: Colleague) {
+  return {
     ...person,
     name: person.nativeName ?? person.name,
     departmentId: person.departmentId ?? person.profile?.departmentId
-  })
+  }
 }
 
 function pick(seed: number, choices: number[], taken?: Set<number>) {
@@ -95,7 +98,11 @@ function defaultLook(person: Colleague, role: number, seed: number, taken?: Set<
 }
 
 export function avatarFor(person: Colleague) {
-  return defaultLook(person, roleFor(person), Number.parseInt(englishTextHash(person.id), 16))
+  return defaultLook(
+    person,
+    roleOf(wearerOf(person)),
+    Number.parseInt(englishTextHash(person.id), 16)
+  )
 }
 
 // Resolve against all hires, never just the people visible on a floor or in a project.
@@ -114,7 +121,8 @@ export function officeOutfits(
   for (const person of order) {
     const { profile, id } = person
     const chosen = costumeFor(preferences, id)
-    const role = roleFor(person)
+    const wearer = wearerOf(person)
+    const role = roleOf(wearer)
     // Different custom departments can share a room theme but have separate teams.
     const team = profile.departmentId ?? person.department
     const taken = used.get(team) ?? new Set<number>()
@@ -128,6 +136,8 @@ export function officeOutfits(
       avatar: chosen?.avatar ?? defaultAvatar,
       uniform: {
         parts: chosen?.parts,
+        // The original portrait stays put when a colleague takes the lead on a project.
+        fitManner: faceMannerFor(voice(wearer)[0], person.department, profile.position),
         role,
         original: defaultAvatar,
         maintenance: role === 9 && profile.position === 'director' && chosen?.avatar == null,

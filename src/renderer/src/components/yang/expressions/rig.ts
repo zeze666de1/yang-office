@@ -17,6 +17,7 @@ export type Figure = {
   parts?: Look
   role?: number
   manner?: FaceManner
+  fitManner?: FaceManner
   maintenance?: boolean
   pin?: string
 }
@@ -71,6 +72,7 @@ export function frameKey(figure: Figure, pose: Pose, library?: AssetLibrary | nu
     figure.maintenance,
     figure.role,
     figure.manner,
+    figure.fitManner,
     figure.pin,
     lookKey(figure.parts),
     library?.companyId,

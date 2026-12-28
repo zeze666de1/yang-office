@@ -29,7 +29,7 @@ export function Choice({
 }: {
   label: string
   value: string
-  options: [string, string][]
+  options: [string, string, string?][]
   onChange: (value: string) => void
 }) {
   return (
@@ -37,11 +37,23 @@ export function Choice({
       <span>{label}</span>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger aria-label={label} size="sm" className="w-full min-w-0">
-          <SelectValue />
+          <span className="min-w-0 truncate">
+            <SelectValue />
+          </span>
         </SelectTrigger>
         <SelectContent>
-          {options.map(([key, text]) => (
-            <SelectItem key={key} value={key}>
+          {options.map(([key, text, description]) => (
+            <SelectItem
+              key={key}
+              value={key}
+              description={
+                description ? (
+                  <span className="block max-w-[min(24rem,calc(100vw-5rem))] whitespace-normal wrap-anywhere">
+                    {description}
+                  </span>
+                ) : undefined
+              }
+            >
               {text}
             </SelectItem>
           ))}

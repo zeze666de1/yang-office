@@ -85,6 +85,7 @@ export function actorFigure(actor?: Actor): Figure {
     role: person?.uniform?.role,
     maintenance: !!actor && crewKind(actor) === 'maintenance',
     manner: faceMannerFor(person?.trait, person?.department, person?.position),
+    fitManner: person?.uniform?.fitManner,
     pin: person?.accessory
   }
 }

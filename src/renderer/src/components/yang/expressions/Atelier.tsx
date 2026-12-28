@@ -58,6 +58,7 @@ export function lookFigure(card: Growth, draft: LookDraft): Figure {
     avatar: draft.avatar ?? uniform?.original ?? avatarFor(card),
     role: uniform?.role,
     manner: faceMannerFor(card.trait, card.department, card.position),
+    fitManner: uniform?.fitManner,
     maintenance:
       draft.avatar == null &&
       (uniform?.maintenance || (card.departmentId === 'works' && card.position === 'director')),

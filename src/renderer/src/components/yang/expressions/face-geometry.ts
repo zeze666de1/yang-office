@@ -26,9 +26,9 @@ const hairBounds = [
 
 const offsets = [1, 2, 4, 2, 4, 1, 6, 3, 3, 9, 2, 5, 1, 1, 5, 1]
 
-export function headFor(figure: Figure) {
+export function headFor(figure: Figure, manner = figure.manner) {
   const base = figure.maintenance ? 12 : figure.avatar
-  const style = faceStyleFor(base, figure.manner)
+  const style = faceStyleFor(base, manner)
   return headPlan(faceType(style, figure.parts?.visage))
 }
 
