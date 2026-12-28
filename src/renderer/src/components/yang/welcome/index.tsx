@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Building2, Flag, RefreshCw, UsersRound, UserPlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { BotAgentLaunchPicker } from '@/components/bots/BotAgentLaunchPicker'
 import { useNewBotAgentMenu, type BotAgentMenu } from '@/components/bots/use-bot-agent-choices'
 import { useBotAgentSetup } from '@/components/bots/use-bot-agent-setup'
@@ -25,6 +26,7 @@ import {
 import {
   clearReceipt,
   interruptedOpening,
+  keepOpeningDraft,
   refreshRegister,
   startOpening,
   useOpening
@@ -67,9 +69,14 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
   const ready = engineInventory(menu.model).flatMap(({ agent, state }) =>
     state === 'ready' && menu.choices.includes(agent) ? [agent] : []
   )
-  const { setup, setSetup } = useBotAgentSetup({ ...menu, choices: ready }, local, retry?.setup)
+  // As in NewBotDialog, an install-first agent can own a local card before it can work.
+  const localHire = mode === 'single' && !ready.length && menu.model.state === 'settled'
+  const choices = localHire ? menu.choices : ready
+  const { setup, setSetup } = useBotAgentSetup({ ...menu, choices }, local, retry?.setup)
   const team = previewTeam(company, picks, setup)
   const hire = previewSingle(company, single, setup)
+  const cardAgent =
+    localHire && !hire.existing && choices.includes(setup.agent) ? setup.agent : undefined
   const seats = mode === 'team' ? team.filter((s) => !picks[s.role]?.skip) : [hire]
   const hires = seats.filter((s) => !s.existing).length
   const rooms = officeOptions(company.groups, company.directory)
@@ -91,7 +98,7 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
             ? '请选择一个总办群。'
             : gather && archived
               ? '这个群已归档，请先核对或取消勾选总办群。'
-              : checkSeats(seats, ready))
+              : checkSeats(seats, ready, cardAgent))
   const editing = !active && !done
   async function refresh() {
     setLoading(true)
@@ -103,14 +110,21 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
     }
     setLoading(false)
   }
+  const form = { name, mode: entry, picks, single, setup, withRoom, roomId }
+  function configure() {
+    if (mode === 'single') {
+      keepOpeningDraft(form)
+    }
+    go('engines')
+  }
   function begin() {
     if (issue || !editing || loading || mode === 'departments') {
       return
     }
     setProblem(null)
     void startOpening(
-      { name, ready, seats, room: gather ? (room?.id ?? null) : false },
-      { name, mode, picks, single, setup, withRoom, roomId }
+      { name, ready, seats, cardAgent, room: gather ? (room?.id ?? null) : false },
+      form
     )
   }
 
@@ -196,7 +210,7 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
                             onChange={setSetup}
                           />
                         ) : (
-                          <Button size="sm" variant="outline" onClick={() => go('engines')}>
+                          <Button size="sm" variant="outline" onClick={configure}>
                             {menu.model.state === 'loading' ? '正在查找引擎…' : '去设置本机引擎'}
                           </Button>
                         )}
@@ -243,10 +257,14 @@ export function WelcomeForm({ company, menu, go, onClose }: Props) {
                 {issue ??
                   `新聘 ${hires} 人 · 沿用 ${seats.length - hires} 人${gather ? (room ? ' · 沿用原群' : ' · 建总办群') : ''}`}
               </p>
-              <p className={hint}>保留工牌，不发消息或建自动化。</p>
+              <p className={hint}>
+                {cardAgent
+                  ? `先办工牌，不发消息。开工前请配置 ${botAgentLabel(cardAgent)}，也可以换引擎。`
+                  : '保留工牌，不发消息或建自动化。'}
+              </p>
             </div>
             <Button disabled={!!issue || loading} onClick={begin}>
-              <Flag /> {progress.problem ? '继续开张' : '开张'}
+              <Flag /> {cardAgent ? '先建本地工牌' : progress.problem ? '继续开张' : '开张'}
             </Button>
           </div>
         </footer>

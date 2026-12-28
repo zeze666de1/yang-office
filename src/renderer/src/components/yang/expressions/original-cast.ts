@@ -13,6 +13,7 @@ import type { Figure, Pose } from './rig'
 import { featureChange } from './cast-features'
 import { castLayers } from './cast-layers'
 import { teamCuts } from './team-cuts'
+import { audit } from './service-cuts'
 
 type Override = (slot: LookSlot) => ReturnType<typeof material> | undefined
 type Surface = CanvasRenderingContext2D
@@ -193,15 +194,22 @@ export function drawOriginalPortrait(
     // These two speakers show a palm or touch the rim. Keep the whole
     // speaking pose through a pause and swap only the mouth when closed.
     const gesture = (id === 7 || id === 8) && mood === 'speak'
-    const cell = frame(figure, gesture ? 'speak' : 'listen')
+    const team = teamCuts(id)
+    const portraits = id === 2 ? audit.portraits : team?.portraits
+    const portrait = mood === 'puzzled' || mood === 'work' ? portraits?.[mood] : undefined
     const hair = custom('hair')
-    const fitted = id === 2 || !!teamCuts(id)
-    if (
-      !anchor ||
-      !cell ||
-      (!fitted && (hair || chosen(figure, ['hair']))) ||
-      (mood !== 'listen' && mood !== 'speak')
-    ) {
+    const glasses = custom('glasses')
+    const fitted = id === 2 || !!team
+    if (mood !== 'listen' && mood !== 'speak') {
+      if (!portrait || glasses || chosen(figure, ['skin', 'visage', 'glasses'])) {
+        return false
+      }
+      if (!hair && partFor('hair', figure.parts?.hair)?.index === undefined) {
+        return false
+      }
+    }
+    const cell = frame(figure, portrait ? mood : gesture ? 'speak' : 'listen')
+    if (!anchor || !cell || (!fitted && (hair || chosen(figure, ['hair'])))) {
       return false
     }
     ctx.save()
@@ -214,14 +222,14 @@ export function drawOriginalPortrait(
       cell,
       headOutline(id),
       hair,
-      custom('glasses'),
+      glasses,
       gesture && pose.speak === false
         ? frame(figure, 'listen')
         : !gesture && mood === 'speak' && (pose.speak ?? true)
           ? frame(figure, 'speak')
           : undefined,
       anchor.slice(2),
-      fitted ? { standing: false, ink: cell } : undefined
+      fitted ? { standing: false, ink: cell, portrait } : undefined
     )
     ctx.restore()
     return true

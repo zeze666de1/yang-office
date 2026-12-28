@@ -14,6 +14,7 @@ Walk through a pixel office, give a project team a brief and follow the work bac
 
 Open **Yang Office** from the Windows shortcut. The office uses Chinese labels, so this guide includes the words to look for on screen.
 
+- **No engine ready yet?** In the development build, open **选班底开张 → 单独招人** and enter one employee’s name, department and responsibilities. If **先建本地工牌** appears, choose it to save a local badge. Follow the setup link on the receipt before assigning work.
 - **Starting a company?** Choose **选班底开张** and then **请班底**. Start with a manager and a designer. Under **换引擎**, choose a locally available engine and sign in with your own account if required.
 - **Returning to work?** Use the same Windows account and profile as before. If the building looks empty, check how you launched it before creating a new team. A company imported into a separate profile uses its own launcher. In **组队开工**, open the existing group and check the last reply, the assignee and any pending questions.
 - **Bringing work over from Orca?** Keep the old app closed. Use an offline copy and a new destination as described in the [migration guide](docs/readme/yang-office-windows.md#迁移和冷备). Employees start paused. **翻档案 → 旧日来信** lets you read imported private messages locally. Returning to the employee's chat leaves that text behind.

@@ -265,7 +265,8 @@ export function castLayers(
     !partFor('dye', figure.parts?.dye)?.swatch &&
     !partFor('skin', figure.parts?.skin)?.swatch &&
     partFor('hair', figure.parts?.hair)?.index === undefined
-  const base = direct ? cell : retouched(figure, id, cell, outline, remove, eyes, cut?.move)
+  const base =
+    direct || cut?.portrait ? cell : retouched(figure, id, cell, outline, remove, eyes, cut?.move)
   const restyled = restyle(ctx, figure, id, base, ownHair, cut)
   if (!restyled) {
     ctx.drawImage(base.image, ...base.rect, 0, 0, 142, 142)

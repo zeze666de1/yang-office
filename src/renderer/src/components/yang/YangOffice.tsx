@@ -9,6 +9,7 @@ import { Suspense, useMemo, useRef, useState } from 'react'
 import { GameArt } from './illustration'
 import TopBar from './building/TopBar'
 import { RoomCompass } from './building/RoomCompass'
+import { RoomMail } from './building/RoomMail'
 import { locateRoom, projectOnBoard } from './building/directors'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { Button } from '@/components/ui/button'
@@ -278,18 +279,15 @@ export default function YangOffice(): React.JSX.Element {
                 visit={travel}
               />
               {(count > 0 || fresh.length > 0 || issues.length > 0 || paper) && (
-                <button type="button" className="yo-push" onClick={() => go('letters')}>
-                  <GameArt name="mail" size={24} />
-                  <span className="min-w-0 truncate">
-                    {direct
-                      ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${direct}`
-                      : count
-                        ? `岗位事项 · ${count} 位同事`
-                        : fresh.length
-                          ? `${fresh[0].filename} · 新交付`
-                          : (issues[0] ?? '今日发现到了 · 读本机原稿')}
-                  </span>
-                </button>
+                <RoomMail go={go} request={!open && direct === 1 ? requests[0] : undefined}>
+                  {direct
+                    ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${direct}`
+                    : count
+                      ? `岗位事项 · ${count} 位同事`
+                      : fresh.length
+                        ? `${fresh[0].filename} · 新交付`
+                        : (issues[0] ?? '今日发现到了 · 读本机原稿')}
+                </RoomMail>
               )}
             </>
           )}

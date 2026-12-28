@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useAppStore } from '@/store'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { createBot, readHostBots, refreshBotHost } from '@/lib/bot-catalog'
 import {
@@ -70,9 +71,14 @@ type Draft = {
   withRoom: boolean
   roomId?: string
 }
-let draft: Draft | undefined
+let draft: (Draft & { profile: string }) | undefined
+export function keepOpeningDraft(form: Draft) {
+  const profile = useAppStore.getState().activeOrcaProfileId
+  draft = profile ? { ...form, profile } : undefined
+}
+
 export function interruptedOpening() {
-  return draft
+  return draft?.profile === useAppStore.getState().activeOrcaProfileId ? draft : undefined
 }
 
 function publish(progress: Progress) {
@@ -107,7 +113,7 @@ export async function startOpening(order: Order, form: Draft) {
   if (last.active) {
     return
   }
-  draft = form
+  keepOpeningDraft(form)
   publish({ active: '核对开张名单', people: [] })
   try {
     const start = () => openOffice(nativeOffice, order, pending, publish)

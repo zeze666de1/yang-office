@@ -20,6 +20,7 @@ export type FeatureTipsAppOpenDecision =
   // Everything is known and no tip is due: this launch is free for another one-time surface.
   | { kind: 'idle' }
   | { kind: 'suppress-for-onboarding' }
+  | { kind: 'defer-on-landing' }
 
 export function isCliFeatureTipCompleted(status: CliInstallStatus): boolean {
   // Why: unsupported launch modes cannot complete setup, but an installed
@@ -84,6 +85,8 @@ export function getPendingFeatureTips(args: {
 
 export function getFeatureTipsAppOpenDecision(args: {
   activeModal: string
+  onLanding: boolean
+  workspaceSessionReady: boolean
   cliInstalled: boolean | null
   hasBot: boolean | null
   featureTipsSeenIds: readonly FeatureTipSeenId[]
@@ -134,5 +137,14 @@ export function getFeatureTipsAppOpenDecision(args: {
     webClient: args.webClient,
     botsEnabled: args.botsEnabled
   })[0]
-  return nextTip ? { kind: 'open', tipId: nextTip.id } : { kind: 'idle' }
+  if (!nextTip) {
+    return { kind: 'idle' }
+  }
+  // On the empty desktop the return-to-office button must remain reachable. Keep the
+  // non-modal corner card and wait for workspace restoration before deciding to defer.
+  const cornerCard = nextTip.id === 'chat-ui-here' && args.chatUiLaunchTipVariant === 'chat-ui-off'
+  if (args.onLanding && !args.webClient && !cornerCard) {
+    return args.workspaceSessionReady ? { kind: 'defer-on-landing' } : { kind: 'skip' }
+  }
+  return { kind: 'open', tipId: nextTip.id }
 }

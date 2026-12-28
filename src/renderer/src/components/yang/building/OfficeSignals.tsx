@@ -10,7 +10,7 @@ import { useRoomSignals } from '../chat/room-signals'
 import { OfficeInboxBridge, useOfficeInbox } from '../chat/inbox'
 import { reportIssue } from '../chat/inbox-store'
 import { restoreDirectory } from '../company/directory-store'
-import { hasPhoneNoticeSpace } from '../skin/chat-notifications'
+import { hasPhoneNoticeSpace, isQuestionShortcut } from '../skin/chat-notifications'
 import { openInOffice } from './route'
 import { claimPaperNotice, usePaperIndicator, usePaperMonitor } from '../workshop/paper-alert'
 
@@ -52,12 +52,16 @@ function Notices() {
         }
       })
     }
-    // Only the expanded, verified card counts. The list may contain other pending requests.
+    // A list or summary alone cannot replace a direct reply action.
     const answer = document.querySelector<HTMLElement>('[data-office-answer]')?.dataset.officeAnswer
     for (const item of requests) {
       const key = `q/${item.id}`
       now.set(key, 1)
-      if (!previous.current.has(key) && item.id !== answer) {
+      if (
+        !previous.current.has(key) &&
+        item.id !== answer &&
+        !(active === 'office' && item.kind === 'question' && isQuestionShortcut(item.id))
+      ) {
         show(
           item.kind === 'approval'
             ? t('yangOffice.notices.approval', '{{name}} needs your confirmation', {

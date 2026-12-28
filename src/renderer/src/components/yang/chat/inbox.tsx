@@ -21,6 +21,7 @@ import {
   updateDesk,
   type OfficeRequest
 } from './inbox-store'
+import { dismissQuestionToast } from '../skin/chat-notifications'
 import { RoomCollector } from './RoomCollector'
 import { reportRoomWorker } from './room-signals'
 
@@ -127,10 +128,7 @@ type AnswerProps = {
 
 // The request may have arrived on another page before the phone opened.
 function dismissAnswerNotice(card: HTMLElement | null) {
-  const id = card?.dataset.officeAnswer
-  if (id && toast.getToasts().some((notice) => notice.id === `yang:q/${id}`)) {
-    toast.dismiss(`yang:q/${id}`)
-  }
+  dismissQuestionToast(card?.dataset.officeAnswer)
 }
 
 function Answer({ request, onProject, onPerson }: { request: OfficeRequest } & AnswerProps) {

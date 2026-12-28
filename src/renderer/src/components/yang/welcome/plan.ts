@@ -124,7 +124,11 @@ export function previewSingle(reg: Register, single: Single, setup: BotAgentSetu
   }
 }
 
-export function checkSeats(seats: Seat[], ready: readonly BotAgent[]): string | undefined {
+export function checkSeats(
+  seats: Seat[],
+  ready: readonly BotAgent[],
+  cardAgent?: BotAgent
+): string | undefined {
   if (seats.length === 0) {
     return '至少勾一个岗位。'
   }
@@ -138,7 +142,16 @@ export function checkSeats(seats: Seat[], ready: readonly BotAgent[]): string | 
         return `${seat.existing.name} 已在这份名单中，请换一位或取消重复岗位。`
       }
       used.add(seat.existing.id)
-    } else if (!ready.includes(seat.setup.agent)) {
+    } else if (
+      !ready.includes(seat.setup.agent) &&
+      !(
+        cardAgent &&
+        seat.role === 'single' &&
+        seats.length === 1 &&
+        !ready.length &&
+        seat.setup.agent === cardAgent
+      )
+    ) {
       return `${seat.name} 需要一个本机可用的引擎。`
     }
   }

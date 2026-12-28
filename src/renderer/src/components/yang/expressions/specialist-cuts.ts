@@ -17,6 +17,34 @@ const productionWalk = {
 }
 
 export const production = {
+  // Keep the scratching glove above the hair, with the wrench and gear in front.
+  portraits: {
+    puzzled: {
+      cx: 224,
+      cy: 155,
+      unit: 2.87,
+      temple: 'M138 128L181 113L175 164L148 172Z',
+      keep:
+        'M0 172H68L79 162L78 146L84 123Q106 105 116 128L113 143L124 174L112 196' +
+        'L103 210L164 217L172 204Q123 202 139 171L158 158L168 138L210 119L216 139' +
+        'L236 125L245 103Q282 103 278 148L290 190L255 225L281 225L301 196H406V406H0Z',
+      foreground:
+        'M0 227L88 193L91 135L109 138L89 209L107 231L158 242L198 216L182 154L218 144' +
+        'L250 111L270 147L269 191L235 219L271 254L325 210H406V406H0Z'
+    },
+    work: {
+      cx: 215,
+      cy: 186,
+      unit: 2.82,
+      keep:
+        'M0 195H104L125 203L137 200Q106 182 121 161L138 160L158 183L162 156L187 155' +
+        'L204 156L213 169L231 165Q255 152 257 132L270 166L255 203L242 226L252 240' +
+        'L289 219H406V406H0Z',
+      foreground:
+        'M0 288L97 220L144 219L179 191L176 165L211 173L231 171L254 155L255 181' +
+        'L235 219L268 257L306 240H406V406H0Z'
+    }
+  },
   badge: {
     cx: 190,
     cy: 155,
@@ -99,6 +127,37 @@ const knowledgeWalk = {
 }
 
 export const knowledge = {
+  // Trace the braid past the green sleeve without taking the bookmark or the book.
+  portraits: {
+    puzzled: {
+      cx: 218,
+      cy: 157,
+      unit: 2.7,
+      temple: 'M142 128L174 114L173 154L141 169Z',
+      brim: 'M122 48H274V95L160 113Z',
+      keep:
+        'M98 390Q105 379 128 361Q115 343 123 328Q111 308 122 295Q119 260 125 241' +
+        'L137 226L166 215L180 202L167 196Q119 193 131 162L154 160L155 139' +
+        'Q198 121 205 73Q270 56 274 133L297 139L325 152L350 186H390V390H0Z',
+      foreground:
+        'M0 382H127L135 302L156 233L191 205L175 156L226 100L258 127L263 172L292 171' +
+        'L320 183L358 255H390V390H0Z'
+    },
+    work: {
+      cx: 227,
+      cy: 166,
+      unit: 2.71,
+      temple: 'M148 136L187 127L188 160L146 162Z',
+      brim: 'M156 60H286V113L188 124Z',
+      keep:
+        'M71 390L81 365L114 349Q101 327 106 308Q99 288 114 274L120 238L134 223' +
+        'L168 212L172 195Q119 185 140 154L165 163L174 139Q211 130 228 78' +
+        'Q288 62 283 138L308 146L295 194L271 206L303 180H390V390H0Z',
+      foreground:
+        'M0 390H124L119 305L141 242L190 210L181 157L230 119L267 118L276 174L243 199' +
+        'L289 233H390V390H0Z'
+    }
+  },
   badge: {
     cx: 205,
     cy: 169,

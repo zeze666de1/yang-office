@@ -16,6 +16,37 @@ const packWalk = {
 }
 
 export const engineering = {
+  // The raised hand and the rolled plans pass in front of the hair.
+  portraits: {
+    puzzled: {
+      cx: 224,
+      cy: 155,
+      unit: 2.67,
+      temple: 'M149 124L191 112L177 166L153 169Z',
+      brim: 'M157 48H279V98L180 117Z',
+      keep:
+        'M0 127H72L92 107L105 86L132 78L130 91L138 99L126 108L129 121L120 136' +
+        'L108 147L111 156L124 163L137 186L151 186Q138 152 164 158L174 134' +
+        'Q192 124 207 121L229 129L224 86Q259 70 272 118L279 168L263 201L275 221' +
+        'L309 153H400V400H0Z',
+      foreground:
+        'M0 167L73 149L108 106L124 99L109 125L95 175L133 202L183 201L202 164L223 139' +
+        'L255 110L270 157L251 189L237 198L268 233L314 220H400V400H0Z'
+    },
+    work: {
+      cx: 240,
+      cy: 164,
+      unit: 2.58,
+      temple: 'M164 128L197 113L195 165L167 163Z',
+      keep:
+        'M0 80H88L97 121L111 127L125 129L134 168L163 174L174 171Q140 164 154 135' +
+        'L175 133L184 157L193 132L211 129Q227 136 244 149L261 154L274 121L284 116' +
+        'Q299 106 292 148L277 179L258 207L284 214L303 165H400V400H0Z',
+      foreground:
+        'M0 130L80 114L106 143L122 151L128 190L179 188L197 161L199 138L252 157' +
+        'L281 136L262 180L243 204L269 238L309 205H400V400H0Z'
+    }
+  },
   badge: {
     cx: 211,
     cy: 168,
@@ -101,6 +132,32 @@ const bookWalk = {
   ear: { x: 208, y: 107 }
 }
 export const finance = {
+  // The bill, hand on the glasses and writing quill are in front of the hair.
+  // Coordinates refer to the 406px portraits, not the 368px dialogue cells.
+  portraits: {
+    puzzled: {
+      cx: 226,
+      cy: 147,
+      unit: 2.66,
+      foreground:
+        'M0 279H75L94 219L106 187L114 164L133 145L160 142L194 109L218 85L261 98' +
+        'L288 135L282 168L241 213L276 256L291 192H406V406H0Z',
+      keep:
+        'M0 204H97L103 168L123 141L153 134L160 126Q192 117 192 68' +
+        'Q214 56 245 67Q266 77 276 122L290 137L295 169L274 199L251 217L273 226L284 174H406V406H0Z'
+    },
+    work: {
+      cx: 222,
+      cy: 164,
+      unit: 2.63,
+      foreground:
+        'M0 269H93L104 219L50 174L91 168L112 179L156 218L175 203L134 172L132 156L166 142' +
+        'L215 98L251 101L278 145L264 177L236 199L285 268H406V406H0Z',
+      keep:
+        'M0 163H93L112 180L127 189L151 191Q107 179 121 151Q139 145 150 165L153 132' +
+        'Q198 132 206 86Q252 67 272 113L286 137L282 170L246 209H406V406H0Z'
+    }
+  },
   badge: {
     cx: 194,
     cy: 149,

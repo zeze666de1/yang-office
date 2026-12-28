@@ -16,6 +16,7 @@ import type { Bot } from '../../../../../shared/bot-types'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { isHostedBotChatTab } from '../../../../../shared/bots/bot-home-tab'
+import { DirectHomeRead } from './DirectHomeRead'
 import { RoomTools } from './RoomTools'
 import { restoreHomeDraft } from './restore-home-draft'
 
@@ -166,21 +167,28 @@ export default function DirectChat({ bot, label: displayLabel }: { bot: Bot; lab
                   !transport.sendBlockedReason &&
                   !session.sendOut
                 return (
-                  <RoomTools
-                    key={sessionId}
-                    personId={bot.id}
-                    label={`${label} · 单聊`}
-                    agent={current}
-                    session={session}
-                    direct={transport}
-                    composerRef={composerRef}
-                    attach={ready}
-                    unavailable={
-                      !ready
-                        ? transport.sendBlockedReason || '请等会话就绪或先完成待答。'
-                        : undefined
-                    }
-                  />
+                  <>
+                    {local &&
+                      tab &&
+                      sessionId === bot.chatSessionId &&
+                      session.readCurrent &&
+                      session.status === 'ready' && <DirectHomeRead bot={bot} />}
+                    <RoomTools
+                      key={sessionId}
+                      personId={bot.id}
+                      label={`${label} · 单聊`}
+                      agent={current}
+                      session={session}
+                      direct={transport}
+                      composerRef={composerRef}
+                      attach={ready}
+                      unavailable={
+                        !ready
+                          ? transport.sendBlockedReason || '请等会话就绪或先完成待答。'
+                          : undefined
+                      }
+                    />
+                  </>
                 )
               }}
               tabId={tabId}

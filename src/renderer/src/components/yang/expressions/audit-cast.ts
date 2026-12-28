@@ -5,10 +5,16 @@ import { fitHair, headFor } from './face-geometry'
 import type { Art } from './hair-art'
 import { miniHair } from './mini-hair'
 import type { Figure } from './rig'
-import { teamCuts } from './team-cuts'
+import { teamCuts, type PortraitCut } from './team-cuts'
 
 type Surface = CanvasRenderingContext2D
-export type CastCut = { standing: boolean; ink: Art; move?: CastMove; headOnly?: Path2D }
+export type CastCut = {
+  standing: boolean
+  ink: Art
+  move?: CastMove
+  headOnly?: Path2D
+  portrait?: PortraitCut
+}
 
 // Native sheet coordinates. Follow the parting, the outer ears and hoops,
 // then the shoulders and BOTH sheets of paper. Only the old hair is outside.
@@ -48,6 +54,11 @@ export function stanceMask(ctx: Surface, mark: (path: Path2D, colour: string) =>
   ctx.restore()
 }
 
+function fillRegion(ctx: Surface, region: Path2D, colour: string) {
+  ctx.fillStyle = colour
+  ctx.fill(region)
+}
+
 export function portraitMask(
   ctx: Surface,
   id: number,
@@ -60,10 +71,7 @@ export function portraitMask(
   ctx.clearRect(0, 0, 142, 142)
   // Keep the three masks on one canvas so a colour shared by a prop and
   // skin can only be recoloured inside the corresponding area.
-  const mark = (region: Path2D, colour: string) => {
-    ctx.fillStyle = colour
-    ctx.fill(region)
-  }
+  const mark = (region: Path2D, colour: string) => fillRegion(ctx, region, colour)
   if (move) {
     motionMask(ctx, move, mark)
     return ctx.getImageData(0, 0, w, w).data
@@ -100,6 +108,7 @@ export function nativeHair(
   const frame = typeof move === 'string' ? moves[move] : team
   const { cx, cy, unit, keep } =
     frame ??
+    cut.portrait ??
     teamCuts(figure.avatar)?.badge ??
     (standing
       ? { cx: 215, cy: 115, unit: 1.87, keep: stance }
@@ -113,6 +122,19 @@ export function nativeHair(
   const y = Math.max(5, cy + (rect.y - plan.eyeY - 2) * unit)
   ctx.save()
   ctx.scale(142 / size, 142 / size)
+  if (cut.portrait) {
+    // Exclude the opaque foreground before drawing hair. The original ink
+    // contains translucent pixels even inside the lenses and sleeves.
+    const mask = new Path2D(cut.portrait.foreground)
+    mask.rect(0, 0, size, size)
+    ctx.clip(mask, 'evenodd')
+  }
+  const temple = cut.portrait?.temple
+  if (temple) {
+    // The swept fringe of the original extends into the space above the ear.
+    const shade = index === 10 ? '#31354e' : '#563944'
+    fillRegion(ctx, new Path2D(temple), partFor('dye', figure.parts?.dye)?.swatch ?? shade)
+  }
   if (team?.flipped) {
     ctx.translate(size, 0)
     ctx.scale(-1, 1)
@@ -161,6 +183,13 @@ export function nativeHair(
     !standing && figure.avatar === 8 && cut.ink.rect[0] === 368
       ? 'M74 225L92 168L109 149L137 144L148 174L121 224Z'
       : ''
+  const brim = cut.portrait?.brim
+  if (brim && (index === 3 || index === 12 || index === 13)) {
+    // Work goggles and both hats overlap the forehead, but never the hands.
+    const exposed = new Path2D(brim)
+    exposed.rect(0, 0, size, size)
+    ctx.clip(exposed, 'evenodd')
+  }
   ctx.clip(new Path2D((team?.hairKeep ?? keep) + finger))
   ctx.drawImage(cell.image, ...cell.rect, 0, 0, size, size)
   ctx.restore()

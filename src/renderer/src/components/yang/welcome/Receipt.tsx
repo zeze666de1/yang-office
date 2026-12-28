@@ -1,4 +1,5 @@
 import { BadgeCheck, CircleAlert, MessageCircleMore, UsersRound } from 'lucide-react'
+import { botAgentLabel } from '@/components/bots/bot-presentation'
 import { Button } from '@/components/ui/button'
 import type { Navigate } from '../building/places'
 import { Problem, box, heading, hint, row } from '../company/elements'
@@ -15,6 +16,16 @@ export function Receipt({ progress, go, again }: ReceiptProps) {
         {problem ? <CircleAlert className="size-5" /> : <BadgeCheck className="size-5" />}
         {done ? '人到齐了！' : problem ? '进度已保留' : `正在办理 · ${active}`}
       </h3>
+      {done && progress.cardAgent && (
+        <div className={row}>
+          <span>
+            工牌已保存到本机。开工前请配置 {botAgentLabel(progress.cardAgent)}，也可以换引擎。
+          </span>
+          <Button size="sm" onClick={() => go('engines')}>
+            去设置本机引擎
+          </Button>
+        </div>
+      )}
       {people.length > 0 && (
         <>
           <p className={hint}>

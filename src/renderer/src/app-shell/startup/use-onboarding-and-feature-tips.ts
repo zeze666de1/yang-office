@@ -14,6 +14,7 @@ import {
 } from '../../components/feature-tips/feature-tip-telemetry'
 import { useAppStore } from '@/store'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { isWebClientLocation } from '../platform/web-client-location'
 import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
@@ -39,6 +40,15 @@ export function useOnboardingAndFeatureTips() {
   const activeModal = useAppStoreKey('activeModal')
   const settings = useAppStoreKey('settings')
   const persistedUIReady = useAppStoreKey('persistedUIReady')
+  const workspaceSessionReady = useAppStoreKey('workspaceSessionReady')
+  // Match AppWorkspaceShell's Landing without subscribing App to every workspace id change.
+  const onLanding = useAppStoreFields(
+    ['activeView', 'activeWorktreeId', 'activePendingCreationId', 'pendingWorktreeCreations'],
+    (s) =>
+      s.activeView === 'terminal' &&
+      s.activeWorktreeId === null &&
+      !selectWorktreeCreationSurfaceShown(s)
+  )
   const featureTipsSeenIds = useAppStoreKey('featureTipsSeenIds')
   const featureInteractions = useAppStoreKey('featureInteractions')
   const chatUiLaunchTipVariant = useAppStoreKey('chatUiLaunchTipVariant')
@@ -150,6 +160,8 @@ export function useOnboardingAndFeatureTips() {
     }
     const featureTipsDecision = getFeatureTipsAppOpenDecision({
       activeModal,
+      onLanding,
+      workspaceSessionReady,
       cliInstalled: featureTipCliInstalled,
       hasBot,
       featureTipsSeenIds: useAppStore.getState().featureTipsSeenIds,
@@ -169,6 +181,12 @@ export function useOnboardingAndFeatureTips() {
     if (featureTipsDecision.kind === 'suppress-for-onboarding') {
       // Avoid a second education modal during first-run onboarding.
       suppressedByOnboardingThisSessionRef.current = true
+      return
+    }
+
+    if (featureTipsDecision.kind === 'defer-on-landing') {
+      // Never mark an unseen tip as seen or spring it on the first workspace opened this session.
+      promptedThisSessionRef.current = true
       return
     }
 
@@ -233,8 +251,10 @@ export function useOnboardingAndFeatureTips() {
     hasBot,
     onboarding,
     onboardingSettled,
+    onLanding,
     persistedUIReady,
-    settings
+    settings,
+    workspaceSessionReady
   ])
 
   const shouldRender = onboarding !== null && shouldShowOnboarding(onboarding)

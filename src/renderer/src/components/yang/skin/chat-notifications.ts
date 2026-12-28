@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { setNotificationCardLayoutVar } from '@/lib/notifications/notification-card-layout-vars'
 import { NOTIFICATION_INPUT_INSET_VAR } from '@/lib/notifications/notification-card-stack-height'
 
@@ -8,6 +9,26 @@ const offsets = new Map<HTMLElement, number>()
 function publish() {
   const offset = Math.max(0, ...offsets.values())
   setNotificationCardLayoutVar(NOTIFICATION_INPUT_INSET_VAR, offset ? `${offset}px` : null)
+}
+
+export function dismissQuestionToast(id?: string) {
+  if (id && toast.getToasts().some((notice) => notice.id === `yang:q/${id}`)) {
+    toast.dismiss(`yang:q/${id}`)
+  }
+}
+
+// The room button can stay mounted underneath a dialog. Only a reachable shortcut counts.
+export function isQuestionShortcut(id: string) {
+  const button = document.querySelector<HTMLButtonElement>('[data-office-question]')
+  if (button?.dataset.officeQuestion !== id || button.disabled) {
+    return false
+  }
+  const { x, y, width, height } = button.getBoundingClientRect()
+  return (
+    width > 0 &&
+    height > 0 &&
+    button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  )
 }
 
 // The mailbox occupies 30rem. Leave another 12rem for a readable alert and its margins.

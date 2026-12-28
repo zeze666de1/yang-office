@@ -14279,14 +14279,6 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
-    "kind": "jsx-text",
-    "text": "保留工牌，不发消息或建自动化。",
-    "dynamic": false,
-    "count": 1,
-    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
-  },
-  {
-    "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
     "kind": "jsx-expression",
     "text": "继续开张",
     "dynamic": false,
@@ -14297,6 +14289,38 @@
     "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
     "kind": "jsx-expression",
     "text": "开张",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
+    "kind": "jsx-expression",
+    "text": "先办工牌，不发消息。开工前请配置",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
+    "kind": "jsx-expression",
+    "text": "，也可以换引擎。",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
+    "kind": "jsx-expression",
+    "text": "保留工牌，不发消息或建自动化。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/index.tsx",
+    "kind": "jsx-expression",
+    "text": "先建本地工牌",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
@@ -14425,6 +14449,30 @@
     "filePath": "src/renderer/src/components/yang/welcome/Receipt.tsx",
     "kind": "jsx-text",
     "text": "再请人",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/Receipt.tsx",
+    "kind": "jsx-text",
+    "text": "工牌已保存到本机。开工前请配置",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/Receipt.tsx",
+    "kind": "jsx-text",
+    "text": "，也可以换引擎。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/welcome/Receipt.tsx",
+    "kind": "jsx-text",
+    "text": "去设置本机引擎",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office company setup uses Chinese in game (README.en.md, Enter the office)."

@@ -24,14 +24,18 @@ export function NativeChatPacedMarkdown({
 }): React.JSX.Element {
   const root = useRef<HTMLDivElement | null>(null)
   const paced = useNativeChatPacedText(rowKey, content, streaming, root, savedRevision)
-  useKeptMathSelection(root, streaming || paced.revealing)
+  const growing = streaming || paced.revealing
+  // A live row can keep its last save's revision while the display is still catching up.
+  const drawn = props.visualMessageId === rowKey && !growing && paced.text.length === content.length
+  useKeptMathSelection(root, growing)
   return (
     <PacedMarkdownBody
       {...props}
       ref={root}
       rowKey={rowKey}
       content={paced.text}
-      streaming={streaming || paced.revealing}
+      streaming={growing}
+      data-native-chat-drawn-revision={drawn ? savedRevision : undefined}
       fadeFrom={paced.fadeFrom}
       fadeHold={paced.fadeHold}
       fadeAnimates={paced.fadeAnimates}

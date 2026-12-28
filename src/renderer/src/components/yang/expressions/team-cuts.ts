@@ -20,8 +20,12 @@ export type TeamFrame = {
   ear: { x: number; y: number }
 }
 
+type HairCut = Pick<TeamFrame, 'cx' | 'cy' | 'unit' | 'keep'>
+export type PortraitCut = HairCut & { foreground: string; temple?: string; brim?: string }
+
 type Team = {
-  badge: Pick<TeamFrame, 'cx' | 'cy' | 'unit' | 'keep'>
+  badge: HairCut
+  portraits?: Partial<Record<'puzzled' | 'work', PortraitCut>>
   stance: TeamFrame
   step: TeamFrame
   stride: TeamFrame
@@ -45,6 +49,35 @@ const managerWalk = {
 }
 
 const manager: Team = {
+  // Keep the chin on the hand and the pen above the left shoulder.
+  portraits: {
+    puzzled: {
+      cx: 202,
+      cy: 145,
+      unit: 2.73,
+      brim: 'M124 76H271V86L140 123Z',
+      keep:
+        'M0 205H114L148 202L142 198Q111 192 126 166L151 172L139 148Q143 125 182 110' +
+        'L194 116L196 126Q209 130 223 98L256 104L273 149L265 192L243 217H410V410H0Z',
+      foreground:
+        'M0 340L103 276L172 222L145 183L151 131L175 115L201 137L244 115L260 164' +
+        'L225 207L279 252H410V410H0Z'
+    },
+    work: {
+      cx: 189,
+      cy: 156,
+      unit: 2.72,
+      temple: 'M224 109L262 115L267 148L229 151Z',
+      brim: 'M115 70H252V97L135 118Z',
+      keep:
+        'M0 171H125L131 142Q123 113 142 98L166 96Q174 110 179 134Q187 143 196 140L216 111' +
+        'L233 117L249 125L253 150Q270 125 285 148Q293 168 258 180L248 190L274 211' +
+        'H410V410H0Z',
+      foreground:
+        'M0 358H96L109 220L104 198L141 162L150 122L166 119L181 148L222 130L240 167L247 197' +
+        'L289 233H410V410H0Z'
+    }
+  },
   badge: {
     cx: 187,
     cy: 145,
@@ -143,6 +176,37 @@ const peopleWork = {
 const ankles = 'M151 378L185 389L176 404H146ZM221 378H249L267 402H225Z'
 
 const people: Team = {
+  // Keep the hoop and the fingertip touching the cheek.
+  portraits: {
+    puzzled: {
+      cx: 250,
+      cy: 174,
+      unit: 2.89,
+      temple: 'M162 146L206 127L209 182L169 191Z',
+      brim: 'M166 65H308V89L187 115Z',
+      keep:
+        'M0 386H136L145 346L147 328L149 319L141 300L152 288Q155 245 190 249L187 222' +
+        'Q152 212 169 187L185 195L181 177Q222 154 221 90Q280 67 304 139L303 161' +
+        'L317 201L324 216H414V414H0Z',
+      foreground:
+        'M0 405H148L161 302L183 263L207 255L224 238L206 209L216 161L249 105L292 141' +
+        'L306 189L264 231L293 274L316 242H414V414H0Z'
+    },
+    work: {
+      cx: 251,
+      cy: 201,
+      unit: 2.97,
+      temple: 'M158 162L210 144L208 193L168 194Z',
+      brim: 'M180 78H326V131L212 150Z',
+      keep:
+        'M0 385H97L113 338L124 316L118 298L129 283Q143 243 170 251L164 229' +
+        'Q143 190 163 179L189 195L182 181Q242 171 250 120Q309 102 317 161L301 208' +
+        'L298 228L283 246L315 253L325 240H414V414H0Z',
+      foreground:
+        'M0 402H118L140 320L154 275L199 259L186 218L204 189L263 144L303 176L280 232' +
+        'L245 253L276 288H414V414H0Z'
+    }
+  },
   badge: {
     cx: 189,
     cy: 165,

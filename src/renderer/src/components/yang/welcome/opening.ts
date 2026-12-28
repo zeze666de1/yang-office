@@ -22,6 +22,7 @@ export type Order = {
   name: string
   seats: Seat[]
   ready: readonly BotAgent[]
+  cardAgent?: BotAgent
   // false skips the room, null creates one, an id reuses that exact room.
   room: false | null | string
 }
@@ -41,6 +42,7 @@ export type Progress = {
   people: { name: string; id: string; hired: boolean }[]
   room?: { id: string; name: string; created: boolean; missing: string[] }
   done?: boolean
+  cardAgent?: BotAgent
   problem?: string
 }
 
@@ -149,7 +151,8 @@ export async function openOffice(
   pending: Pending,
   publish: (value: Progress) => void
 ): Promise<void> {
-  const issue = checkSeats(order.seats, order.ready)
+  const cardAgent = order.room === false ? order.cardAgent : undefined
+  const issue = checkSeats(order.seats, order.ready, cardAgent)
   if (issue) {
     throw new Error(issue)
   }
@@ -195,5 +198,5 @@ export async function openOffice(
     publish({ people, active: groupName })
   }
   const room = await gather(api, pending, order.room, people)
-  publish({ people, room, done: true })
+  publish({ people, room, done: true, ...(cardAgent && { cardAgent }) })
 }
