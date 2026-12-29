@@ -16,6 +16,7 @@ import { prepareManagedSkillCopy } from './bot-skill-copy-prepare'
 import { removeStagedDirContained } from './bot-skill-copy-staging-guard'
 import { readSkillTreeDigestFast } from './bot-skill-copy-stat-cache'
 import {
+  inspectPathState,
   normalizeSkillEntryKey,
   relativeWithinSkillFolder,
   sameSkillPath,
@@ -43,7 +44,7 @@ export async function syncManagedAgentSkillsFolder(args: {
   manifestDirty: boolean
   copyAgentsFolder: boolean
   platform: NodeJS.Platform
-  createLink: (source: string, target: string, entry: string) => Promise<void>
+  createLink: (source: string, target: string, entry: string) => Promise<boolean>
 }): Promise<void> {
   const { home, realHome, folder, targetDir, skills, recorded, copyAgentsFolder, platform } = args
   let manifestDirty = args.manifestDirty
@@ -89,9 +90,19 @@ export async function syncManagedAgentSkillsFolder(args: {
       if (existingRecord?.record.pendingBackup) {
         continue
       }
-      if (!copyAgentsFolder && existingRecord === undefined) {
-        await args.createLink(source, target, skill.entry)
-        continue
+      let createIfMissing = copyAgentsFolder
+      if (!createIfMissing && existingRecord === undefined) {
+        const linked = await args.createLink(source, target, skill.entry)
+        if (
+          linked ||
+          platform !== 'win32' ||
+          (await inspectPathState(target)).state !== 'missing'
+        ) {
+          continue
+        }
+        // Windows can refuse both the directory junction and the single-skill junction.
+        // Use the same tracked copy and update rules as the Windows copy-only provider.
+        createIfMissing = true
       }
       if (!recorded || !parentIdentity) {
         console.warn('[bots] skill copy manifest unreadable; skipping sync', folder, skill.entry)
@@ -107,7 +118,7 @@ export async function syncManagedAgentSkillsFolder(args: {
           entry: skill.entry,
           previousName: existingRecord?.name,
           recorded: existingRecord?.record,
-          createIfMissing: copyAgentsFolder,
+          createIfMissing,
           platform
         })
         if (outcome.status === 'staged') {

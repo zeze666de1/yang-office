@@ -25,7 +25,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   }
 })
 
-import { linkBotOwnSkills } from './bot-own-skills'
+import { botOwnSkillsView, linkBotOwnSkills } from './bot-own-skills'
 import { linksTo } from './bot-own-skills-dir-link'
 
 const skillDoc = (name: string, body = 'Steps.'): string =>
@@ -75,6 +75,32 @@ describe('bot own skills directory link resilience and path semantics', () => {
     expect(await readFile(join(home, '.claude/skills/beta/SKILL.md'), 'utf8')).toContain(
       'Skill beta'
     )
+  })
+
+  it('keeps a Windows skill loadable when neither junction can be created', async () => {
+    const realHome = await realpath(home)
+    const dir = join(realHome, '.agents', 'skills')
+    const installed = join(dir, 'alpha', 'SKILL.md')
+    const refresh = () => linkBotOwnSkills(home, { agent: 'codex', platform: 'win32' })
+    hooks.symlink = (_target, path) =>
+      String(path) === dir || String(path) === join(dir, 'alpha')
+        ? Object.assign(new Error('EPERM'), { code: 'EPERM' })
+        : null
+
+    await writeText(home, 'skills/alpha/SKILL.md', skillDoc('alpha'))
+    await refresh()
+    const view = await botOwnSkillsView(home, 'win32')
+    expect(view.skills[0]?.loadedBy).toContain('agents')
+    expect(view.agentOnly).toEqual([])
+    expect((await lstat(join(dir, 'alpha'))).isSymbolicLink()).toBe(false)
+
+    await writeText(home, 'skills/alpha/SKILL.md', skillDoc('alpha', 'New steps.'))
+    await refresh()
+    expect(await readFile(installed, 'utf8')).toBe(skillDoc('alpha', 'New steps.'))
+
+    await writeFile(installed, skillDoc('alpha', 'Local edits.'))
+    await refresh()
+    expect(await readFile(installed, 'utf8')).toBe(skillDoc('alpha', 'Local edits.'))
   })
 
   it.skipIf(process.platform === 'win32')(
