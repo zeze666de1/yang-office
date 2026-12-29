@@ -5,7 +5,7 @@ import {
   type BotGroup,
   type BotGroupMessage
 } from '../../../../../shared/bots/bot-group'
-import { postRoomAnswer, roomAnswerMessageId } from './room-post'
+import { newTopicText, postRoomAnswer, roomAnswerMessageId, unstartedRecipient } from './room-post'
 
 const { send, read } = vi.hoisted(() => ({ send: vi.fn(), read: vi.fn() }))
 vi.mock('@/lib/bot-hosts', () => ({ callBotRpc: send }))
@@ -56,6 +56,33 @@ function saved(id: string): BotGroupMessage {
     ]
   }
 }
+
+it('keeps the original recipient and file references only for a refused, unstarted turn', () => {
+  const post = saved('original')
+  const [turn] = post.turns
+  turn.error = 'agent_session_identity_required'
+  post.text = '@设计 核对原稿的标点。\n@F:\\work\\讲师稿.md\n@F:\\work\\投屏页.pptx'
+  const members = [{ id: 'design', name: '设计', paused: false }]
+  const next = { id: 'next', createdAt: 2, members: [{ botId: 'design', sessionId: 'fresh' }] }
+  const roster = { ...group, threads: [...(group.threads ?? []), next] }
+  expect(newTopicText(roster, post, members, 'next')).toBe(post.text)
+  expect(() => newTopicText(roster, post, members, 'topic')).toThrow()
+  expect(() => newTopicText({ ...roster, id: 'other' }, post, members, 'next')).toThrow()
+  const namesake = { id: 'someone-else', name: '设计', paused: false }
+  const reassigned = { ...next, members: [{ botId: namesake.id, sessionId: 'another-seat' }] }
+  expect(() =>
+    newTopicText({ ...group, threads: [reassigned] }, post, [namesake], 'next')
+  ).toThrow()
+  for (const change of [
+    { error: 'other' },
+    { reply: '收到' },
+    { revoked: true as const },
+    { resumedBy: 'new' }
+  ]) {
+    expect(unstartedRecipient({ ...post, turns: [{ ...turn, ...change }] })).toBeNull()
+  }
+  expect(unstartedRecipient({ ...post, turns: [turn, turn] })).toBeNull()
+})
 
 it('hides a retained question when the same employee has a different seat in the new topic', () => {
   const next = { id: 'review', createdAt: 2, members: [{ botId: 'design', sessionId: 'second' }] }

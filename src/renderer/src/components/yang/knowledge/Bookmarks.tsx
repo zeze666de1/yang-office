@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react'
-import type { KnowledgeBookmark, KnowledgeTarget } from '../../../../../shared/yang-knowledge'
+import type {
+  KnowledgeBookmark,
+  KnowledgeSource,
+  KnowledgeTarget
+} from '../../../../../shared/yang-knowledge'
 import { Button } from '@/components/ui/button'
 import { request } from './request'
 
 export function Bookmarks({
   target,
+  sources,
   revision,
   refresh
 }: {
   target: KnowledgeTarget
+  sources: KnowledgeSource[]
   revision: number
   refresh: () => void
 }) {
@@ -64,8 +70,13 @@ export function Bookmarks({
       {items.map((i) => (
         <article key={i.id} className="space-y-1 break-all">
           <div>{i.title}</div>
-          <div className="text-xs text-muted-foreground">
-            {i.taskId ? '任务' : '项目'} · {i.shared ? '自动引用' : '手动查看'} · {i.reference}
+          <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className="min-w-0 font-medium text-foreground empty:hidden">
+              {sources.find((source) => source.id === i.sourceId)?.name}
+            </span>
+            <span className="min-w-0">
+              {i.taskId ? '任务' : '项目'} · {i.shared ? '自动引用' : '手动查看'} · {i.reference}
+            </span>
           </div>
           <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(i, 'reopen')}>
             {i.id === open?.id ? '收起' : '回原库核对'}

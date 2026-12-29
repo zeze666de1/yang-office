@@ -17,7 +17,7 @@ import { crewKind, flipped, spriteSize } from './cast'
 import { facing } from './blocking'
 import { crewArt } from '../rooms/crew'
 import { roomLayers } from '../rooms/modules'
-import { propOpacity, stageLayers } from '../rooms/stage'
+import { actorDepth, propOpacity, stageLayers } from '../rooms/stage'
 
 async function loadSheet(url, actions) {
   if (!url.startsWith('blob:')) {
@@ -243,7 +243,7 @@ export async function drawRoom(host, room, signal, actions) {
         visual.hue = hue
       }
       const size = (height * spriteSize(actor)) / 100
-      group.zIndex = y + 0.001
+      group.zIndex = actorDepth(host, room, actor) + 0.001
       group.position.set(Math.round((x * width) / 100), Math.round((y * height) / 100))
       group.scale.set(size)
       const kind = crewKind(actor)

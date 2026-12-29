@@ -159,9 +159,16 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
   )
   const finished = botGroupTurnHasSavedEnd(turn)
   const working = !finished && !turn.revoked && lifecycle?.state === 'running'
-  const rejection =
+  const refusal =
     (turn.error === undefined ? null : botCodedText(turn.error, turn.failure, t)) ??
     (submission?.dispatchState === 'rejected' ? submission.reason : null)
+  const rejection =
+    refusal === 'agent_session_identity_required'
+      ? t(
+          'auto.lib.resume.sleeping.agent.session.f235f604fd',
+          'This agent session cannot be resumed.'
+        )
+      : refusal
   const savedStatus = !settledLifecycle && !rejection ? botGroupSavedTurnStatus(turn) : null
   const savedEnded = savedStatus !== null && 'ended' in savedStatus
   const status = useMemo<NativeChatTurnStatus>(

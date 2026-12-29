@@ -29,8 +29,8 @@ function overlap(a: Box, b: Box) {
   )
 }
 
-// The overlay lives above Pixi. Read geometry in one pass, then move only labels,
-// never the hit target, sprite, path or seat. CSS translate already clamps to the scene.
+// The overlay lives above Pixi. Keep sprites, paths and seats fixed. A displayed
+// delivery moves with its button so the visible file remains the click target.
 export function pawnLabels(host: HTMLElement) {
   const prior = new WeakMap<HTMLElement, [number, number]>()
   const tags = new Set<HTMLElement>()
@@ -87,8 +87,28 @@ export function pawnLabels(host: HTMLElement) {
     // A badge can move above its owner onto a wall control when the desk is occupied.
     const centres: Box[] = []
     const reserved: Box[] = []
+    let artwork: HTMLElement | undefined
+    let restore: HTMLElement | undefined
     for (const el of host.querySelectorAll<HTMLElement>('.yp-object')) {
       const { x, y, w, h } = measure(el)
+      if (el.dataset.item === 'art') {
+        // Include the rotated border and the extension tab, even before hover.
+        const pad = 2 * scale + w * 0.06
+        const box = {
+          x: x - pad,
+          y: y - pad,
+          w: w + 2 * pad + 7 * scale,
+          h: h + 2 * pad + 5 * scale
+        }
+        if (used.some((r) => overlap(box, r))) {
+          artwork = el
+          labels.unshift({ el, owner: { node: el, ...box }, speech: true, ...box })
+          continue
+        }
+        if (prior.has(el)) {
+          restore = el
+        }
+      }
       const size = Math.min(8 * scale, w, h)
       centres.push({
         x: x + (w - size) / 2,
@@ -120,7 +140,7 @@ export function pawnLabels(host: HTMLElement) {
         labels.push({ el: nearby, owner, speech: true, x, y, w, h })
       }
     }
-    if (nearby || tags.size) {
+    if (nearby || tags.size || artwork) {
       const scope = host.closest('.yang-office') ?? host.closest('.yp-room') ?? host
       const targets = [
         '.yp-hit,.yp-envelope,.yp-state',
@@ -138,6 +158,10 @@ export function pawnLabels(host: HTMLElement) {
         const owner = { node, ...measure(node) }
         labels.push({ el, owner, speech: true, ...measure(el) })
       }
+    }
+    if (restore) {
+      restore.style.transform = ''
+      prior.delete(restore)
     }
     if (crown) {
       const visibility = hideCrown ? 'hidden' : ''
@@ -163,6 +187,13 @@ export function pawnLabels(host: HTMLElement) {
         [center, foot + h + 3],
         [center, above - h - 3]
       ]
+      if (el === artwork) {
+        for (const r of used.slice(0, pawns.length)) {
+          if (overlap({ x, y, w, h }, r)) {
+            options.push([x, r.y - h - 3], [r.x - w - 3, y], [r.x + r.w + 3, y])
+          }
+        }
+      }
       // Slide a footplate just past the item instead of jumping a whole row in compact rooms.
       if (!speech) {
         for (const r of centres) {
@@ -186,7 +217,12 @@ export function pawnLabels(host: HTMLElement) {
       }
       let score = Infinity
       let offset: [number, number] = [0, 0]
-      const obstacles = el === nearby ? used.concat(reserved) : used
+      let obstacles = used
+      if (el === nearby) {
+        obstacles = used.concat(reserved)
+      } else if (el === artwork) {
+        obstacles = used.concat(controls)
+      }
       for (const [u, v] of options) {
         const a = Math.max(2, Math.min(bounds.width - w - 2, u))
         const b = Math.max(2, Math.min(bounds.height - h - 2, v))
@@ -205,7 +241,11 @@ export function pawnLabels(host: HTMLElement) {
         }
       }
       const [dx, dy] = offset
-      used.push({ x: x + dx * scale, y: y + dy * scale, w, h })
+      const placed = { x: x + dx * scale, y: y + dy * scale, w, h }
+      used.push(placed)
+      if (el === artwork) {
+        centres.push(placed)
+      }
       const old = prior.get(el)
       if (!old || Math.abs(dx - old[0]) > 0.25 || Math.abs(dy - old[1]) > 0.25) {
         el.style.transform = Math.abs(dx) + Math.abs(dy) < 0.25 ? '' : `translate(${dx}px,${dy}px)`

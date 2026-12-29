@@ -155,9 +155,9 @@ export function ProjectPage(props: ProjectProps & { room: BotGroup; initialRoomI
         return
       }
       if (action === 'thread') {
-        const id = await addThread(room, before, signal)
+        const { threadId } = await addThread(room, before, signal)
         if (!signal.aborted) {
-          chooseTarget(id)
+          chooseTarget(threadId)
           setMessage('已开独立话题，成员各用新会话。')
         }
         return

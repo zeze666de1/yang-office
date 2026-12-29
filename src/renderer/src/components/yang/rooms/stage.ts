@@ -22,3 +22,22 @@ export function propOpacity(layer: RoomLayer, room: Room) {
   const other = room.chat && room.people.get(room.chat)
   return other && (blocksView(layer, other) || blocksView(layer, room.boss)) ? 0.18 : 1
 }
+
+// At the front corner the walkable floor extends inside the painted desk edge.
+// Resolve that short overlap without changing the feet, the seat or the prop.
+export function actorDepth(host: HTMLElement, room: Room, actor: Actor) {
+  const y = actor.foot[1]
+  if (actor !== room.boss || !room.space) {
+    return y
+  }
+  for (const layer of stageLayers.get(host) ?? []) {
+    if (layer.depth <= y || layer.depth - y > layer.height / 2 || !blocksView(layer, actor)) {
+      continue
+    }
+    const piece = room.space.plan.pieces.find((p) => p.instanceId === layer.id)
+    if (piece?.kindId === 'mail' && piece.parentId) {
+      return layer.depth
+    }
+  }
+  return y
+}

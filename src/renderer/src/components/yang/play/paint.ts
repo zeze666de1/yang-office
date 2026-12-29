@@ -6,8 +6,10 @@ import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
 import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
 import { pawnLabels } from './labels'
+import { actorDepth } from '../rooms/stage'
 
 function bind(
+  host: HTMLElement,
   room: Room,
   actor: Actor,
   node: HTMLElement,
@@ -43,12 +45,13 @@ function bind(
     const changed = last !== key
     if (changed) {
       last = key
+      const depth = actorDepth(host, room, actor)
       for (const el of [node, fallback]) {
         el.style.left = `${x}%`
         el.style.top = `${y}%`
         el.style.width = `${size / 1.5}%`
         el.style.height = `${size}%`
-        el.style.zIndex = String(Math.round(y * 100) + 1)
+        el.style.zIndex = String(Math.round((el === fallback ? depth : y) * 100) + 1)
         el.dataset.walk = String(actor.frame !== 0)
         el.dataset.face = left ? 'left' : 'right'
         el.dataset.cue = actor.partner ? 'team' : actor.gesture !== undefined ? 'act' : 'idle'
@@ -156,7 +159,9 @@ export function animate(host: HTMLDivElement, room: Room) {
       return
     }
     labels.sync(overlays)
-    refresh = actors.map((actor, i) => bind(room, actor, overlays[i], sprites[i], sheets, frame))
+    refresh = actors.map((actor, i) =>
+      bind(host, room, actor, overlays[i], sprites[i], sheets, frame)
+    )
     frame()
     resume()
   }

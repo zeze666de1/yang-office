@@ -234,7 +234,7 @@ function ChatWorkspace({
               group={botGroupRoom(place.group, place.threadId)}
               roster={place.group}
               people={people}
-              onPerson={(id) => select(`dm:${id}`)}
+              select={select}
             />
           ) : ready && person ? (
             <DirectChat

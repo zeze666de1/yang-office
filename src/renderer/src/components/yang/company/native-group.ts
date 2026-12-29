@@ -104,7 +104,7 @@ export async function addThread(room: BotGroup, directory: Directory, signal: Ab
   if (saved.id !== group.id || !saved.threads?.some((t) => t.id === threadId)) {
     throw new Error('话题尚未核实，请查原群。')
   }
-  return threadId
+  return { group: saved, threadId }
 }
 
 export type Order = {

@@ -174,7 +174,12 @@ function Browser({
         </p>
         <Automatic target={target} sources={sources} selected={selected} />
       </fieldset>
-      <Bookmarks target={target} revision={revision} refresh={() => refresh((v) => v + 1)} />
+      <Bookmarks
+        target={target}
+        sources={sources}
+        revision={revision}
+        refresh={() => refresh((v) => v + 1)}
+      />
       <form
         className="flex items-center gap-2"
         onSubmit={(e) => {

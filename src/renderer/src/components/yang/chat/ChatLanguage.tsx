@@ -89,6 +89,9 @@ export function ChatLanguage({
           if (key === 'bots.groups.continuedInNextMessage') {
             return '已接上你的下一条消息'
           }
+          if (key === 'auto.lib.resume.sleeping.agent.session.f235f604fd') {
+            return '这位同事的会话暂时接不上。原消息已保留。'
+          }
           if (key === 'bots.groups.whoAnswers') {
             return lead ? `群回复设置。项目里不点名时由${lead}接手。` : '群回复设置'
           }

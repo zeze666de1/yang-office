@@ -46,7 +46,7 @@ type ProjectProps = {
   group: BotGroup
   roster: BotGroup
   people: readonly Bot[]
-  onPerson: (id: string) => void
+  select: (route: `dm:${string}` | `room:${string}`) => void
 }
 
 export default function ProjectChat(props: ProjectProps) {
@@ -71,7 +71,7 @@ export default function ProjectChat(props: ProjectProps) {
   )
   const project = useMemo(() => projectOf(directory, props.roster), [directory, props.roster])
   const ownerTextDetails = useRoomSourceDetails(group, project)
-  const renderOwnerAction = useWorkPostAction(props.roster, roomId)
+  const renderOwnerAction = useWorkPostAction(props.roster, roomId, props.select)
   const defaultId = routing.leadId ?? botGroupSingleRecipient('', group, props.people)
   const lead = props.people.find(
     (person) =>
@@ -119,7 +119,7 @@ function RoomBar({
   people,
   group,
   roster,
-  onPerson,
+  select,
   routing,
   tools,
   followUps,
@@ -271,7 +271,7 @@ function RoomBar({
           agent={recipient?.person.agent}
           session={recipient?.session}
           composerRef={tools.composerRef}
-          openDirect={recipient ? () => onPerson(recipient.person.id) : undefined}
+          openDirect={recipient ? () => select(`dm:${recipient.person.id}`) : undefined}
           choose={() => setOpen(true)}
           attach={ready}
           unavailable={unavailable}
@@ -320,7 +320,7 @@ function RoomBar({
                       >
                         {working && !interrupts && !waiting ? '插话' : '点名'}
                       </Button>
-                      <Button variant="ghost" size="xs" onClick={() => onPerson(id)}>
+                      <Button variant="ghost" size="xs" onClick={() => select(`dm:${id}`)}>
                         单聊
                       </Button>
                     </div>

@@ -32,7 +32,11 @@
       "directoryUnavailable": "Could not restore the department roster. You can still view employees in the workbench."
     },
     "chat": {
-      "answerUnconfirmed": "Your reply is unconfirmed. Check the original question card."
+      "answerUnconfirmed": "Your reply is unconfirmed. Check the original question card.",
+      "continueInTopic": "Draft in new topic",
+      "draftHint": "Copy the message and attachments to a new topic in this group for review.",
+      "draftReady": "Draft created. Check the message, recipient and attachments before sending.",
+      "draftMissing": "Could not copy the draft. The original message is still in the group."
     },
     "work": {
       "backToItem": "Back to item",

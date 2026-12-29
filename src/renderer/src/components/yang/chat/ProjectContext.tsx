@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useBotGroups } from '@/lib/bot-group-list'
+import { readHostBots } from '@/lib/bot-catalog-snapshot'
+import { openBotGroup } from '@/lib/bot-group-catalog'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import type { StructuredRoomTools } from '@/components/native-chat/native-chat-view-types'
-import type { BotGroup } from '../../../../../shared/bots/bot-group'
+import type { BotGroup, BotGroupMessage } from '../../../../../shared/bots/bot-group'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { projectOf, isReleased } from '../../../../../shared/yang-company/directory'
 import { currentDirectory, useDirectory } from '../company/directory-store'
 import { addThread, checkRoom } from '../company/native-group'
+import { prepareEmptyGroupDraft } from '../company/project-draft'
+import { newTopicText, recoverRoomPost, unstartedRecipient } from './room-post'
 import { getKnowledgeContext } from '../knowledge/context'
 
 function useRoomAction() {
@@ -37,26 +43,105 @@ function useRoomAction() {
   return { run, pending }
 }
 
-export function NewTopic({ room, onOpen }: { room: BotGroup; onOpen: (id: string) => void }) {
+export function NewTopic({
+  room,
+  onOpen,
+  from
+}: {
+  room: BotGroup
+  onOpen?: (id: string) => void
+  from?: BotGroupMessage
+}) {
   const { run, pending } = useRoomAction()
   const { directory } = useDirectory()
-  if (room.remoteMembers?.length || projectOf(directory, room).archivedAt) {
+  const project = projectOf(directory, room)
+  const t = useTranslate()
+  const recipient = from && unstartedRecipient(from)
+  if (
+    room.remoteMembers?.length ||
+    project.archivedAt ||
+    (from && (!recipient || isReleased(project, room, recipient.botId)))
+  ) {
     return null
   }
   return (
     <Button
-      size="sm"
-      variant="ghost"
+      type="button"
+      size={from ? 'xs' : 'sm'}
+      variant={from ? 'outline' : 'ghost'}
+      title={
+        from
+          ? t(
+              'yangOffice.chat.draftHint',
+              'Copy the message and attachments to a new topic in this group for review.'
+            )
+          : undefined
+      }
       disabled={pending}
       onClick={() =>
         void run(async (signal) => {
-          const id = await addThread(room, directory, signal)
+          const original = from && (await recoverRoomPost(room, from.threadId, from.id))
+          if (from) {
+            signal.throwIfAborted()
+            if (
+              !original ||
+              !recipient ||
+              unstartedRecipient(original)?.operationId !== recipient.operationId ||
+              original.text !== from.text
+            ) {
+              throw new Error(
+                t(
+                  'yangOffice.work.assignmentChanged',
+                  'The original assignment has changed. Check this message again.'
+                )
+              )
+            }
+            newTopicText(room, original, readHostBots(room.hostId))
+          }
+          const { group, threadId } = await addThread(room, directory, signal)
           signal.throwIfAborted()
-          onOpen(id)
+          if (original) {
+            try {
+              await prepareEmptyGroupDraft({ directory, threadId }, signal, async () => ({
+                group,
+                text: newTopicText(group, original, readHostBots(group.hostId), threadId),
+                images: original.images?.map(({ path }) => ({
+                  path,
+                  id: createNonSecureContextUuid()
+                }))
+              }))
+              toast.success(
+                t(
+                  'yangOffice.chat.draftReady',
+                  'Draft created. Check the message, recipient and attachments before sending.'
+                )
+              )
+            } catch (error) {
+              signal.throwIfAborted()
+              toast.error(
+                error instanceof Error
+                  ? error.message
+                  : t(
+                      'yangOffice.chat.draftMissing',
+                      'Could not copy the draft. The original message is still in the group.'
+                    )
+              )
+            }
+          }
+          signal.throwIfAborted()
+          if (onOpen) {
+            onOpen(threadId)
+          } else {
+            await openBotGroup(group, threadId)
+          }
         })
       }
     >
-      {pending ? '正在新建…' : '新话题'}
+      {pending
+        ? '正在新建…'
+        : from
+          ? t('yangOffice.chat.continueInTopic', 'Draft in new topic')
+          : '新话题'}
     </Button>
   )
 }
