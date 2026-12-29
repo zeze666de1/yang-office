@@ -1,6 +1,6 @@
-/** How to answer agent mail: only what it asks, repeatable for later results, with no acknowledgements. */
+/** A group request accepts one answer. Other mail can carry later results. */
 export const AGENT_MAIL_ANSWER_RULE =
-  'When you answer agent mail, answer only what it asks (you can reply to the same message id again with a later result); never send acknowledgements or thanks; write plain sentences with normal spacing.'
+  'Answer only what the mail asks. Group requests from teammates, including reviews, accept one answer each. Correct the error and retry on the same message id only if the failed attempt sent nothing. For other mail, you can reply to the same id again with a later result. Never send acknowledgements or thanks. Write plain sentences with normal spacing.'
 
 /** The one rule for where work stands, said the same way in every help, preamble and guide. */
 export const AGENT_STATUS_RULE = `Status never wakes: put where your work stands on your item (bot) or task (worker), and read theirs there. To answer an agent waiting on you, whether accepting or reporting the result, reply to its message (orca orchestration reply --id <msg>); to make one act, or to pass on your owner's decision or an instruction, send a question or handoff (--item <n> only for the recipient's item it is about). ${AGENT_MAIL_ANSWER_RULE}`
