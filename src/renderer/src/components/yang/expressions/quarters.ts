@@ -44,7 +44,21 @@ export function quarters(ctx: Surface, figure: Figure, pose: ExpressionPose, cus
         ? undefined
         : (parts.prop ?? (pose.motion === 'work' ? duty : undefined))
   const job = pose.motion === 'work' && tool === tools[coat] && !override
-  const held = !walking && (!!override || (!!tool && tool !== 'none')) && !job
+  // The regular seated cell has both palms in the lap.
+  const garment = custom('coat')
+  const reading =
+    seated &&
+    job &&
+    coat === 4 &&
+    base === coat &&
+    !pose.visit &&
+    !pose.close &&
+    !parts.prop &&
+    !parts.coat &&
+    !garment &&
+    !pose.exchange &&
+    !pose.carrying
+  const held = !walking && (!!override || (!!tool && tool !== 'none')) && (!job || reading)
   const stride = pose.step ?? 1
   const pass = walking && (stride === 2 || stride === 4)
   const crossing = walking && stride === (pose.direction === -1 ? 1 : 3)
@@ -96,7 +110,6 @@ export function quarters(ctx: Surface, figure: Figure, pose: ExpressionPose, cus
             : held
               ? presentingNeck[exchange[coat]]
               : collars[column]
-  const garment = custom('coat')
   const body =
     uniform && !garment && !override
       ? trimUniform(figure, uniformIndex, uniform)
@@ -108,7 +121,8 @@ export function quarters(ctx: Surface, figure: Figure, pose: ExpressionPose, cus
   const horizontal = scale * breadth
   const top = 254 - scale * height
   const collar = top + tilt * scale
-  const anchor = job && coat === 12 && !seated ? 149 : lap ? 119 : held && !calm ? 119 : 128
+  const reach = !reading && (lap || (held && !calm))
+  const anchor = job && coat === 12 && !seated ? 149 : reach ? 119 : 128
   const dx = anchor - (neck - sx) * horizontal
   const beat = (pose.beat ?? 1) - 1
   ctx.save()
@@ -124,7 +138,35 @@ export function quarters(ctx: Surface, figure: Figure, pose: ExpressionPose, cus
     pose.visit === 'sit' ? 0.88 : pose.visit === 'ready' ? 0.5 : restHands ? restAngle : 0
   const pivotX = dx + (elbowX - sx) * scale
   const pivotY = top + (elbowY - sy) * scale
+  // Use the transparent gap in uniform 9 to pivot the book and sleeve together.
+  const turnSleeve = () => {
+    const x = dx + (668 - sx) * horizontal
+    const y = top + (165 - sy) * scale
+    ctx.translate(x, y)
+    ctx.rotate(-beat * 0.065)
+    ctx.translate(-x, -y)
+  }
   const showBody = () => {
+    if (reading && uniform && beat) {
+      const x = dx + (674 - sx) * horizontal
+      const y = top + (116 - sy) * scale
+      const h = 88 * scale
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, 256, 256)
+      ctx.rect(x, y, 80, h)
+      ctx.clip('evenodd')
+      place(ctx, body, dx, top, width * horizontal, height * scale)
+      ctx.restore()
+      ctx.save()
+      turnSleeve()
+      ctx.beginPath()
+      ctx.rect(x - 1.5, y, 80, h)
+      ctx.clip()
+      place(ctx, body, dx, top, width * horizontal, height * scale)
+      ctx.restore()
+      return
+    }
     if (uniform || !lap || !bend) {
       place(ctx, body, dx, top, width * horizontal, height * scale)
       return
@@ -217,15 +259,18 @@ export function quarters(ctx: Surface, figure: Figure, pose: ExpressionPose, cus
   ctx.restore()
   if (held && !pose.exchange && (grip !== -1 || override)) {
     const art = override ?? material('props', 10 + grip)!
-    const length = pose.motion === 'give' || grip === 1 ? 53 : 43
+    const length = reading ? 33 : pose.motion === 'give' || grip === 1 ? 53 : 43
     const tall = Math.min(45, (length * art.rect[3]) / art.rect[2])
     ctx.save()
     if (uniform && offering) {
+      if (reading) {
+        turnSleeve()
+      }
       const handX = coat === 4 ? (seated ? 740 : 350) : seated ? 744 : 352
       const handY = coat === 4 ? (seated ? 150 : 133) : seated ? 593 : 575
       ctx.translate(dx + (handX - sx) * horizontal, top + (handY - sy) * scale)
-      ctx.rotate(-0.08 + beat * 0.06)
-      place(ctx, art, -length / 2, -tall + 4, length, tall)
+      ctx.rotate(-0.08 + (reading ? 0 : beat * 0.06))
+      place(ctx, art, -length / 2, -tall + (reading ? 7 : 4), length, tall)
     } else if (lap) {
       ctx.translate(pivotX, pivotY)
       ctx.rotate(bend)

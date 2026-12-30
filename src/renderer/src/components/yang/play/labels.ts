@@ -29,9 +29,15 @@ function overlap(a: Box, b: Box) {
   )
 }
 
+type CompassLayout = {
+  observe(observer: ResizeObserver): void
+  resize(entries: ResizeObserverEntry[]): void
+  dispose(): void
+}
+
 // The overlay lives above Pixi. Keep sprites, paths and seats fixed. A displayed
 // delivery moves with its button so the visible file remains the click target.
-export function pawnLabels(host: HTMLElement) {
+export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
   const prior = new WeakMap<HTMLElement, [number, number]>()
   const tags = new Set<HTMLElement>()
   let pawns: HTMLElement[] = []
@@ -254,6 +260,7 @@ export function pawnLabels(host: HTMLElement) {
     }
   }
   const resize = new ResizeObserver((entries) => {
+    compass?.resize(entries)
     for (const { target, contentRect } of entries) {
       if (target instanceof HTMLElement && target.classList.contains('yp-tag')) {
         if (contentRect.width) {
@@ -272,6 +279,7 @@ export function pawnLabels(host: HTMLElement) {
       resize.disconnect()
       tags.clear()
       resize.observe(host)
+      compass?.observe(resize)
       host.querySelectorAll('.yp-tag').forEach((el) => resize.observe(el))
       nearby = host.querySelector<HTMLElement>('.ys-near')
       if (nearby) {
@@ -295,6 +303,7 @@ export function pawnLabels(host: HTMLElement) {
     },
     dispose() {
       resize.disconnect()
+      compass?.dispose()
       tags.clear()
     }
   }

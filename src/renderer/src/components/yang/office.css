@@ -193,9 +193,10 @@
   color: var(--yang-ink);
 }
 .yo-push {
+  --yo-mail-space: calc(100% - 0.8rem - var(--yo-compass-edge, 0px));
   top: 0.85rem;
   right: 0.8rem;
-  max-width: min(25rem, 45%);
+  max-width: min(25rem, 45%, var(--yo-mail-space));
   gap: 0.55rem;
   padding: 0.55rem 0.8rem;
   font-size: var(--text-sm);
@@ -446,7 +447,7 @@
     display: none;
   }
   .yo-push {
-    max-width: 52%;
+    max-width: min(52%, var(--yo-mail-space));
   }
   .yo-arrival {
     top: 3.5rem;

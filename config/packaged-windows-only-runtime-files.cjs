@@ -6,6 +6,17 @@ const { readPeMachine } = require('./scripts/native-build/windows/windows-pe-mac
 
 /** Files a runtime package publishes that no desktop package, or only Windows, loads. */
 const RUNTIME_PACKAGE_EXCLUDED_FILES = {
+  // The published build includes MSBuild projects and logs beside the runtime addon.
+  '@vscode/windows-process-tree': {
+    everyPlatform: [
+      'build/binding.sln',
+      'build/*.vcxproj{,.filters}',
+      'build/node_modules{,/**/*}',
+      'build/Release/obj{,/**/*}',
+      'build/Release/*.lastcodeanalysissucceeded'
+    ],
+    nonWindows: []
+  },
   // ssh2 uses pagent.exe only on Windows; C source/build script are build-only everywhere.
   ssh2: {
     everyPlatform: ['util/pagent.c', 'util/build_pagent.bat'],

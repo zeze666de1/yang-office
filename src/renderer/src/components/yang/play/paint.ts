@@ -84,8 +84,74 @@ function bind(
   }
 }
 
+// Use the unzoomed aperture so a close-up or a moving pawn never steers the navigation.
+function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
+  const frame = host.parentElement
+  const room = host.closest('.yp-room')
+  const panel = room?.parentElement
+  const compass = panel?.querySelector<HTMLElement>(':scope > .yo-compass')
+  if (!frame || !room || !panel || !compass || !anchors?.size) {
+    return
+  }
+  const actions = new Set([...anchors.keys()].map((id) => `piece/${id}`))
+  let corner: HTMLElement | null = null
+  return {
+    observe(observer: ResizeObserver) {
+      observer.observe(room)
+      observer.observe(compass)
+      corner = panel.querySelector<HTMLElement>(':scope > :is(.yo-arrival, .yo-empty-room)')
+      if (corner) {
+        observer.observe(corner)
+      }
+    },
+    resize(entries: ResizeObserverEntry[]) {
+      if (
+        !entries.some(({ target }) => target === room || target === compass || target === corner)
+      ) {
+        return
+      }
+      const left = compass.offsetLeft
+      const width = compass.offsetWidth
+      const bottom = compass.offsetTop + compass.offsetHeight
+      const row = [...host.querySelectorAll<HTMLElement>('.yp-object')].filter(
+        (el) => frame.offsetTop + el.offsetTop < bottom + 3 && el.offsetWidth
+      )
+      let x = left
+      const blocked = row.some(
+        (el) =>
+          actions.has(el.dataset.spot ?? '') && frame.offsetLeft + el.offsetLeft < left + width
+      )
+      if (blocked) {
+        for (const el of row.sort((a, b) => a.offsetLeft - b.offsetLeft)) {
+          const start = frame.offsetLeft + el.offsetLeft
+          if (start >= x + width + 2) {
+            break
+          }
+          x = Math.max(x, start + el.offsetWidth + 2)
+        }
+      }
+      // Keep at least 40% for incoming mail, even before it mounts. Never squeeze a room action.
+      const edge = x + width + 4
+      const fits =
+        edge <= panel.clientWidth * 0.6 && (!corner?.offsetWidth || edge <= corner.offsetLeft)
+      const shift = x > left && fits ? `${x - left}px` : ''
+      if (compass.style.translate !== shift) {
+        compass.style.translate = shift
+      }
+      const occupied = shift ? `${edge}px` : ''
+      if (panel.style.getPropertyValue('--yo-compass-edge') !== occupied) {
+        panel.style.setProperty('--yo-compass-edge', occupied)
+      }
+    },
+    dispose() {
+      compass.style.translate = ''
+      panel.style.removeProperty('--yo-compass-edge')
+    }
+  }
+}
+
 export function animate(host: HTMLDivElement, room: Room) {
-  const labels = pawnLabels(host)
+  const labels = pawnLabels(host, roomCompass(host, room.space?.anchors))
   const controller = new AbortController()
   let paint: (() => void) | undefined
   let refresh: (() => boolean)[] = []
