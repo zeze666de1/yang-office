@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { BotGroupTurn, BotGroupMessage } from '../../../../../shared/bots/bot-group'
 import {
   receiptLabel,
@@ -199,4 +200,34 @@ it('keeps authored Windows and relative answer links but excludes code, remote l
     { href: './稿件.docx', path: './稿件.docx' }
   ])
   expect(deliveryLinks({ reply, revoked: true })).toEqual([])
+})
+
+it('recovers a completed reply from its own journal unless an explicit empty verdict is saved', () => {
+  const items = [
+    {
+      itemId: 'ended',
+      revision: 1,
+      sequence: 1,
+      observedAt: 1,
+      body: { kind: 'turn', turnId: 'prior', state: 'completed', outcome: 'success' }
+    },
+    {
+      itemId: 'original',
+      revision: 1,
+      sequence: 2,
+      observedAt: 2,
+      turnScope: { kind: 'turn', turnItemId: 'ended' },
+      body: { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: 'Original' }] }
+    }
+  ] satisfies AgentJournalRenderItem[]
+  const session = {
+    readCurrent: true,
+    isWorking: false,
+    submissions: [],
+    queuedMessages: { holds: () => false },
+    groupTurnItems: () => items
+  }
+  expect(receiptLabel(turn, session)).toBe('已回复')
+  expect(receiptLabel({ ...turn, reply: null }, session)).toBe('已结束，未见回复')
+  expect(receiptLabel(turn, { ...session, readCurrent: false })).toBe('回执待核')
 })

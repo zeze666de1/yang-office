@@ -148,6 +148,80 @@ describe('ended group turn persistence and bounded room reads', () => {
     expect(changed).not.toHaveBeenCalled()
   })
 
+  it('settles the reply under its own post when an overlapping follow-up opened a separate turn', async () => {
+    const { groups } = openRuntime()
+    seedGroup(groups)
+    for (const operationId of ['early', 'later']) {
+      groups.store.append({
+        id: operationId,
+        groupId: 'room-1',
+        author: { kind: 'owner' },
+        text: operationId,
+        createdAt: 10,
+        turns: [{ ...TURN, agent: 'antigravity', operationId }]
+      })
+    }
+    // The second prompt was received inside the first turn, then opened its own turn.
+    const {
+      items: [prompt, first, update, second]
+    } = botGroupTurnChain(['early', 'attempt'])
+    if (first.body.kind !== 'turn' || second.body.kind !== 'turn') {
+      throw new Error('Expected two native turns')
+    }
+    const items: AgentJournalRenderItem[] = [
+      prompt,
+      {
+        ...first,
+        body: { ...first.body, turnId: 'early', outcome: 'success', startedAt: 11, completedAt: 30 }
+      },
+      { ...update, turnScope: { kind: 'turn', turnItemId: first.itemId } },
+      {
+        ...prompt,
+        itemId: 'original',
+        turnScope: { kind: 'turn', turnItemId: first.itemId },
+        body: say('Original')
+      },
+      {
+        ...second,
+        body: {
+          ...second.body,
+          turnId: 'attempt',
+          outcome: 'success',
+          startedAt: 20,
+          completedAt: 40
+        }
+      },
+      {
+        ...prompt,
+        itemId: 'revised',
+        turnScope: { kind: 'turn', turnItemId: second.itemId },
+        body: say('Revised')
+      }
+    ]
+    const snapshot = {
+      sessionId: SESSION,
+      items: items.map((item, sequence) => ({ ...item, sequence })),
+      submissions: [
+        journalSubmission({ clientMessageId: 'early', providerItemId: prompt.itemId }),
+        journalSubmission({
+          clientMessageId: 'attempt',
+          queuedMessageId: 'later',
+          providerItemId: update.itemId
+        })
+      ]
+    }
+    journal.mockResolvedValueOnce({ snapshot })
+    await noteBotGroupMemberReply(groups.runtime, SESSION, 'attempt')
+    const before = groups.store.message('early')?.turns[0]
+    expect(before).toMatchObject({ reply: 'Original', outcome: 'success', durationMs: 19 })
+    expect(before?.continuedBy).toBeUndefined()
+    expect(groups.store.message('later')?.turns[0]).toMatchObject({
+      reply: 'Revised',
+      outcome: 'success',
+      durationMs: 20
+    })
+  })
+
   it('recovers each follow-up boundary when the turn ended before its reply was saved', async () => {
     const { groups } = openRuntime()
     seedGroup(groups)

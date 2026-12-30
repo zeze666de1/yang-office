@@ -17,6 +17,7 @@ import { DeliveryVersion } from '../DeliveryVersion'
 import { ChangeButton } from '../studio'
 import { deliveryTarget } from '../studio/targets'
 import { ArtProof } from '../art/ArtProof'
+import { artworkLabel } from '../art/artwork-label'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
 import { usePicture } from './use-picture'
 import type { Navigate } from './places'
@@ -43,7 +44,7 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 truncate text-sm font-semibold" title={row.filename}>
-          {row.filename}
+          {artworkLabel(row, rows) ?? row.filename}
         </h3>
         <DeliveryVersion row={row} rows={rows} />
       </div>
@@ -122,7 +123,7 @@ export default function Gallery({ itemId, go, projectId }: Props) {
   const list = deliveries.filter(
     (d) =>
       (filter === 'all' || (filter === 'here' ? d.room === projectId : d.adopted)) &&
-      [d.author, d.filename, d.useNote]
+      [d.author, d.filename, d.useNote, artworkLabel(d, deliveries)]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase())
@@ -177,7 +178,9 @@ export default function Gallery({ itemId, go, projectId }: Props) {
                 <FileText className="size-4 shrink-0" />
               )}
               <span className="min-w-0">
-                <span className="block truncate text-sm">{d.filename}</span>
+                <span className="block truncate text-sm" title={d.filename}>
+                  {artworkLabel(d, deliveries) ?? d.filename}
+                </span>
                 <span className="flex flex-wrap items-center gap-x-2 text-xs">
                   <DeliveryVersion row={d} rows={deliveries} />
                   {d.adopted != null && <span>已采用</span>}

@@ -1,10 +1,12 @@
 import {
+  botGroupCompletedText,
   botGroupSavedTurnNoReplyKind,
   botGroupTurnHasSavedEnd,
   readBotGroupDisplayTurn,
   type BotGroupMessage,
   type BotGroupTurn
 } from '../../../../../shared/bots/bot-group'
+import { isQuietBotResult } from '../../../../../shared/bot-quiet-result'
 import { isRootAgentJournalItem } from '../../../../../shared/agent-session/journal/agent-session-journal-producer'
 import { botGroupPeerLine } from '../../../../../shared/bots/bot-group-peer-line'
 import type { BotGroupSession } from '@/components/bots/BotGroupSessionReader'
@@ -95,6 +97,14 @@ function turnState(saved: BotGroupTurn, session?: Session): keyof typeof labels 
   }
   if (turn.reply?.trim() || turn.answer?.trim()) {
     return 'answered'
+  }
+  // Older room records may lack the reply even though this operation's own
+  // journal has its final answer. Never replace a saved empty or quiet verdict.
+  if (turn.reply === undefined && !openerKeepsTurn && state?.state === 'completed') {
+    const text = botGroupCompletedText(journalItems)
+    if (text && !isQuietBotResult(text)) {
+      return 'answered'
+    }
   }
   if (state?.state === 'unverifiable') {
     return 'unknown'

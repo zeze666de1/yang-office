@@ -1,12 +1,22 @@
 // @vitest-environment happy-dom
-import { renderHook } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   announceNativeChatMessagesChanged,
   NATIVE_CHAT_MESSAGES_CHANGED_EVENT,
   useNativeChatMessageRevealAnswer
 } from '@/components/native-chat/composer/reply/native-chat-reply-context'
+import { ImageVisibilityObserver } from '@/components/native-chat/media/images/native-chat-image-visibility-observer.test-fixture'
+import { useReceiptVisit, visitReceipt } from '../works/receipt-visit'
 import { watchReceiptTurn } from './receipt-landing'
+
+vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ activeOrcaProfileId: 'local' }) } }))
+vi.mock('@/lib/bot-group-catalog-snapshot', () => ({
+  readBotGroupsOnHost: () => [{ id: 'g', threads: [{ id: 't' }] }]
+}))
+vi.mock('../company/directory-store', () => ({ verifiedDirectory: () => ({}) }))
+vi.mock('../works/orders', () => ({ requireCurrent: vi.fn() }))
+vi.mock('../works/receipt-origin', () => ({ canReadReceipt: () => true }))
 
 const key = {
   groupId: 'g',
@@ -42,6 +52,7 @@ function setup() {
 
 afterEach(() => {
   document.body.replaceChildren()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -121,7 +132,7 @@ it('does not reveal a different author, an ambiguous target or a stale visit', (
   stop?.()
 })
 
-function receipt() {
+function receipt(active?: ReturnType<typeof useReceiptVisit>) {
   const { pane, visit, scroll, stop, mount } = setup()
   stop?.()
   const turn = mount()
@@ -137,10 +148,15 @@ function receipt() {
     words.set(id, value)
     return row
   }
-  const preview = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  const seen = new Set<string>()
+  const preview = (id: string) => {
+    const first = !seen.has(id)
+    seen.add(id)
+    return first
+  }
   const copy = (id: string) => words.get(id) ?? null
-  const close = watchReceiptTurn(pane, 3, { ...visit, text, preview }, scroll, copy)
-  return { pane, visit, scroll, close, add, turn }
+  const close = watchReceiptTurn(pane, 3, active ?? { ...visit, text, preview }, scroll, copy)
+  return { pane, visit, scroll, close, add, turn, copy }
 }
 
 it('follows saved prose to the first original answer after the native journal replaces it', () => {
@@ -163,6 +179,75 @@ it('follows saved prose to the first original answer after the native journal re
   expect(turn.contains(progress)).toBe(true)
   expect(document.activeElement).toBe(input)
   close?.()
+})
+
+it('keeps the original reply in view across late row measurements until the reader scrolls', () => {
+  vi.stubGlobal('IntersectionObserver', ImageVisibilityObserver)
+  const text = '**Ready.**\n\nOriginal file.'
+  visitReceipt(
+    {
+      id: 'ticket',
+      revision: 1,
+      intent: 'repair',
+      status: 'restored',
+      target: { kind: 'room', id: 'office', label: 'Office' },
+      description: 'Chair',
+      scope: 'part',
+      receipts: [],
+      attachments: [],
+      history: [],
+      createdAt: 1,
+      updatedAt: 2
+    },
+    { companyId: 'local', key, title: 'Report', text },
+    vi.fn()
+  )
+  const view = renderHook(useReceiptVisit)
+  const active = view.result.current
+  if (!active) {
+    throw new Error('Receipt visit missing')
+  }
+  const { pane, scroll, add, close, copy } = receipt(active)
+  const input = pane.appendChild(document.createElement('textarea'))
+  input.focus()
+  const saved = add('make:reply', text)
+  announceNativeChatMessagesChanged(pane)
+  saved.remove()
+  const progress = add('progress', '**Ready.**\n\nChecking the source.')
+  const reply = add('journal', text)
+  add('make:answer', 'Received.')
+  announceNativeChatMessagesChanged(pane)
+  expect(scroll.mock.calls).toEqual([[saved], [reply]])
+  const observer = ImageVisibilityObserver.current
+  const body = reply.firstElementChild
+  if (!body) {
+    throw new Error('Reply body missing')
+  }
+  vi.spyOn(pane, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 400, 300))
+  const box = vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 102, 400, 95))
+  observer?.emit(body, true)
+  expect(scroll).toHaveBeenCalledTimes(2)
+  box.mockReturnValue(new DOMRect(0, -370, 400, 95))
+  observer?.emit(body, false)
+  expect(scroll.mock.calls).toEqual([[saved], [reply], [reply]])
+  expect(observer.observe).toHaveBeenCalledWith(body)
+  expect(progress.isConnected).toBe(true)
+  expect(document.activeElement).toBe(input)
+  close?.()
+  expect(observer.disconnect).toHaveBeenCalledTimes(1)
+  const stop = watchReceiptTurn(pane, 3, active, scroll, copy)
+  const refreshed = ImageVisibilityObserver.current
+  expect(refreshed.observe).toHaveBeenCalledWith(body)
+  expect(scroll).toHaveBeenCalledTimes(3)
+  act(() => {
+    pane.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+  })
+  expect(view.result.current).toBeUndefined()
+  refreshed.emit(body, false)
+  expect(scroll).toHaveBeenCalledTimes(3)
+  stop?.()
+  expect(refreshed.disconnect).toHaveBeenCalledTimes(1)
+  view.unmount()
 })
 
 it('leaves a cancelled saved answer alone when its journal arrives', () => {

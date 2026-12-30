@@ -366,12 +366,12 @@ function RoomBar({
                   {queuedOnly
                     ? '这位同事不能中途接话，可以排到下一轮。'
                     : followUps === 'steer'
-                      ? '直接发送会尝试插话，收到后回执会更新。'
+                      ? '会尝试插话，也可能另开一轮。发出后请看回执。'
                       : '这条消息会排到下一轮。'}
                 </p>
                 {!queuedOnly && (
                   <Button size="xs" variant="outline" disabled={sending} onClick={toggle}>
-                    {followUps === 'steer' ? '改为排队' : '恢复同轮插话'}
+                    {followUps === 'steer' ? '改为排队' : '改为尝试插话'}
                   </Button>
                 )}
                 {tools.stops.length > 0 && (

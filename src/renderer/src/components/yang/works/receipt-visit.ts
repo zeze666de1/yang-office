@@ -18,7 +18,7 @@ export type ReceiptCopy = {
 type Visit = ReceiptCopy & {
   valid: () => boolean
   cancel: () => void
-  preview: () => boolean
+  preview: (messageId: string) => boolean
 }
 
 let pending: Visit | undefined
@@ -76,16 +76,16 @@ export function visitReceipt(
     controller.abort()
     window.dispatchEvent(new Event(changed))
   }
-  // A saved answer is usable even if this session never supplies journal rows.
-  let shown = false
-  const preview = () => {
-    const first = !shown
-    shown = true
-    return first
+  // Reveal the saved answer and its replacement once each, even across list refreshes.
+  const shown = new Set<string>()
+  const preview = (messageId: string) => {
+    const count = shown.size
+    shown.add(messageId)
+    return shown.size !== count
   }
   const timer = window.setTimeout(() => {
     cancel()
-    if (!shown && valid()) {
+    if (shown.size === 0 && valid()) {
       toast.info(`当前未定位到原群第 ${key.sequence} 帖，请回工务看完整原文。`)
     }
   }, 6000)

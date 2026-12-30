@@ -551,6 +551,14 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/art/ArtProof.tsx",
+    "kind": "jsx-expression",
+    "text": "对比",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office art proofs uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/art/ArtProof.tsx",
     "kind": "jsx-text",
     "text": "重新核对",
     "dynamic": false,
@@ -609,6 +617,14 @@
     "filePath": "src/renderer/src/components/yang/art/ArtProof.tsx",
     "kind": "jsx-text",
     "text": "用当前留版改图",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office art proofs uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/art/ArtProof.tsx",
+    "kind": "jsx-text",
+    "text": "查看原文件名",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office art proofs uses Chinese in game (README.en.md, Enter the office)."
@@ -3320,7 +3336,7 @@
   {
     "filePath": "src/renderer/src/components/yang/chat/ProjectChat.tsx",
     "kind": "jsx-expression",
-    "text": "直接发送会尝试插话，收到后回执会更新。",
+    "text": "会尝试插话，也可能另开一轮。发出后请看回执。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office in-game chat and action cards uses Chinese in game (README.en.md, Enter the office)."
@@ -3336,7 +3352,7 @@
   {
     "filePath": "src/renderer/src/components/yang/chat/ProjectChat.tsx",
     "kind": "jsx-expression",
-    "text": "恢复同轮插话",
+    "text": "改为尝试插话",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office in-game chat and action cards uses Chinese in game (README.en.md, Enter the office)."

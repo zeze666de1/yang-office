@@ -23,6 +23,7 @@ import type { NativeChatComposerHandle } from '@/components/native-chat/composer
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { BOT_GROUP_DRAFT_SCOPE_PREFIX } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { prefillArtDraft } from './art-draft'
+import { artworkLabel } from './artwork-label'
 import { updateDesk } from '../chat/inbox-store'
 
 type Props = {
@@ -79,6 +80,9 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
   const locale = useIntlLocale()
   const others = rows.filter((r) => r.room === row.room && r.id !== row.id && picture(r))
   const [other, setOther] = useState('')
+  const title = artworkLabel(row, rows)
+  const compared = others.find((r) => r.id === other)
+  const comparedTitle = compared && artworkLabel(compared, rows)
   const [amount, setAmount] = useState(50)
   const [working, setWorking] = useState(false)
   const [attempt, retry] = useState(0)
@@ -113,7 +117,7 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{row.filename}</DialogTitle>
+        <DialogTitle title={title ? row.filename : undefined}>{title ?? row.filename}</DialogTitle>
         <DialogDescription>
           {row.author} · {new Date(row.recorded).toLocaleString(locale)} ·{' '}
           {row.adopted ? '已采用' : '留版'}
@@ -121,16 +125,35 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
       </DialogHeader>
       {others.length > 0 && (
         <Select value={other || 'none'} onValueChange={(id) => setOther(id === 'none' ? '' : id)}>
-          <SelectTrigger aria-label="对比同一话题的版本">
+          <SelectTrigger
+            aria-label="对比同一话题的版本"
+            title={comparedTitle ? compared?.filename : undefined}
+            className="min-w-0 max-w-full *:data-[slot=select-value]:min-w-0"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">仅看这版</SelectItem>
-            {others.map((r) => (
-              <SelectItem key={r.id} value={r.id}>
-                对比 {r.filename} · {new Date(r.recorded).toLocaleString(locale)}
-              </SelectItem>
-            ))}
+            {others.map((r) => {
+              const label = artworkLabel(r, rows)
+              const time = new Date(r.recorded).toLocaleString(locale)
+              return (
+                <SelectItem
+                  key={r.id}
+                  value={r.id}
+                  title={label ? r.filename : undefined}
+                  description={label ? time : undefined}
+                >
+                  {label ? (
+                    <span className="block max-w-[min(22rem,60vw)] truncate">
+                      对比 {label} · {r.author}
+                    </span>
+                  ) : (
+                    `对比 ${r.filename} · ${time}`
+                  )}
+                </SelectItem>
+              )
+            })}
           </SelectContent>
         </Select>
       )}
@@ -207,6 +230,21 @@ function Proof({ row, rows, composerRef, agent, close }: Props & { close: () => 
           >
             {row.adopted != null ? '撤销采用' : '采用当前留版'}
           </Button>
+        )}
+        {(title || comparedTitle) && (
+          <details className="min-w-0 self-center text-sm break-all">
+            <summary className="cursor-pointer">查看原文件名</summary>
+            {title && (
+              <p>
+                {title} · {row.filename}
+              </p>
+            )}
+            {comparedTitle && (
+              <p>
+                {comparedTitle} · {compared?.filename}
+              </p>
+            )}
+          </details>
         )}
       </div>
     </>

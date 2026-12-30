@@ -2,12 +2,13 @@ import {
   NATIVE_CHAT_MESSAGES_CHANGED_EVENT,
   requestNativeChatMessageReveal
 } from '@/components/native-chat/composer/reply/native-chat-reply-context'
+import { ALIGN_ARRIVED_PX } from '@/components/native-chat/viewport/virtualization/use-native-chat-viewport-align'
 import type { ReceiptTarget } from '../works/receipt-origin'
 
 type Landing = {
   key: ReceiptTarget
   text?: string | null
-  preview?: () => boolean
+  preview?: (messageId: string) => boolean
   valid: () => boolean
   cancel: () => void
 }
@@ -20,7 +21,7 @@ function firstAnswer(turn: HTMLElement, text: string, copy: (id: string) => stri
     const body = row.querySelector<HTMLElement>('[data-native-chat-find-entry]')
     const id = body?.dataset.nativeChatFindEntry
     if (id && body?.textContent?.trim() && copy(id)?.trim().replaceAll('\r\n', '\n') === source) {
-      return { row, id }
+      return { row, id, body }
     }
   }
   return undefined
@@ -43,6 +44,8 @@ export function watchReceiptTurn(
   const selector = `[data-bot-group-window] > [data-index="${index}"] [data-group-turn="${operationId}"][data-group-bot="${botId}"]`
   let landed = false
   let release: number | undefined
+  let held: HTMLElement | undefined
+  let observer: IntersectionObserver | undefined
   const locate = () => {
     if (landed) {
       return
@@ -56,14 +59,50 @@ export function watchReceiptTurn(
       visit.cancel()
       return
     }
-    const answer = visit.text && copy ? firstAnswer(turn, visit.text, copy) : undefined
-    if (visit.text && !answer) {
+    const text = visit.text
+    const answer = text && copy ? firstAnswer(turn, text, copy) : undefined
+    if (text && !answer) {
       return
+    }
+    // Earlier rows can still change height after the journal lands. Keep the existing
+    // revealIndex pin only for this visit. Reader input cancels it in visitReceipt.
+    if (answer && text && copy && typeof IntersectionObserver === 'function') {
+      const { body, row } = answer
+      if (held === body) {
+        return
+      }
+      held = body
+      observer?.disconnect()
+      observer = new IntersectionObserver(
+        () => {
+          if (held !== body || !pane.contains(body) || !visit.valid()) {
+            return
+          }
+          const targets = pane.querySelectorAll(selector)
+          if (
+            targets.length !== 1 ||
+            targets[0] !== turn ||
+            firstAnswer(turn, text, copy)?.body !== body
+          ) {
+            return
+          }
+          const box = body.getBoundingClientRect()
+          const view = pane.getBoundingClientRect()
+          const above = box.top < view.top - ALIGN_ARRIVED_PX
+          const below =
+            box.bottom > view.bottom + ALIGN_ARRIVED_PX && box.top > view.top + ALIGN_ARRIVED_PX
+          if (box.height && view.height && (above || below)) {
+            scrollMessageToTop(row)
+          }
+        },
+        { root: pane, rootMargin: `${ALIGN_ARRIVED_PX}px 0px`, threshold: [0, 1] }
+      )
+      observer.observe(body)
     }
     // withBotGroupTurnAnswer supplies a temporary row until the journal takes its place.
     const saved =
       answer?.id === `${key.operationId}:answer` || answer?.id === `${key.operationId}:reply`
-    if (saved && visit.preview && !visit.preview()) {
+    if (answer && visit.preview?.(answer.id) === false) {
       return
     }
     const rows = turn.querySelectorAll<HTMLElement>('[data-native-chat-message-id]')
@@ -73,7 +112,7 @@ export function watchReceiptTurn(
       : rows.length === 1 && rows[0].dataset.nativeChatMessageId
     const unique =
       id && root.querySelectorAll(`[data-native-chat-message-id="${CSS.escape(id)}"]`).length === 1
-    landed = !saved
+    landed = !saved && !observer
     if (
       !id ||
       !unique ||
@@ -83,7 +122,7 @@ export function watchReceiptTurn(
       target.setAttribute('data-native-chat-reply-landed', '')
       window.setTimeout(() => target.removeAttribute('data-native-chat-reply-landed'), 1500)
     }
-    if (saved) {
+    if (!landed) {
       return
     }
     // Let TanStack receive the native scroll before releasing the extra row.
@@ -95,6 +134,8 @@ export function watchReceiptTurn(
   root.addEventListener(NATIVE_CHAT_MESSAGES_CHANGED_EVENT, locate)
   locate()
   return () => {
+    held = undefined
+    observer?.disconnect()
     root.removeEventListener(NATIVE_CHAT_MESSAGES_CHANGED_EVENT, locate)
     if (release !== undefined) {
       window.cancelAnimationFrame(release)
