@@ -1,4 +1,5 @@
 import { directProviderSpawnAdmission } from '../../../provider-relay/provider-relay-route'
+import type { ProviderStartTrace } from '../../../provider-process/provider-start-stage'
 import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { AcpLoadHistory } from '../../history/acp-history-replay'
 import { asReattachHistory } from '../../history/acp-reattach-history'
@@ -48,6 +49,7 @@ function sharedLaunchAccountKey(launch: AcpStructuredLaunch): string | undefined
 /** Acquires the account's startup window, spawns (or reattaches) the ACP connection, and hands
  *  window ownership to `track` once the connection is created. */
 export async function spawnAcpStructuredConnection(input: {
+  startTrace?: ProviderStartTrace
   deps: AcpStructuredSessionAdapterDeps
   acquire: StructuredAgentSessionAcquireInput
   run: StructuredAgentSessionAcquireInput
@@ -263,10 +265,12 @@ export async function spawnAcpStructuredConnection(input: {
             } else {
               const connect =
                 preflighted ?? (await acpLaunchConnect(deps, spawning, closedBeforeSpawn))
+              input.startTrace?.enter('connect')
               opened = shared.connecting(connect)(
                 { ...processLaunch, args: spawning.args, cwd },
                 connectionOptions
               )
+              input.startTrace?.enter('connected')
             }
             if (!spec.permissionModeConfig) {
               input.options.applied.set('permissionMode', fullAccess ? 'full-access' : 'ask')

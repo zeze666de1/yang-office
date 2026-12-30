@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/agent-session/failures/agent-session-failure'
 import { redactString } from '../../../../shared/observability/redactor'
 import { startSpan } from '../../../observability/tracer'
+import { providerStartEvidence } from '../../../provider-process/provider-start-stage'
 import { createStructuredAgentSessionLogRepeats } from './structured-agent-session-log-repeats'
 
 export type StructuredAgentSessionLogFields = {
@@ -93,6 +94,9 @@ export function createStructuredAgentSessionLogger(options?: {
       )
       if (suppressed === null) {
         return
+      }
+      if (scope === 'provider-start' || scope === 'provider-open-failed') {
+        Object.assign(attributes, providerStartEvidence(error))
       }
       const span = startSpan(`agentSession.${scope}`, {
         attributes: suppressed > 0 ? { ...attributes, suppressed } : attributes

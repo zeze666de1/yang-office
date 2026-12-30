@@ -10,6 +10,7 @@ import type {
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { providerTimelineSink } from '../../native-chat/agent-session-timeline/provider-timeline-plan'
 import { providerSpawnedProcessIdentity } from '../../provider-process/provider-spawned-process-identity'
+import type { ProviderStartTrace } from '../../provider-process/provider-start-stage'
 import { spawnAcpStructuredConnection } from './start/acp-structured-spawn'
 import * as childState from './children/acp-structured-child'
 import { acpNotificationEnvelopeSchema, type AcpSessionEvent } from '../protocol/acp-session-events'
@@ -38,6 +39,7 @@ import { createStructuredAgentSessionLogger } from '../../native-chat/agent-sess
 import type { AcpSharedServerPool } from '../shared-server/acp-shared-server-pool'
 
 export async function acquireAcpStructuredSession(input: {
+  startTrace?: ProviderStartTrace
   acquire: StructuredAgentSessionAcquireInput
   deps: AcpStructuredSessionAdapterDeps
   generation: string
@@ -100,6 +102,7 @@ export async function acquireAcpStructuredSession(input: {
     launchPermission,
     releaseSpawnWindow
   } = await spawnAcpStructuredConnection({
+    startTrace: input.startTrace,
     deps,
     acquire,
     run,
@@ -225,6 +228,7 @@ export async function acquireAcpStructuredSession(input: {
     })
     return lane
   }
+  input.startTrace?.enter('await-spawn')
   await connection.spawned
   const pid = connection.pid
   if (pid === undefined) {
@@ -232,8 +236,10 @@ export async function acquireAcpStructuredSession(input: {
       new Error(connection.stderrTail() || `${launch.command} could not be started`)
     )
   }
+  input.startTrace?.enter('identity')
   await identity.onSpawned(pid)
   const process = await identity.read(pid)
+  input.startTrace?.enter('after-identity')
   const child: childState.AcpStructuredChild = {
     events,
     sessionId,
@@ -258,6 +264,7 @@ export async function acquireAcpStructuredSession(input: {
     releaseSpawnWindow,
     open: (signal, openOptions) =>
       initializeAcpStructuredSession({
+        startTrace: input.startTrace,
         acquire: run,
         signal,
         allowAutoFallback: openOptions?.allowAutoFallback,
@@ -281,6 +288,7 @@ export async function acquireAcpStructuredSession(input: {
         onCancelTimeout: (reason) => input.recycleAfterCancelTimeout(sessionId, reason)
       })
         .catch((error: unknown) => {
+          input.startTrace?.failed(error)
           if (childState.acpStartupFailure(child, error)) {
             spec.onAuthObserved?.(false, launch)
           }

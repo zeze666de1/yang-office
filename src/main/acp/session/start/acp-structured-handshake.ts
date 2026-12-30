@@ -1,5 +1,6 @@
 import { withStructuredHistoryInvocation } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-history-invocation'
 import { retryAcpRequest } from '../../protocol/acp-request-retry'
+import type { ProviderStartTrace } from '../../../provider-process/provider-start-stage'
 import { observeAcpForkSupport } from '../../capabilities/acp-fork-support'
 // An ACP child's handshake, run after the host has published it: initialize, reopen the chat's
 // session or start a new one, then return its protocol facts to the host. A saved session the agent
@@ -52,6 +53,7 @@ import {
 } from '../children/acp-structured-child'
 
 type AcpHandshakeInput = {
+  startTrace?: ProviderStartTrace
   acquire: StructuredAgentSessionAcquireInput
   signal: AbortSignal
   allowAutoFallback?: boolean
@@ -89,7 +91,9 @@ export async function initializeAcpStructuredSession(
   const assertStarting = () => assertAcpStartingSession(child, input.abandoned)
   const agentName = acpAgentName(spec.agent)
   assertStarting()
+  input.startTrace?.enter('initialize')
   const initialized = await connection.initialize()
+  input.startTrace?.enter('after-initialize')
   assertStarting()
   observeAcpForkSupport(spec.agent, initialized)
   const sessionMetaRefused = Boolean(

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { ProviderStartTrace } from '../../../provider-process/provider-start-stage'
 import {
   AgentSessionAcquisitionExitProvenError,
   AgentSessionAcquisitionExitUnprovenError,
@@ -43,6 +44,7 @@ export async function startAcpStructuredSession(
   children.endings.admit(sessionId, generation)
   let releaseSpawnWindow: (() => void) | undefined
   let unpooledLogins: ReturnType<typeof ensureAcpUnpooledLoginTracker>
+  const startTrace = deps.spec.agent === 'antigravity' ? new ProviderStartTrace() : undefined
   try {
     // The selection is read before the spawn; the key is the login preparation left, else the
     // selection as the child spawns.
@@ -51,6 +53,7 @@ export async function startAcpStructuredSession(
     let launchedAccountId: string | undefined
     let savedManagedAccount = false
     const { acquisition, session } = await acquireAcpStructuredSession({
+      startTrace,
       acquire: input,
       deps: deps,
       generation,
@@ -155,6 +158,7 @@ export async function startAcpStructuredSession(
       ...(accountKey === undefined ? {} : { accountKey })
     }
   } catch (error) {
+    startTrace?.failed(error)
     children.endings.retire(sessionId, generation)
     const { connection } = attempt
     if (connection && error instanceof AcpConnectionClosedError) {

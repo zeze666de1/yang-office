@@ -171,6 +171,21 @@ describe('work receipt origin', () => {
     }
   })
 
+  it('keeps receipt wording, line breaks, and quoted examples separate from chat formatting', () => {
+    const suffix = '（推理模型： example-1）'
+    const approved = `**批准施工。**${suffix}`
+    const original = [approved, '', `保留通道！ ${suffix}`, '', answer].join('\r\n')
+    expect(receiptSummary(original)).toBe(
+      '批准施工。\r\n\r\n保留通道！\r\n\r\n已交件 夏宁工位.json'
+    )
+    const literal = [`> ${approved}`, '', `\`${approved}\``, '', '```', approved, '```'].join('\n')
+    expect(receiptSummary(literal)).toBe(literal)
+    expect(receiptSummary(`${approved}\r\n\n${approved}`)).toBe('批准施工。\r\n\n批准施工。')
+    expect(receiptSummary(`说明${suffix}的含义。\n${approved}`)).toBe(
+      `说明${suffix}的含义。\n批准施工。`
+    )
+  })
+
   it('shortens local Markdown for display only and keeps web links and code literal', () => {
     expect(receiptSummary(answer)).toBe('已交件 夏宁工位.json')
     expect(row.answer).toContain(file.original)
