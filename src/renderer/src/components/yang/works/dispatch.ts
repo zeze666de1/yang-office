@@ -163,6 +163,9 @@ export function observe(
     return []
   }
   const roomTitle = wiringRoom(order, root)
+  const projectDirectory = expand
+    ? /\n本群项目目录\s*·\s*\x60([^\x60\r\n]+)\x60\s*$/.exec(root.post.text)?.[1]
+    : undefined
   const latest =
     root.turn.continuedBy && order.target.kind === 'delivery' && order.intent === 'make'
       ? assigned.findLast(({ post }) => post.author.kind === 'owner')
@@ -181,6 +184,8 @@ export function observe(
       .map((r) => r.turn.botName)
     const scope = {
       people: names,
+      orderId: expand ? order.id : undefined,
+      projectDirectory,
       revision: order.revision,
       beneficiary: [...beneficiary],
       kind: order.target.kind,

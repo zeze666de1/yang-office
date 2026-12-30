@@ -1,6 +1,8 @@
 export type Scope = {
   people: readonly string[]
   revision: number
+  orderId?: string
+  projectDirectory?: string
   beneficiary: readonly string[]
   kind: string
   layoutVersion?: string

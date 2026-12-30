@@ -1,5 +1,5 @@
 import * as rule from './instructions'
-import { seatDetail, seatReport } from './seat-reports'
+import { seatCrew, seatDetail, seatReference, seatReport } from './seat-reports'
 
 export { hasDecisionText } from './instructions'
 
@@ -57,13 +57,18 @@ function otherVersion(words: string, scope?: Scope) {
   const title =
     seat && scope.title ? `${scope.title}布置` : scope.kind === 'tool' && scope.roomTitle
   const room = title || (seat && scope.roomTitle)
-  return [...words.matchAll(/第\s*(\d+)\s*版/g)].some((match) => {
-    const prefix = words
-      .slice(0, match.index)
-      .trimEnd()
-      .replace(/\s+布置$/, '布置')
-    const layout = (title && prefix.endsWith(title)) || (room && prefix.endsWith('房间布置'))
-    return layout ? match[1] !== scope.layoutVersion : Number(match[1]) !== scope.revision
+  const lines = seat && scope.orderId ? splitSteps(words) : [words]
+  return lines.some((line) => {
+    const checked = seatReference(line, scope)
+    if (checked !== undefined) {
+      return !checked
+    }
+    return [...line.matchAll(/第\s*(\d+)\s*版/g)].some((match) => {
+      const before = line.slice(0, match.index).trimEnd()
+      const prefix = before.replace(/\s+布置$/, '布置')
+      const layout = (title && prefix.endsWith(title)) || (room && prefix.endsWith('房间布置'))
+      return layout ? match[1] !== scope.layoutVersion : Number(match[1]) !== scope.revision
+    })
   })
 }
 
@@ -114,7 +119,10 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
   }
   const escalation =
     /^(?:需(?:要)?|请|等|提交|提请|交给)(?:老板|本人|董事长)(?:确认|批准|审批|决定|拍板)(?:$|[。！!，,；;\s])/
-  if (escalation.test(decision)) {
+  const consent =
+    scope?.kind === 'seat' &&
+    /^(?:需(?:要)?|请|等)(?:老板|董事长)同意(?:$|[。！!，,；;\s])/.test(decision)
+  if (escalation.test(decision) || consent) {
     const pending = /待定|待核|不明|未知|不详|未定|尚未/.test(decision)
     return rule.changesDecision.test(decision) || pending ? 'review' : 'escalate'
   }
@@ -131,7 +139,7 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
     )
     if (
       line !== steps[index] &&
-      !seatDetail(line, scope) &&
+      !seatDetail(line, scope, delegated) &&
       !rule.clearInstruction(line, scope) &&
       !(delegated && scope?.kind === 'seat' && rule.handoffStep(line, scope))
     ) {
@@ -229,7 +237,7 @@ export function crewInstruction(
   tool = false,
   scope?: Scope
 ) {
-  let words = statement(answer, scope)
+  let words = seatCrew(statement(answer, scope), role, scope)
   if (scope?.kind === 'seat' && role === 'design') {
     // A named desk/chair pair can be reversible without withdrawing the selection.
     words = words.replace(

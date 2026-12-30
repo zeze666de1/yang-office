@@ -189,3 +189,59 @@ describe('seat approval and reversible trial', () => {
     expect(accepted(reply.replace('已接手', '尚未接手'))).toBe(false)
   })
 })
+
+describe('seat work with a separate room baseline', () => {
+  const context = { ...scope, orderId: 'desk-7', projectDirectory: 'D:/project' }
+  const decide = (text: string) => managerDecision(text, undefined, context)
+  const select = (text: string) => crewInstruction(text, 'design', scope.people, false, context)
+  const install = (text: string) =>
+    crewInstruction(text, 'engineering', scope.people, false, context)
+  const plan = [
+    '**已批准施工。**',
+    '已核对工单 `desk-7` 第3版，设计部 `dept/design` 布置第0版。',
+    '小松、小林原座均已占用，小叶尚未分配本部门工位。先借用闲置座位，确认无闲置再补一套同款桌椅。',
+    '保留两张原桌、工具及通道。@设计主管 请核对空位和桌椅款式，并说明补位方案。',
+    '选型确认后安排生产制作、工务安装及小叶本人试用。核验从工位返回本群查看第8帖留版。',
+    '`D:/project`'
+  ].join('\n')
+  it('binds inventory, the named handoff and the trial to this request', () => {
+    expect(decide(plan)).toBe('approve')
+    for (const [from, to] of [
+      ['desk-7', 'desk-9'],
+      ['第3版', '第0版'],
+      ['第0版', '第3版'],
+      ['dept/design', 'dept/other'],
+      ['小叶本人', '小林本人'],
+      ['小松、小林', '小叶、小林'],
+      ['@设计主管', '@生产主管'],
+      ['D:/project', 'D:/other'],
+      ['已批准施工。', '批准施工？'],
+      ['已批准施工。', '转述：批准施工。']
+    ]) {
+      expect(decide(plan.replace(from, to))).not.toBe('approve')
+    }
+    expect(decide(`${plan}撤销批准。`)).toBe('decline')
+    expect(decide(`${plan}改为先等老板同意。`)).toBe('review')
+    expect(decide('请老板决定。')).toBe('escalate')
+    expect(decide('需老板同意。')).toBe('escalate')
+  })
+  it('distinguishes a stock fallback and an outstanding trial from conditional commitments', () => {
+    const selection =
+      '采用标准桌椅。依据总经理核对的设计部第0版布置，若无闲置工位，补一套同款桌椅。'
+    const receipt =
+      '工务接手桌椅安装。设计部布置基准为第0版。待现场确认安装结果和小叶本人试用，尚未验收。'
+    expect(select(selection)).toBe(true)
+    expect(select(`${selection}小松尚无本部门工位。`)).toBe(false)
+    expect(install(receipt)).toBe(true)
+    expect(install('我已接手工位安装。待现场核验安装效果。')).toBe(true)
+    expect(select(selection.replace('若无闲置工位', '若收到批准'))).toBe(false)
+    expect(select(selection.replace('第0版', '第3版'))).toBe(false)
+    expect(install(receipt.replace('设计部', '别处'))).toBe(false)
+    expect(install(receipt.replace('小叶', '小林'))).toBe(false)
+    expect(install(receipt.replace('安装结果', '接手资格'))).toBe(false)
+    for (const change of ['需老板同意。', '暂缓施工。', '撤回。', '只是转述。', '是否执行？']) {
+      expect(select(selection + change)).toBe(false)
+      expect(install(receipt + change)).toBe(false)
+    }
+  })
+})
