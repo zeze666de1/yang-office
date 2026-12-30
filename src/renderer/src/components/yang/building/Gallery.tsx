@@ -20,6 +20,7 @@ import { ArtProof } from '../art/ArtProof'
 import { artworkLabel } from '../art/artwork-label'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
 import { usePicture } from './use-picture'
+import { openDeliveryNotice, useDeliveryTitles } from './preferences'
 import type { Navigate } from './places'
 
 function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; go: Navigate }) {
@@ -83,8 +84,8 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
           <MessagesSquare />
           回原话题
         </Button>
-        <TextProof row={row} />
-        <ArtProof row={row} rows={rows} />
+        <TextProof row={row} onOpen={openDeliveryNotice} />
+        <ArtProof row={row} rows={rows} onOpen={openDeliveryNotice} />
         <ChangeButton target={deliveryTarget(row)} />
         <Button size="sm" variant="outline" onClick={() => go('growth', { personId: row.person })}>
           找作者
@@ -117,9 +118,15 @@ export default function Gallery({ itemId, go, projectId }: Props) {
   const { deliveries, deskLoaded } = useOfficeInbox()
   const [id, select] = useState(itemId)
   const [search, setSearch] = useState('')
-  const [filter, choose] = useState<'all' | 'used' | 'here'>(
+  const defaultFilter =
     !itemId && projectId && deliveries.some((d) => d.room === projectId) ? 'here' : 'all'
+  const [choice, choose] = useState<'all' | 'used' | 'here' | undefined>(
+    deskLoaded ? defaultFilter : undefined
   )
+  if (deskLoaded && choice === undefined) {
+    choose(defaultFilter)
+  }
+  const filter = choice ?? defaultFilter
   const list = deliveries.filter(
     (d) =>
       (filter === 'all' || (filter === 'here' ? d.room === projectId : d.adopted)) &&
@@ -129,6 +136,7 @@ export default function Gallery({ itemId, go, projectId }: Props) {
         .includes(search.trim().toLowerCase())
   )
   const row = list.find((d) => d.id === id) ?? list[0]
+  const titles = useDeliveryTitles(deskLoaded ? deliveries : null, list, itemId)
   const selected = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => {
     selected.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -162,7 +170,7 @@ export default function Gallery({ itemId, go, projectId }: Props) {
           placeholder="搜文件、作者或用途"
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
+        <div ref={titles} className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto">
           {list.map((d) => (
             <button
               type="button"
@@ -170,7 +178,10 @@ export default function Gallery({ itemId, go, projectId }: Props) {
               ref={d.id === row?.id ? selected : undefined}
               className="yo-contact w-full text-left aria-pressed:bg-accent"
               aria-pressed={d.id === row?.id}
-              onClick={() => select(d.id)}
+              onClick={() => {
+                select(d.id)
+                openDeliveryNotice(d)
+              }}
             >
               {/\.(png|gif|jpe?g|webp)$/i.test(d.filename) ? (
                 <Picture className="size-4 shrink-0" />
@@ -178,7 +189,11 @@ export default function Gallery({ itemId, go, projectId }: Props) {
                 <FileText className="size-4 shrink-0" />
               )}
               <span className="min-w-0">
-                <span className="block truncate text-sm" title={d.filename}>
+                <span
+                  className="block truncate text-sm"
+                  title={d.filename}
+                  data-delivery-name={d.id}
+                >
                   {artworkLabel(d, deliveries) ?? d.filename}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-2 text-xs">

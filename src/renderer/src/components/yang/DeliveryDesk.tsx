@@ -13,6 +13,7 @@ import { DeliveryUse } from './DeliveryUse'
 import { LegacyReview } from './LegacyReview'
 import { DeliveryVersion } from './DeliveryVersion'
 import { ArtProof } from './art/ArtProof'
+import { openDeliveryNotice, useDeliveryTitles } from './building/preferences'
 import { ChangeButton, ChangeMenu, type WorkTarget } from './studio'
 
 export default function DeliveryDesk({
@@ -24,7 +25,7 @@ export default function DeliveryDesk({
 }) {
   const locale = useIntlLocale()
   const groups = useBotGroups().filter((g) => g.hostId === 'local')
-  const { deliveries: rows } = useOfficeInbox()
+  const { deliveries: rows, deskLoaded } = useOfficeInbox()
   const [loaded, setLoaded] = useState(false)
   const [filter, setFilter] = useState('')
   const [error, setError] = useState('')
@@ -50,8 +51,9 @@ export default function DeliveryDesk({
       .toLowerCase()
       .includes(filter.trim().toLowerCase())
   )
+  const titles = useDeliveryTitles(deskLoaded ? rows : null, visible)
   return (
-    <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-4">
+    <div ref={titles} className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-4">
       <div className="mx-auto max-w-4xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <FileCheck2 className="size-5" />
@@ -105,13 +107,17 @@ export default function DeliveryDesk({
             <article key={r.id} className="rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2">
-                  <b className="min-w-0 break-all text-sm" title={r.original}>
+                  <b
+                    className="min-w-0 break-all text-sm"
+                    title={r.original}
+                    data-delivery-name={r.id}
+                  >
                     {r.filename}
                   </b>
                   <DeliveryVersion row={r} rows={rows} />
                 </div>
-                <TextProof row={r} />
-                <ArtProof row={r} rows={rows} />
+                <TextProof row={r} onOpen={openDeliveryNotice} />
+                <ArtProof row={r} rows={rows} onOpen={openDeliveryNotice} />
                 <ChangeMenu target={target}>
                   <Button
                     size="sm"

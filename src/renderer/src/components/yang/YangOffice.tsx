@@ -190,12 +190,12 @@ export default function YangOffice(): React.JSX.Element {
       case 'life':
       case 'welcome':
       case 'wiring':
-        if ((action === 'delivery' || action === 'gallery') && fresh.length) {
-          if (!extra.itemId) {
-            setBuilding({ seen: Math.max(seen, ...deliveries.map((d) => d.recorded)), opened: [] })
-          } else if (fresh.some((d) => d.id === extra.itemId)) {
-            setBuilding({ opened: [...opened, extra.itemId] })
-          }
+        if (
+          (action === 'delivery' || action === 'gallery') &&
+          extra.itemId &&
+          fresh.some((d) => d.id === extra.itemId)
+        ) {
+          setBuilding({ opened: [...opened, extra.itemId] })
         }
         update({ ...target, desk: action })
     }

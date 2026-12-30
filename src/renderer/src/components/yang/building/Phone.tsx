@@ -9,7 +9,6 @@ import {
   useState
 } from 'react'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useNow } from '@/lib/window-activity/use-now'
 import { useOfficeInbox } from '../chat/inbox-store'
 import { useRoomSignals } from '../chat/room-signals'
 import { keepComposerClear } from '../skin/chat-notifications'
@@ -23,7 +22,6 @@ import {
   contactNames,
   labelFor,
   screenKey,
-  shortTime,
   toDesk,
   type Contact,
   type Cube,
@@ -38,6 +36,7 @@ import { usePaperAlert } from '../workshop/paper-alert'
 import { Mailbox } from '../cube/Mailbox'
 import { useBuilding } from './preferences'
 import { PhoneApps } from './PhoneApps'
+import { OfficeTime } from './OfficeTime'
 
 export type { PhonePage, PhoneState } from '../cube/navigation'
 export { shortTime } from '../cube/navigation'
@@ -57,7 +56,6 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
   const [topic, setTopic] = useState('')
   const [last, remember] = useState(() => activeChat(props.current) ?? bookmark)
   const { name, seen, opened } = useBuilding()
-  const now = useNow(30_000)
   const signals = useRoomSignals()
   const questions = useRoomQuestions(signals)
   const inbox = useOfficeInbox()
@@ -187,7 +185,7 @@ export default function Phone({ phone, close, ...props }: PhoneProps) {
                 <span className="max-[430px]:sr-only"> · 命令方块</span>
               </SheetTitle>
               <div className="truncate text-xs opacity-85">
-                {shortTime(now)} · {name}
+                <OfficeTime /> · {name}
               </div>
             </div>
             <Key

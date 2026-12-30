@@ -1,10 +1,10 @@
 import { useId, useLayoutEffect, useState, type RefObject } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { useNow } from '@/lib/window-activity/use-now'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { GameArt } from '../illustration'
 import type { Place, Desk, Navigate } from './places'
+import { OfficeTime } from './OfficeTime'
 
 const tabs = [
   ['chat', '聊两句', 'chat'],
@@ -26,11 +26,10 @@ const guide: Partial<Record<Desk, string>> = {
 }
 
 function Clock() {
-  const time = new Date(useNow(30_000))
   return (
     <time className="yo-time tabular-nums">
       <GameArt name="clock" size={22} />
-      {time.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+      <OfficeTime />
     </time>
   )
 }

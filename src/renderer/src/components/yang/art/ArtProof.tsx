@@ -30,6 +30,7 @@ type Props = {
   agent?: string
   row: Delivery
   rows: Delivery[]
+  onOpen?: (row: Delivery) => void
   composerRef?: RefObject<NativeChatComposerHandle | null>
 }
 const picture = (row: Delivery) => /\.(png|webp|gif|jpe?g)$/i.test(row.filename)
@@ -257,7 +258,15 @@ export function ArtProof(props: Props) {
     return null
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          props.onOpen?.(props.row)
+        }
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="xs" variant="outline">
           灯箱

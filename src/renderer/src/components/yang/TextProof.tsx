@@ -13,14 +13,22 @@ import { GameArt } from './illustration'
 
 const TextProofReader = lazy(() => import('./TextProofReader'))
 
-export function TextProof({ row }: { row: Delivery }) {
+export function TextProof({ row, onOpen }: { row: Delivery; onOpen?: (row: Delivery) => void }) {
   const [open, setOpen] = useState(false)
   const kind = deliveryTextKind(row.filename)
   if (!kind) {
     return null
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) {
+          onOpen?.(row)
+        }
+      }}
+    >
       <DialogTrigger asChild>
         <Button type="button" size="xs" variant="outline">
           <GameArt name="book" size={19} />
