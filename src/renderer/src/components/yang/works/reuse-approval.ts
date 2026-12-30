@@ -241,5 +241,5 @@ export function reuseReceipts(
       from = returnTo
     }
   }
-  return reuseMail(order, company, rows, result)
+  return reuseMail(order, company, rows, result, deliveries)
 }

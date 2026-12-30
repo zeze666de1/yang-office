@@ -8,6 +8,39 @@ import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
 import { pawnLabels } from './labels'
 import { actorDepth } from '../rooms/stage'
 
+// Only return transparent rows above seated hair to an action behind the actor.
+function seatClip(room: Room, actor: Actor, canvas: HTMLCanvasElement) {
+  const [x, y] = actor.foot
+  const size = spriteSize(actor)
+  const overlap = room.fixtures.some(
+    ({ piece, zone: [a, b, w, h] }) =>
+      piece &&
+      room.space?.anchors.has(piece.instanceId) &&
+      a < x + size * 0.22 &&
+      a + w > x - size * 0.22 &&
+      b < y - size * 0.8 &&
+      b + h > y - size
+  )
+  const ctx = overlap && canvas.getContext('2d')
+  if (!ctx) {
+    return ''
+  }
+  const { width, height } = canvas
+  try {
+    const { data } = ctx.getImageData(0, 0, width, Math.ceil(height / 5))
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] >= 8) {
+        // .yp-hit spans 4% to 99% of the square. Ignore faint resampling noise.
+        const top = (Math.floor(i / (4 * width)) / height) * 100
+        return top > 4 ? `inset(${(top - 4) / 0.95}% -100% -100%)` : ''
+      }
+    }
+  } catch {
+    // An unreadable custom texture keeps the full target.
+  }
+  return ''
+}
+
 function bind(
   host: HTMLElement,
   room: Room,
@@ -19,6 +52,7 @@ function bind(
 ) {
   let last = ''
   let frame: number | ExpressionArt = -1
+  const hit = node.querySelector<HTMLElement>('.yp-hit')
   fallback.style.filter = (actor.person?.fairy && fairyFilter(actor.person.uniform?.hue)) || ''
   sheets.preload(actor)
   return () => {
@@ -26,7 +60,8 @@ function bind(
     const size = spriteSize(actor)
     const left = facing(actor)
     const repainted = paintFigure(actor, room, fallback, redraw)
-    const dressed = !!figureFrame(actor)
+    const figure = figureFrame(actor)
+    const dressed = !!figure
     const pose = sheets.pose(actor)
     const key = [
       !!pose,
@@ -43,6 +78,15 @@ function bind(
       !!actor.partner
     ].join(',')
     const changed = last !== key
+    if (hit && (changed || repainted)) {
+      const clip =
+        figure && fallback.dataset.posture === 'seated' && !actor.visitor && !hit.childElementCount
+          ? seatClip(room, actor, figure.canvas)
+          : ''
+      if (hit.style.clipPath !== clip) {
+        hit.style.clipPath = clip
+      }
+    }
     if (changed) {
       last = key
       const depth = actorDepth(host, room, actor)

@@ -1,11 +1,15 @@
 import { botGroupTurnHasSavedEnd } from '../../../../../shared/bots/bot-group'
+import { deliveryLinks } from '../../../../../shared/yang-delivery-links'
+import type { Delivery } from '../../../../../shared/yang-deliveries'
+import { frozenDelivery } from '../chat/delivery-sources'
 import type { Company } from '../company/roster'
 import type { SessionRow } from '../workshop/history'
-import { managerDecision } from './decision'
+import { acceptsSeatInstall, managerDecision, seatReceiptReport } from './decision'
 import type { WorkOrder, WorkReceipt } from './model'
 import { directQuestion, nativeQuestion } from './repair-approval'
 import { compact } from './reuse-evidence'
-import { identifiedTurn } from './wiring-evidence'
+import { beneficiaryNames } from './seat-replies'
+import { identifiedTurn, peerReadEnvelope, receivedQuestion } from './wiring-evidence'
 
 function samePerson(a: SessionRow, b: SessionRow) {
   return a.turn.botId === b.turn.botId && a.turn.sessionId === b.turn.sessionId
@@ -116,28 +120,99 @@ function reportedOrder(
   )
 }
 
-// Only a real exchange with the currently accepted installer can qualify a
-// supplementary statement. A later role change, failure or refusal ends the chain.
+// Reads may arrive twice, or after other departments have replied to the same manager.
+function exchange(rows: SessionRow[], row: SessionRow) {
+  const { post, turn } = row
+  if (
+    !nativeMail(row) ||
+    post.requester ||
+    !post.answeredBy ||
+    turn.continuedBy ||
+    turn.handedOff?.length
+  ) {
+    return
+  }
+  const peer = rows.findLast(
+    (r) => r.post.sequence < post.sequence && r.turn.botId === post.answeredBy?.id
+  )
+  if (!peer?.turn.answer?.trim()) {
+    return
+  }
+  const from = rows.findLast((r) => samePerson(r, row) && directQuestion(r, peer))
+  return from ? { from, peer } : undefined
+}
+
 export function reuseMail(
   order: WorkOrder,
   company: Company,
   rows: SessionRow[],
-  receipts: WorkReceipt[]
+  receipts: WorkReceipt[],
+  deliveries: readonly Delivery[]
 ) {
   const group = company.groups.find((g) => g.id === order.posted?.groupId)
   if (!group) {
     return receipts
   }
   const result = [...receipts]
+  const scope = {
+    kind: order.target.kind,
+    revision: order.revision,
+    people: [],
+    beneficiary: [...beneficiaryNames(order, company)]
+  }
   let build: SessionRow | undefined
   let last: SessionRow | undefined
   let approval: SessionRow | undefined
   let answered: SessionRow | undefined
+  let original: string | undefined
+  let relay: SessionRow | undefined
   for (const [i, row] of rows.entries()) {
     const receipt = result[i]
     const { turn } = row
+    if (receipt.role === 'production') {
+      const files = deliveryLinks(turn)
+      relay = undefined
+      original =
+        directQuestion(rows[0], row) &&
+        receipt.action === 'deliver' &&
+        receipt.deliveryIds.length === 1 &&
+        files.length === 1 &&
+        frozenDelivery(deliveries, {
+          room: row.room,
+          person: turn.botId,
+          author: turn.botName,
+          operation: turn.operationId,
+          original: files[0].path
+        })?.id === receipt.deliveryIds[0]
+          ? files[0].href
+          : undefined
+    }
     if (receipt.role === 'manager') {
       answered = undefined
+      const mail = exchange(rows, row)
+      if (
+        mail &&
+        noNewOpinion(row) &&
+        !turn.mailed?.length &&
+        peerReadEnvelope(mail.from, rows, row.post, turn)
+      ) {
+        result[i] = { ...receipt, action: 'note' }
+      } else if (mail && identifiedTurn(turn) && !turn.answer && turn.reply) {
+        const repeated = approval && receipt.action === 'approve' && !turn.mailed?.length
+        const update =
+          receipt.action === 'review' && original && seatReceiptReport(turn.reply, scope, original)
+        if (repeated || update) {
+          result[i] = { ...receipt, action: 'note' }
+          if (
+            update &&
+            turn.mailed?.length &&
+            approval === mail.from &&
+            result[rows.indexOf(mail.peer)].role === 'production'
+          ) {
+            relay = row
+          }
+        }
+      }
       if (turn.mailbox && build && last && approval) {
         const peer =
           nativeMail(row) &&
@@ -157,11 +232,12 @@ export function reuseMail(
           }
         }
       }
-      if (turn.mailbox && receipt.action === 'approve' && !answered) {
+      if (turn.mailbox && result[i].action === 'approve' && !answered) {
         result[i] = { ...receipt, action: 'review' }
       }
       if (result[i].action !== 'note') {
         approval = result[i].action === 'approve' ? row : undefined
+        relay = undefined
       }
     }
     if (receipt.role !== 'engineering') {
@@ -169,7 +245,21 @@ export function reuseMail(
     }
     const reading =
       build && answered && approval && samePerson(row, build) && readFrom(row, answered)
-    if (receipt.action === 'build' && turn.mailbox && !reading) {
+    // The answer goes to the manager. A separate public status may still describe pending installation.
+    if (
+      approval &&
+      relay &&
+      original &&
+      nativeMail(row) &&
+      receivedQuestion(relay, row) &&
+      identifiedTurn(turn) &&
+      turn.answer &&
+      acceptsSeatInstall(turn.answer, scope) &&
+      (!turn.reply || seatReceiptReport(turn.reply, scope))
+    ) {
+      result[i] = { ...receipt, action: 'build' }
+      build = row
+    } else if (receipt.action === 'build' && turn.mailbox && !reading) {
       result[i] = { ...receipt, action: 'review' }
       build = undefined
     } else if (receipt.action === 'build' && identifiedTurn(turn)) {

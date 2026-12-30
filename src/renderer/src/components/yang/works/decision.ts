@@ -1,4 +1,5 @@
 import * as rule from './instructions'
+import { seatDetail, seatReport } from './seat-reports'
 
 export { hasDecisionText } from './instructions'
 
@@ -57,7 +58,10 @@ function otherVersion(words: string, scope?: Scope) {
     seat && scope.title ? `${scope.title}布置` : scope.kind === 'tool' && scope.roomTitle
   const room = title || (seat && scope.roomTitle)
   return [...words.matchAll(/第\s*(\d+)\s*版/g)].some((match) => {
-    const prefix = words.slice(0, match.index).trimEnd()
+    const prefix = words
+      .slice(0, match.index)
+      .trimEnd()
+      .replace(/\s+布置$/, '布置')
     const layout = (title && prefix.endsWith(title)) || (room && prefix.endsWith('房间布置'))
     return layout ? match[1] !== scope.layoutVersion : Number(match[1]) !== scope.revision
   })
@@ -83,29 +87,6 @@ export function limitedWiring(answer: string) {
   const words = answer.replace(/[\s*]/g, '')
   return /(?:仅|只)(?:限于?|做|作|允许|批准|同意)?(?:本机|本轮|本次|本地|隔离档|现场)*(?:演练|交接|预演|模拟|说明|核对)|(?:不|未授权|请勿|不得|禁止|不要|暂缓)(?:执行|进行|做)?(?:实际|真实|现场|正式)?(?:工具)?(?:接线|接入|绑定)/.test(
     words
-  )
-}
-
-// These details may follow a decision. They never grant approval or prove a handoff.
-function seatDetail(line: string, scope?: Scope) {
-  if (scope?.kind !== 'seat' || !scope.title) {
-    return false
-  }
-  const text = line.replace(/\s+/g, '')
-  const checked = /^已(?:独立)?(?:核实|核对)工单(?:修订)?第(\d+)版、房间布置第(\d+)版$/.exec(text)
-  const count = /^[一二两三四五六七八九十\d]+人[一二两三四五六七八九十\d]+席$/
-  const target =
-    /^批准仅?(?:为|给)(.{1,40}?)(?:新增|增设|增加)(?:一|1)套可还原的?桌椅$/.exec(text) ??
-    /^(?:最后)?由(.{1,40}?)本人试用后?回传(?:结果)?$/.exec(text)
-  return (
-    (!!target && scope.beneficiary.includes(target[1])) ||
-    (!!checked && Number(checked[1]) === scope.revision && checked[2] === scope.layoutVersion) ||
-    (text.startsWith(scope.title) && count.test(text.slice(scope.title.length))) ||
-    /^(?:无|没有)可借(?:空位|空席)$/.test(text) ||
-    /^已在(?:原|本)群交给?设计部?核对(?:现有|原有)桌椅$/.test(text) ||
-    /^待设计部?确认后依次交给?生产部?、工务部?办理$/.test(text) ||
-    /^(?:本次|本单)?(?:仅限|只限)(?:本机|本地)(?:虚构|虚拟)室内布置$/.test(text) ||
-    text.split('、').every((part) => /^不(?:改动?系统|采购|外发|代人?验收?)$/.test(part))
   )
 }
 
@@ -160,38 +141,48 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
   return 'approve'
 }
 
-// A verified peer follow-up can report a recorded approval without deciding again.
-// Every clause must describe dispatch, the card or the outstanding on-site trial.
-const delivery = /^生产交件(?:已核实并交给?工务(?:总监)?接手|与原生留版已核对一致)$/
-const updates = [
-  delivery,
-  /^(?:当前|目前)?卡在工务间的?原群回执核对(?:环节)?$/,
-  /^(?:但?工务间仍将设计、生产记为待核|尚未登记工务接手回执|(?:因此)?暂未进入现场安装)$/,
-  /^(?:(?:按要求)?保留原单|待有新情况再核|不重复派工)$/
-]
-
-function seatReport([first, ...rest]: string[], scope: Scope) {
-  const recorded = /^(?:原|本)单已(?:正确)?记录施工批准$/.test(first)
+// A report about the state of the receipt card cannot substitute for a decision or a trial.
+export function seatReceiptReport(answer: string, scope: Scope, original?: string) {
+  if (scope.kind !== 'seat') {
+    return false
+  }
+  const words = statement(answer, scope)
+  const link = /^\[([^\]\r\n]+)\]\(([^)\r\n]+)\)\s*/.exec(words)
+  if (original && (!link || link[2] !== original)) {
+    return false
+  }
+  const steps = splitSteps(original && link ? words.slice(link[0].length) : words)
   return scope.beneficiary.some((name) => {
-    const seat = `${name}工位`
-    if (!name || (!recorded && first !== `${seat}已批准施工`)) {
+    if (
+      !name ||
+      (link && ![`${name}工位.json｜原件`, `${name}工位.json｜交付原件`].includes(link[1]))
+    ) {
       return false
     }
-    const trial = (s: string) =>
-      /^现场安装[及与和](.+)本人试用尚?待确认$/.exec(s)?.[1] === name ||
-      /^原[一二两三四五六七八九十\d]+席、通道[及与和](.+)本人试用均未验收$/.exec(s)?.[1] === name
-    const link = `[${seat}.json](`
+    const reports = steps.map((s) => s.replace(/\s+/g, '').replace(`${name}本人试用`, '本人试用'))
+    const sync =
+      /^(?:当前卡在(?:工务间尚未记入我的施工批准|工务单回执同步)|工务单仍卡在施工批准与工务接手回执登记)$/
     return (
-      rest.some((s) => delivery.test(s)) &&
-      rest.some(trial) &&
-      rest.every(
+      reports.some((s) => sync.test(s)) &&
+      reports.every(
         (s) =>
-          trial(s) ||
-          updates.some((pattern) => pattern.test(s)) ||
-          (s.startsWith(link) && !rule.hasDecisionText(s) && rule.handoffStep(s, scope))
+          sync.test(s) ||
+          /^(?:已核验|已核对通过并交工务办理|设计和生产均已入单)$/.test(s) ||
+          /^(?:总经理批准与工务接手)?两栏(?:仍|均)显示待核$/.test(s) ||
+          /^(?:安装及本人试用仍待核实|现场尚未开放安装|本人试用也未能进行)$/.test(s) ||
+          /^(?:尚无安装、原座及通道检查、本人试用记录|本单暂不作竣工验收)$/.test(s)
       )
     )
   })
+}
+
+export function acceptsSeatInstall(answer: string, scope: Scope) {
+  const [first, ...rest] = splitSteps(statement(answer, scope))
+  return (
+    !!first &&
+    crewInstruction(first, 'engineering', [], false, scope) &&
+    (!rest.length || seatReceiptReport(rest.join('。'), scope))
+  )
 }
 
 export function progressOnly(answer: string, scope?: Scope) {

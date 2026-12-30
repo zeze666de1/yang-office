@@ -12,6 +12,8 @@ import {
   latestDecision,
   latestRepair,
   observe,
+  productionOf,
+  workBrief,
   workStage
 } from './dispatch'
 import { workOrder, workTag } from './model'
@@ -368,4 +370,90 @@ describe('working-copy trial after a source delivery', () => {
     expect(canBuild(revoked)).toBe(false)
     expect(canBuild(replay(trial(report, `${transfer}退件。`), office, [source]))).toBe(false)
   })
+})
+
+it('keeps one seat approval through peer reads and separates installer acceptance from installation', () => {
+  const maker = { id: 'maker', name: '生产技术总监' }
+  const staff = [...team, makeTestBot(maker)]
+  const roster = { ...office, bots: staff, people: officeRoster(directory, staff, [group]) }
+  const ticket = workOrder.parse({
+    ...order,
+    intent: 'expand',
+    description: '独立增设一套桌椅',
+    target: {
+      id: 'seat',
+      kind: 'seat',
+      label: '客务部 · 经营与服务总监的工位',
+      roomId: 'dept/ops',
+      botId: user.id,
+      version: '3'
+    },
+    seatReuse: {
+      sourceOrderId: 'old',
+      sourceOrderRevision: 1,
+      sourceRoomId: 'another',
+      sourceLayoutRevision: 2,
+      deskId: 'd',
+      seatId: 's'
+    }
+  })
+  const file = {
+    ...source,
+    person: maker.id,
+    operation: 'op4',
+    author: maker.name,
+    original: 'F:/team/工位.json',
+    filename: '工位.json'
+  }
+  const approve =
+    '批准施工。工单修订第1版、客务部 布置第3版已分别核对，按指定共用摆法为经营与服务总监独立增设一套工位。已在原话题交生产技术总监制作唯一原件。'
+  const send =
+    '[经营与服务总监工位.json｜原件](F:/team/工位.json) 已核对通过并交工务办理，当前卡在工务单回执同步。'
+  const waiting = '工务单仍卡在施工批准与工务接手回执登记，两栏均显示待核，现场尚未开放安装。'
+  const messages = [
+    post(1, manager, { ...silent, reply: approve, mailed: [design.id, maker.id] }),
+    post(2, design, { ...silent, answer: '选用现有桌椅' }),
+    post(3, manager, { reply: null, openerKeepsTurn: true }, design),
+    post(4, maker, { ...silent, answer: '[交付](F:/team/工位.json)' }),
+    post(5, manager, { ...silent, reply: '批准施工。' }, maker),
+    post(6, manager, { ...silent, reply: send, mailed: [works.id] }, maker),
+    post(7, works, { ...silent, answer: '工务已接手工位安装', reply: waiting }),
+    post(8, manager, { reply: null, openerKeepsTurn: true }, works)
+  ]
+  messages[0].text = workBrief(ticket, roster, '客务部')
+  for (const message of messages.slice(1)) {
+    message.id = `mail:${message.turns[0].sessionId}:${message.sequence}`
+  }
+  function assess(input: BotGroupMessage[], original = file.original) {
+    const rows = roomRows({ group, messages: input, replies: [] }, 'room')
+    return { ...ticket, receipts: observe(ticket, roster, rows, [{ ...file, original }]) }
+  }
+  const recorded = assess(messages)
+  expect(latestDecision(recorded)?.operationId).toBe('op1')
+  expect(productionOf(recorded)?.operationId).toBe('op4')
+  expect(workStage(recorded)).toBe('making')
+  expect(productionOf(assess(messages, file.original.replace('team', 'other')))).toBeUndefined()
+  expect(productionOf(assess(messages, file.original.replaceAll('/', '\\')))?.operationId).toBe(
+    'op4'
+  )
+  for (const [i, edit] of [
+    [0, { reply: approve.replace('布置第3版', '布置第2版') }],
+    [0, { reply: approve.replace(user.name, '小叶') }],
+    [0, { reply: '收到。' }],
+    [5, { reply: `${send}撤回批准。` }],
+    [5, { reply: send.replace('team', 'elsewhere') }],
+    [5, { mailed: [design.id] }],
+    [6, { reply: `${waiting}暂缓安装。` }],
+    [6, { outcome: undefined }],
+    [6, { continuedBy: 'op9' }],
+    [6, { openerKeepsTurn: true }],
+    [6, { answer: '工务已接手工位安装。已退回生产返工。' }],
+    [6, { answer: '工务已接手工位安装。但不负责安装。' }],
+    [6, { answer: '工务已接手工位安装。等审批通过再安装。' }],
+    [6, { answer: '尚未接手。' }]
+  ] as const) {
+    const changed = structuredClone(messages)
+    Object.assign(changed[i].turns[0], edit)
+    expect(productionOf(assess(changed))).toBeUndefined()
+  }
 })
