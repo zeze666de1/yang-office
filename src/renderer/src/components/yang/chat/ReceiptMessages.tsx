@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import { BotGroupMessageList } from '@/components/bots/BotGroupMessageList'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import type { BotGroup } from '../../../../../shared/bots/bot-group'
+import { botGroupTurnReplyText, type BotGroup } from '../../../../../shared/bots/bot-group'
 import { useDirectory } from '../company/directory-store'
 import { canReadReceipt, earlierReceipt, receiptIndex } from '../works/receipt-origin'
 import { useReceiptVisit, type ReceiptCopy } from '../works/receipt-visit'
@@ -15,7 +15,7 @@ export function ReceiptMessages({ roster, roomId, ...props }: Props) {
   const [copy, setCopy] = useState<ReceiptCopy>()
   const profile = useAppStoreKey('activeOrcaProfileId')
   const { directory, problem } = useDirectory()
-  const { scrollRef, scrollMessageToTop, messages } = props
+  const { scrollRef, scrollMessageToTop, messages, roomRows } = props
   const current = visit ?? copy
   const key = current?.key
   const here =
@@ -43,8 +43,17 @@ export function ReceiptMessages({ roster, roomId, ...props }: Props) {
       }
       return undefined
     }
-    return watchReceiptTurn(pane, index, visit, scrollMessageToTop)
-  }, [visit, here, index, messages, scrollRef, scrollMessageToTop])
+    // Room history combines reply and answer, but the transcript draws them separately.
+    const turn = messages[index].turns.find((t) => t.operationId === visit.key.operationId)
+    const text = botGroupTurnReplyText(turn?.reply, undefined) || visit.text
+    return watchReceiptTurn(
+      pane,
+      index,
+      { ...visit, text },
+      scrollMessageToTop,
+      roomRows.messageCopyText
+    )
+  }, [visit, here, index, messages, scrollRef, scrollMessageToTop, roomRows])
 
   return (
     <>

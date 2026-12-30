@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+import { renderHook } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   announceNativeChatMessagesChanged,
-  NATIVE_CHAT_MESSAGES_CHANGED_EVENT
+  NATIVE_CHAT_MESSAGES_CHANGED_EVENT,
+  useNativeChatMessageRevealAnswer
 } from '@/components/native-chat/composer/reply/native-chat-reply-context'
 import { watchReceiptTurn } from './receipt-landing'
 
@@ -117,4 +119,78 @@ it('does not reveal a different author, an ambiguous target or a stale visit', (
   expect(visit.cancel).toHaveBeenCalledTimes(1)
   expect(scroll).not.toHaveBeenCalled()
   stop?.()
+})
+
+function receipt() {
+  const { pane, visit, scroll, stop, mount } = setup()
+  stop?.()
+  const turn = mount()
+  const text = '**Ready.**\n\nOriginal file.'
+  const words = new Map<string, string>()
+  const add = (id: string, value: string) => {
+    const row = turn.appendChild(document.createElement('div'))
+    row.dataset.nativeChatMessageId = id
+    row.dataset.nativeChatMessageAuthor = 'agent'
+    const body = row.appendChild(document.createElement('div'))
+    body.dataset.nativeChatFindEntry = id
+    body.textContent = value.replaceAll('**', '')
+    words.set(id, value)
+    return row
+  }
+  const preview = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+  const copy = (id: string) => words.get(id) ?? null
+  const close = watchReceiptTurn(pane, 3, { ...visit, text, preview }, scroll, copy)
+  return { pane, visit, scroll, close, add, turn }
+}
+
+it('follows saved prose to the first original answer after the native journal replaces it', () => {
+  const { pane, visit, scroll, close, add, turn } = receipt()
+  const input = pane.appendChild(document.createElement('textarea'))
+  input.focus()
+  const saved = add('make:reply', '**Ready.**\n\nOriginal file.')
+  announceNativeChatMessagesChanged(pane)
+  announceNativeChatMessagesChanged(pane)
+  expect(scroll.mock.calls).toEqual([[saved]])
+  expect(visit.cancel).not.toHaveBeenCalled()
+  saved.remove()
+  const progress = add('progress', '**Ready.**\n\nChecking the source.')
+  announceNativeChatMessagesChanged(pane)
+  const first = add('journal', '**Ready.**\n\nOriginal file.')
+  add('make:answer', 'Received.')
+  announceNativeChatMessagesChanged(pane)
+  announceNativeChatMessagesChanged(pane)
+  expect(scroll.mock.calls).toEqual([[saved], [first]])
+  expect(turn.contains(progress)).toBe(true)
+  expect(document.activeElement).toBe(input)
+  close?.()
+})
+
+it('leaves a cancelled saved answer alone when its journal arrives', () => {
+  const { pane, visit, scroll, close, add } = receipt()
+  const saved = add('make:answer', '**Ready.**\n\nOriginal file.')
+  announceNativeChatMessagesChanged(pane)
+  visit.valid.mockReturnValue(false)
+  saved.remove()
+  add('journal', '**Ready.**\n\nOriginal file.')
+  announceNativeChatMessagesChanged(pane)
+  expect(scroll.mock.calls).toEqual([[saved]])
+  close?.()
+})
+
+it('uses the native reveal for the answer only, without moving composer focus', () => {
+  const { pane, scroll, close, add } = receipt()
+  const input = pane.appendChild(document.createElement('textarea'))
+  input.focus()
+  const reveal = vi.fn(({ messageId }: { messageId: string }) => messageId)
+  const view = renderHook(() => useNativeChatMessageRevealAnswer({ current: pane }, reveal))
+  add('note', 'Working on it.')
+  const reply = add('first', '**Ready.**\n\nOriginal file.')
+  add('later', 'Received.')
+  announceNativeChatMessagesChanged(pane)
+  expect(reveal).toHaveBeenCalledExactlyOnceWith({ messageId: 'first' }, false)
+  expect(reply.hasAttribute('data-native-chat-reply-landed')).toBe(true)
+  expect(scroll).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(input)
+  close?.()
+  view.unmount()
 })

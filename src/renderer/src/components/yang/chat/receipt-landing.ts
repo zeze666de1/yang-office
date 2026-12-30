@@ -6,15 +6,32 @@ import type { ReceiptTarget } from '../works/receipt-origin'
 
 type Landing = {
   key: ReceiptTarget
+  text?: string | null
+  preview?: () => boolean
   valid: () => boolean
   cancel: () => void
+}
+
+// Progress and final replies can share a heading. Match the entire original message.
+function firstAnswer(turn: HTMLElement, text: string, copy: (id: string) => string | null) {
+  const source = text.trim().replaceAll('\r\n', '\n')
+  const rows = turn.querySelectorAll<HTMLElement>('[data-native-chat-message-author="agent"]')
+  for (const row of rows) {
+    const body = row.querySelector<HTMLElement>('[data-native-chat-find-entry]')
+    const id = body?.dataset.nativeChatFindEntry
+    if (id && body?.textContent?.trim() && copy(id)?.trim().replaceAll('\r\n', '\n') === source) {
+      return { row, id }
+    }
+  }
+  return undefined
 }
 
 export function watchReceiptTurn(
   pane: HTMLElement,
   index: number,
   visit: Landing,
-  scrollMessageToTop: (turn: HTMLElement) => void
+  scrollMessageToTop: (turn: HTMLElement) => void,
+  copy?: (id: string) => string | null
 ) {
   const root = pane.closest('[data-native-chat-root]')
   if (!root || index < 0) {
@@ -39,20 +56,35 @@ export function watchReceiptTurn(
       visit.cancel()
       return
     }
+    const answer = visit.text && copy ? firstAnswer(turn, visit.text, copy) : undefined
+    if (visit.text && !answer) {
+      return
+    }
+    // withBotGroupTurnAnswer supplies a temporary row until the journal takes its place.
+    const saved =
+      answer?.id === `${key.operationId}:answer` || answer?.id === `${key.operationId}:reply`
+    if (saved && visit.preview && !visit.preview()) {
+      return
+    }
     const rows = turn.querySelectorAll<HTMLElement>('[data-native-chat-message-id]')
-    const id = rows.length === 1 && rows[0].dataset.nativeChatMessageId
+    const target = answer?.row ?? turn
+    const id = answer
+      ? target.dataset.nativeChatMessageId
+      : rows.length === 1 && rows[0].dataset.nativeChatMessageId
     const unique =
       id && root.querySelectorAll(`[data-native-chat-message-id="${CSS.escape(id)}"]`).length === 1
-    landed = true
+    landed = !saved
     if (
       !id ||
       !unique ||
       !requestNativeChatMessageReveal(turn, { messageId: id }, { probe: false })
     ) {
-      // Some turns contain several native fragments. Only scroll to the verified parent.
-      scrollMessageToTop(turn)
-      turn.setAttribute('data-native-chat-reply-landed', '')
-      window.setTimeout(() => turn.removeAttribute('data-native-chat-reply-landed'), 1500)
+      scrollMessageToTop(target)
+      target.setAttribute('data-native-chat-reply-landed', '')
+      window.setTimeout(() => target.removeAttribute('data-native-chat-reply-landed'), 1500)
+    }
+    if (saved) {
+      return
     }
     // Let TanStack receive the native scroll before releasing the extra row.
     release = window.requestAnimationFrame(() => {

@@ -72,6 +72,15 @@ it('keeps the same person, chosen reply and close-up while the phone covers the 
     reply: true,
     chat: { person: { id: artist.id, name: '新昵称' } }
   })
+  const renamed = { ...artist, name: '新昵称', trait: '爱张罗' }
+  update({ paused: false, people: [renamed] })
+  expect(room.snapshot().chat?.person?.trait).toBe(renamed.trait)
+  update({ paused: false, people: [{ ...renamed, position: 'director' }] })
+  expect(room.snapshot()).toMatchObject({
+    camera,
+    reply: true,
+    chat: { person: { id: artist.id, position: 'director' } }
+  })
 })
 
 it('never accepts a new request using a previous request from the same employee', () => {

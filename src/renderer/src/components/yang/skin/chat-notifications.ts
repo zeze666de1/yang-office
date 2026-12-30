@@ -12,8 +12,13 @@ function publish() {
 }
 
 export function dismissQuestionToast(id?: string) {
-  if (id && toast.getToasts().some((notice) => notice.id === `yang:q/${id}`)) {
-    toast.dismiss(`yang:q/${id}`)
+  if (!id) {
+    return
+  }
+  for (const notice of toast.getToasts()) {
+    if (notice.id === `yang:q/${id}` || notice.id === `yang:ask/${id}`) {
+      toast.dismiss(notice.id)
+    }
   }
 }
 

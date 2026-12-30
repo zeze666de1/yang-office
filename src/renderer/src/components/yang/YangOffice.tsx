@@ -76,6 +76,7 @@ export default function YangOffice(): React.JSX.Element {
   const fresh = deliveries.filter((r) => r.recorded > seen && !opened.includes(r.id))
   const open = phone !== undefined || lift || studioBusy
   const direct = requests.length + questions.length
+  const question = requests[0]?.kind === 'question' ? requests[0] : questions[0]
   const count = direct + people.filter((p) => p.bubble).length
   const paper = usePaperAlert()
   const badges = count + fresh.length + unread.length + Number(paper)
@@ -279,7 +280,7 @@ export default function YangOffice(): React.JSX.Element {
                 visit={travel}
               />
               {(count > 0 || fresh.length > 0 || issues.length > 0 || paper) && (
-                <RoomMail go={go} request={!open && direct === 1 ? requests[0] : undefined}>
+                <RoomMail go={go} questionId={!open && direct === 1 ? question?.id : undefined}>
                   {direct
                     ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${direct}`
                     : count

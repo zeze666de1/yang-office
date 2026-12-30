@@ -34,7 +34,10 @@ function Notices() {
     const now = new Map<string, number>()
     const show = (label: string, action: string, run: () => void, id: string) => {
       // A narrow window has no room beside the phone. Keep questions above the answer choices.
-      const compact = active === 'office' && id.startsWith('q/') && !hasPhoneNoticeSpace()
+      const compact =
+        active === 'office' &&
+        (id.startsWith('q/') || id.startsWith('ask/')) &&
+        !hasPhoneNoticeSpace()
       toast(label, {
         id: `yang:${id}`,
         ...(compact && {
@@ -95,7 +98,10 @@ function Notices() {
     for (const item of questions) {
       const key = `ask/${item.id}`
       now.set(key, item.at)
-      if (!previous.current.has(key) && (active !== 'office' || front !== `room:${item.room}`)) {
+      if (
+        !previous.current.has(key) &&
+        (active !== 'office' || (front !== `room:${item.room}` && !isQuestionShortcut(item.id)))
+      ) {
         show(
           t('yangOffice.notices.groupQuestion', '{{name}} is waiting for your reply in the group', {
             name: item.name

@@ -211,8 +211,8 @@ export function useWorkshopItems(
       ...kits(plugins ?? []),
       ...wiring(bot, connectors.entries, view, catalog?.servers ?? null)
     ]
-    const enriched = full ? staffSuggestions(entries, rows, bot?.id) : entries
-    const linked = withHistory(enriched, rows, growth.rows ?? [], details.items, bot?.id)
+    const history = withHistory(entries, rows, growth.rows ?? [], details.items, bot?.id)
+    const linked = full ? staffSuggestions(history, rows, bot?.id) : history
     return !catalog || plugins === undefined || view.status === 'loading'
       ? linked.filter((entry) => !entry.retired)
       : linked

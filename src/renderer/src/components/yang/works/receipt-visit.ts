@@ -18,6 +18,7 @@ export type ReceiptCopy = {
 type Visit = ReceiptCopy & {
   valid: () => boolean
   cancel: () => void
+  preview: () => boolean
 }
 
 let pending: Visit | undefined
@@ -75,16 +76,23 @@ export function visitReceipt(
     controller.abort()
     window.dispatchEvent(new Event(changed))
   }
+  // A saved answer is usable even if this session never supplies journal rows.
+  let shown = false
+  const preview = () => {
+    const first = !shown
+    shown = true
+    return first
+  }
   const timer = window.setTimeout(() => {
     cancel()
-    if (valid()) {
+    if (!shown && valid()) {
       toast.info(`当前未定位到原群第 ${key.sequence} 帖，请回工务看完整原文。`)
     }
   }, 6000)
   for (const event of ['pointerdown', 'keydown', 'wheel']) {
     window.addEventListener(event, cancel, { capture: true, signal: controller.signal })
   }
-  pending = { ...copy, valid: () => pending?.cancel === cancel && valid(), cancel }
+  pending = { ...copy, valid: () => pending?.cancel === cancel && valid(), cancel, preview }
   openRoom(room)
   window.dispatchEvent(new Event(changed))
 }
