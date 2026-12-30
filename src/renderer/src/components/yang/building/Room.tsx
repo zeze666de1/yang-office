@@ -317,6 +317,7 @@ function Scene({
         space={layout}
         roomKey={place.key}
         roomId={place.id}
+        returnToDepartment={!!place.parent}
         paused={paused || !!journal}
         quiet={quick}
         people={staff}

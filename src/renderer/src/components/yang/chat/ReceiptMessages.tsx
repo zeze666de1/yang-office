@@ -1,10 +1,16 @@
-import { useEffect, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useState, type ComponentProps } from 'react'
 import { BotGroupMessageList } from '@/components/bots/BotGroupMessageList'
+import { NativeChatAnswerPreviewContext } from '@/components/native-chat/messages/rows/native-chat-bot-answer-context'
+import {
+  nativeChatFindHits,
+  useNativeChatFindQuery
+} from '@/components/native-chat/viewport/find/native-chat-find-query'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { botGroupTurnReplyText, type BotGroup } from '../../../../../shared/bots/bot-group'
 import { useDirectory } from '../company/directory-store'
 import { canReadReceipt, earlierReceipt, receiptIndex } from '../works/receipt-origin'
 import { useReceiptVisit, type ReceiptCopy } from '../works/receipt-visit'
+import { projectAnswerMarkdown } from '../works/receipt-summary'
 import { ReceiptOriginal } from '../works/ReceiptText'
 import { watchReceiptTurn } from './receipt-landing'
 
@@ -12,6 +18,16 @@ type Props = ComponentProps<typeof BotGroupMessageList> & { roster: BotGroup; ro
 
 export function ReceiptMessages({ roster, roomId, ...props }: Props) {
   const visit = useReceiptVisit()
+  const query = useNativeChatFindQuery()
+  const preview = useCallback(
+    (text: string) =>
+      projectAnswerMarkdown(text, (footer, prose) => {
+        // Include a match crossing into the footer, never one wholly in visible prose.
+        const start = Math.max(0, prose.length - query.length + 1)
+        return nativeChatFindHits(`${prose.slice(start)}${footer}`, query)
+      }),
+    [query]
+  )
   const [copy, setCopy] = useState<ReceiptCopy>()
   const profile = useAppStoreKey('activeOrcaProfileId')
   const { directory, problem } = useDirectory()
@@ -57,7 +73,9 @@ export function ReceiptMessages({ roster, roomId, ...props }: Props) {
 
   return (
     <>
-      <BotGroupMessageList {...props} revealIndex={index} />
+      <NativeChatAnswerPreviewContext value={props.findActive ? preview : projectAnswerMarkdown}>
+        <BotGroupMessageList {...props} revealIndex={index} />
+      </NativeChatAnswerPreviewContext>
       {here && !visit && copy?.text && (
         <ReceiptOriginal text={copy.text} title={copy.title} close={() => setCopy(undefined)} />
       )}

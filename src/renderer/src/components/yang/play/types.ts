@@ -49,6 +49,7 @@ export type PlayRoomProps = {
   paused?: boolean
   quiet?: boolean
   rehearsal?: boolean
+  returnToDepartment?: boolean
   onPerson: (id: string) => void
   onBubble: (id: string) => void
   onAction: (id: string) => void

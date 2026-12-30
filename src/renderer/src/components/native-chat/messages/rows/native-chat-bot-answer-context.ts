@@ -6,6 +6,9 @@ import { useNativeChatVisualOwner } from '../../media/visuals/native-chat-visual
  *  turns, whose workspace is the room's home. */
 export const NativeChatBotAnswerContext = createContext(false)
 
+// Only affects rendered prose. Commands, search and receipt matching use the original row.
+export const NativeChatAnswerPreviewContext = createContext<((text: string) => string) | null>(null)
+
 /** Whether agent rows here are a bot's answers: a bot owns the workspace, or a group room says so. */
 export function useNativeChatBotAnswers(): boolean {
   const inBotChat = useNativeChatInBotChat()

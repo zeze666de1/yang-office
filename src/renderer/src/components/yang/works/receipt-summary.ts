@@ -5,12 +5,14 @@ import {
 } from '../../../../../shared/file-access/cross-platform-path'
 import { routeNativeChatHref } from '../../../../../shared/native-chat/file-access/native-chat-href-routing'
 
+const proseSuffix = /([。！？!?])[ \t]*（推理模型[：:][ \t]*[\w.-]+[ \t]*）(?=\s|$)/g
+
 // The original stays searchable. Only join prose across emphasis, not across code or links.
 function paragraphPreview(tokens: Token[]) {
   let result = ''
   let prose = ''
   const flush = () => {
-    result += prose.replace(/([。！？!?])[ \t]*（推理模型[：:][ \t]*[\w.-]+[ \t]*）(?=\s|$)/g, '$1')
+    result += prose.replace(proseSuffix, '$1')
     prose = ''
   }
   for (const token of tokens) {
@@ -25,6 +27,64 @@ function paragraphPreview(tokens: Token[]) {
   }
   flush()
   return result
+}
+
+function previewBlocks(
+  text: string,
+  blocks: Token[],
+  render: (text: string, tokens: Token[]) => string
+) {
+  let summary = text
+  if (blocks.map((block) => block.raw).join('') === text.replaceAll('\r\n', '\n')) {
+    summary = blocks
+      .map((block) =>
+        block.type === 'paragraph' && block.tokens && block.raw.startsWith(block.text)
+          ? render(block.text, block.tokens) + block.raw.slice(block.text.length)
+          : block.raw
+      )
+      .join('')
+    if (text.includes('\r\n')) {
+      const breaks = text.matchAll(/\r?\n/g)
+      summary = summary.replace(/\n/g, () => breaks.next().value?.[0] ?? '\n')
+    }
+  }
+  return summary
+}
+
+// Keep Markdown intact in the project room. Only the last prose token of a paragraph
+// can carry a footer, sometimes immediately after a closing emphasis delimiter.
+export function projectAnswerMarkdown(
+  text: string,
+  reveal?: (footer: string, prose: string) => boolean
+) {
+  if (!text.includes('（推理模型')) {
+    return text
+  }
+  return previewBlocks(text, marked.lexer(text, { silent: true }), (paragraph, tokens) => {
+    const last = tokens.at(-1)
+    if (
+      last?.type !== 'text' ||
+      !last.raw ||
+      !paragraph.endsWith(last.raw) ||
+      tokens.some((token) => token.type === 'html')
+    ) {
+      return paragraph
+    }
+    const previous = tokens.at(-2)
+    const leading =
+      previous?.type === 'strong' && previous.tokens?.every((part) => part.type === 'text')
+        ? previous.text.slice(-1)
+        : ''
+    const tail = leading + last.raw
+    const end = tail.trimEnd().length
+    const clean = tail.replace(proseSuffix, (match: string, stop: string, offset: number) =>
+      offset + match.length === end &&
+      !reveal?.(match.slice(stop.length), paragraphPreview(tokens).trimEnd())
+        ? stop
+        : match
+    )
+    return paragraph.slice(0, -last.raw.length) + clean.slice(leading.length)
+  })
 }
 
 // Display only. Never turn a quoted path, title or basename into an opener.
@@ -48,20 +108,9 @@ export function receiptSummary(text: string) {
       links.set(token.raw, { name, count: (links.get(token.raw)?.count ?? 0) + 1 })
     }
   })
-  let summary = text
-  if (preview && blocks.map((block) => block.raw).join('') === text.replaceAll('\r\n', '\n')) {
-    summary = blocks
-      .map((block) =>
-        block.type === 'paragraph' && block.tokens && block.raw.startsWith(block.text)
-          ? paragraphPreview(block.tokens) + block.raw.slice(block.text.length)
-          : block.raw
-      )
-      .join('')
-    if (text.includes('\r\n')) {
-      const breaks = text.matchAll(/\r?\n/g)
-      summary = summary.replace(/\n/g, () => breaks.next().value?.[0] ?? '\n')
-    }
-  }
+  let summary = preview
+    ? previewBlocks(text, blocks, (_, tokens) => paragraphPreview(tokens))
+    : text
   for (const [raw, { name, count }] of links) {
     // An identical literal in a code example makes replacement ambiguous.
     if (text.split(raw).length === count + 1) {

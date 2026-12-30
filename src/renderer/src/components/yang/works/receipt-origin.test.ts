@@ -12,7 +12,7 @@ import {
   receiptRow,
   receiptTarget
 } from './receipt-origin'
-import { receiptSummary } from './receipt-summary'
+import { projectAnswerMarkdown, receiptSummary } from './receipt-summary'
 
 const posted: WorkAssignment = {
   groupId: 'g',
@@ -180,6 +180,24 @@ describe('work receipt origin', () => {
     )
     const literal = [`> ${approved}`, '', `\`${approved}\``, '', '```', approved, '```'].join('\n')
     expect(receiptSummary(literal)).toBe(literal)
+    expect(projectAnswerMarkdown(original)).toBe(
+      ['**批准施工。**', '', '保留通道！', '', answer].join('\r\n')
+    )
+    expect(projectAnswerMarkdown(literal)).toBe(literal)
+    expect(projectAnswerMarkdown(approved, (footer) => footer === suffix)).toBe(approved)
+    expect(projectAnswerMarkdown(approved, (footer) => footer.includes('批准'))).toBe(
+      '**批准施工。**'
+    )
+    expect(
+      projectAnswerMarkdown(
+        approved,
+        (footer, prose) => prose.endsWith('施工。') && footer === suffix
+      )
+    ).toBe(approved)
+    const quoted = [`“${approved}”`, `${approved} 暂缓施工。`, `[${approved}](./guide.md)`].join(
+      '\n\n'
+    )
+    expect(projectAnswerMarkdown(quoted)).toBe(quoted)
     expect(receiptSummary(`${approved}\r\n\n${approved}`)).toBe('批准施工。\r\n\n批准施工。')
     expect(receiptSummary(`说明${suffix}的含义。\n${approved}`)).toBe(
       `说明${suffix}的含义。\n批准施工。`

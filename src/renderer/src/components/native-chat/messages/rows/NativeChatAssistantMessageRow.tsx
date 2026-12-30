@@ -2,7 +2,10 @@ import { useContext } from 'react'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
-import { useNativeChatBotAnswers } from './native-chat-bot-answer-context'
+import {
+  NativeChatAnswerPreviewContext,
+  useNativeChatBotAnswers
+} from './native-chat-bot-answer-context'
 import { NativeChatBotFindUnfoldedContext } from '../../viewport/find/native-chat-find-query'
 import { nativeChatAgentRowWords } from './native-chat-message-row-words'
 import type { NativeChatMessage } from '../../../../../../shared/native-chat/native-chat-types'
@@ -80,6 +83,11 @@ export function NativeChatAssistantMessageRow({
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
   const inSheet = useContext(NativeChatInSubagentSheet)
+  const preview = useContext(NativeChatAnswerPreviewContext)
+  const display =
+    preview && message.role === 'assistant' && !message.from && !inSheet && !activeTurnIsWorking
+      ? preview(shownWords)
+      : shownWords
   const showControls =
     !isSystem &&
     !inSheet &&
@@ -110,7 +118,7 @@ export function NativeChatAssistantMessageRow({
           rowKey={message.id}
           data-native-chat-find-entry={isSystem ? undefined : message.id}
           savedRevision={message.journalRevision}
-          content={shownWords}
+          content={display}
           variant="document"
           className="text-sm"
           renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}

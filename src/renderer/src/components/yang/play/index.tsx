@@ -173,6 +173,8 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
     transform: `var(--yr-shot, ${view})`
   }
   const lens = chatFoot !== undefined && !calm ? closeUp : { transform: view }
+  const toLift = !data.rehearsal && !data.returnToDepartment
+  const doorLabel = data.rehearsal ? '返回演练起点' : toLift ? '出门' : '出门回部门'
   const hints = marks ? '收起物件名称' : '标出可互动的物件'
   return (
     <>
@@ -297,14 +299,11 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
             <button
               type="button"
               className="yp-door"
-              aria-label={data.rehearsal ? '返回演练起点' : layout.chair ? '出门回部门' : '出门'}
+              aria-label={doorLabel}
               onClick={() => room.exit()}
             >
-              <GameArt
-                name={data.rehearsal || layout.chair ? 'back' : 'lift'}
-                size="clamp(22px, 4.2cqw, 42px)"
-              />
-              <span>{data.rehearsal ? '回起点' : '出门'}</span>
+              <GameArt name={toLift ? 'lift' : 'back'} size="clamp(22px, 4.2cqw, 42px)" />
+              <span>{data.rehearsal ? '回起点' : doorLabel}</span>
             </button>
           </div>
         </div>
