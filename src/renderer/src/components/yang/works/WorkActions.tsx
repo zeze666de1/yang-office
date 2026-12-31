@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useOfficeAssets } from '../assets'
@@ -12,6 +12,7 @@ import { latestDecision, requiresEngineer, workBrief } from './dispatch'
 import { workStatusLabel, type WorkOrder } from './model'
 import { readAssignment, recipients, requireCurrent, sendRequest, type Destination } from './orders'
 import { repairReview } from './receipt-origin'
+import { useReceiptRefresh } from './use-receipt-refresh'
 import { placeMembers, workLocation } from './seating'
 import { visitSite } from './site'
 import {
@@ -140,12 +141,7 @@ export function WorkCard({ company, order, onProject }: Props) {
       await refresh(signal)
     })
   }
-  const load = useEffectEvent(refreshReceipts)
-  useEffect(() => {
-    if (posted?.postId && !unavailable) {
-      load()
-    }
-  }, [posted?.postId, unavailable])
+  useReceiptRefresh(unavailable ? undefined : posted, deliveries, busy, refreshReceipts)
   useEffect(
     () => () => {
       controller.current?.abort()

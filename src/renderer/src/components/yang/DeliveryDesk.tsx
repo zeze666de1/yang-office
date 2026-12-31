@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { useBotGroups } from '@/lib/bot-group-list'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { appStoreActions } from '@/store/actions'
+import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
 import { deliveryTextKind, type DeliveryRequest } from '../../../../shared/yang-deliveries'
 import { updateDesk, useOfficeInbox } from './chat/inbox-store'
 import { TextProof } from './TextProof'
@@ -17,9 +18,11 @@ import { openDeliveryNotice, useDeliveryTitles } from './building/preferences'
 import { ChangeButton, ChangeMenu, type WorkTarget } from './studio'
 
 export default function DeliveryDesk({
+  groupId,
   onProject,
   onPerson
 }: {
+  groupId?: string
   onProject: (id: string) => void
   onPerson: (id: string) => void
 }) {
@@ -27,6 +30,7 @@ export default function DeliveryDesk({
   const groups = useBotGroups().filter((g) => g.hostId === 'local')
   const { deliveries: rows, deskLoaded } = useOfficeInbox()
   const [loaded, setLoaded] = useState(false)
+  const [all, showAll] = useState(false)
   const [filter, setFilter] = useState('')
   const [error, setError] = useState('')
   async function request(action: DeliveryRequest) {
@@ -45,7 +49,11 @@ export default function DeliveryDesk({
   useEffect(() => {
     void request({ action: 'list' })
   }, [])
-  const visible = rows.filter((r) =>
+  const scoped =
+    groupId && !all
+      ? rows.filter((r) => findBotGroupRoom(groups, r.room)?.group.id === groupId)
+      : rows
+  const visible = scoped.filter((r) =>
     [r.filename, r.author, r.original, r.useNote, ...(r.relays?.map((a) => a.author) ?? [])]
       .join(' ')
       .toLowerCase()
@@ -57,8 +65,28 @@ export default function DeliveryDesk({
       <div className="mx-auto max-w-4xl space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <FileCheck2 className="size-5" />
+          {groupId && (
+            <div className="flex items-center gap-1">
+              <Button
+                size="xs"
+                variant={all ? 'ghost' : 'secondary'}
+                aria-pressed={!all}
+                onClick={() => showAll(false)}
+              >
+                本项目
+              </Button>
+              <Button
+                size="xs"
+                variant={all ? 'secondary' : 'ghost'}
+                aria-pressed={all}
+                onClick={() => showAll(true)}
+              >
+                全部
+              </Button>
+            </div>
+          )}
           <b role="status">
-            已收 {rows.length} 份 · 用上了 {rows.filter((r) => r.adopted !== null).length} 份
+            已收 {scoped.length} 份 · 用上了 {scoped.filter((r) => r.adopted !== null).length} 份
           </b>
           <Button
             size="sm"
@@ -87,13 +115,13 @@ export default function DeliveryDesk({
           <p className="rounded-md border border-dashed p-6 text-sm text-muted-foreground">
             {filter
               ? '没找到匹配的文件。'
-              : '还没收件。新交件将自动留版，旧稿可在原群的「本群交件」里手动收取。'}
+              : groupId && !all
+                ? '本项目暂无留版。可切到「全部」查看其他项目。'
+                : '还没收件。新交件将自动留版，旧稿可在原群的「本群交件」里手动收取。'}
           </p>
         )}
         {visible.map((r) => {
-          const group = groups.find(
-            (g) => g.id === r.room || g.threads?.some((t) => t.id === r.room)
-          )
+          const group = findBotGroupRoom(groups, r.room)?.group
           const target: WorkTarget = {
             kind: 'delivery',
             id: r.id,

@@ -53,6 +53,7 @@ export type Destination = {
   desk?: Desk
   personId?: string
   projectId?: string
+  projectFiles?: boolean
   direct?: boolean
   itemId?: string
   entry?: CompanyEntry

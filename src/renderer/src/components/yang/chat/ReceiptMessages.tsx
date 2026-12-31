@@ -17,7 +17,7 @@ import { watchReceiptTurn } from './receipt-landing'
 type Props = ComponentProps<typeof BotGroupMessageList> & { roster: BotGroup; roomId: string }
 
 export function ReceiptMessages({ roster, roomId, ...props }: Props) {
-  const visit = useReceiptVisit()
+  const visit = useReceiptVisit(props.ownerRows)
   const query = useNativeChatFindQuery()
   const preview = useCallback(
     (text: string) =>

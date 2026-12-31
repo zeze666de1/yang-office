@@ -290,6 +290,8 @@ export function WorkReceipts({
         const name = reply?.turn.botName || staffLabel(company, r.botId) || '原同事'
         const title = r.sequence == null ? name : `#${r.sequence} · ${name}`
         const ready = company.state === 'ready' && company.groupsLoaded && !company.problem
+        const readable =
+          profile && origin && group && ready && canReadReceipt(group, company.directory, origin)
         const feedback =
           reply?.turn.outcome === 'success' && reply.answer
             ? '本人反馈'
@@ -317,12 +319,14 @@ export function WorkReceipts({
                   ? feedback
                   : action}
             </p>
-            {reply?.answer && <ReceiptText text={reply.answer} title={title} />}
-            {profile &&
-            origin &&
-            group &&
-            ready &&
-            canReadReceipt(group, company.directory, origin) ? (
+            {reply?.answer && (
+              <ReceiptText
+                text={reply.answer}
+                title={title}
+                source={readable ? { companyId: profile, order, row: reply } : undefined}
+              />
+            )}
+            {readable ? (
               <Button
                 size="xs"
                 type="button"

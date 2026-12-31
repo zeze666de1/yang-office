@@ -1566,6 +1566,14 @@
     "reason": "Yang Office floor map and room desks uses Chinese in game (README.en.md, Enter the office)."
   },
   {
+    "filePath": "src/renderer/src/components/yang/building/stations/editions.tsx",
+    "kind": "jsx-attribute:aria-label",
+    "text": "· 留版",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office floor map and room desks uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
     "filePath": "src/renderer/src/components/yang/building/stations/Materials.tsx",
     "kind": "jsx-text",
     "text": "原话题的版本",
@@ -6905,6 +6913,30 @@
     "filePath": "src/renderer/src/components/yang/DeliveryDesk.tsx",
     "kind": "jsx-text",
     "text": "留版缺失或内容已变，已暂停引用和复用统计。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office delivery desk uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/DeliveryDesk.tsx",
+    "kind": "jsx-text",
+    "text": "本项目",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office delivery desk uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/DeliveryDesk.tsx",
+    "kind": "jsx-text",
+    "text": "全部",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office delivery desk uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/DeliveryDesk.tsx",
+    "kind": "jsx-expression",
+    "text": "本项目暂无留版。可切到「全部」查看其他项目。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office delivery desk uses Chinese in game (README.en.md, Enter the office)."
@@ -14030,6 +14062,22 @@
     "reason": "Yang Office document preview uses Chinese in game (README.en.md, Enter the office)."
   },
   {
+    "filePath": "src/renderer/src/components/yang/TextProof.tsx",
+    "kind": "jsx-attribute:aria-label",
+    "text": "读正文",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office document preview uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/TextProof.tsx",
+    "kind": "jsx-attribute:aria-label",
+    "text": "· 留版",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office document preview uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
     "filePath": "src/renderer/src/components/yang/TextProofReader.tsx",
     "kind": "jsx-text",
     "text": "无法读取该留版。请关闭后定位这一版，核对文件是否完整、编码是否支持及大小是否在 10 MB 内。",
@@ -14904,8 +14952,16 @@
   {
     "filePath": "src/renderer/src/components/yang/works/receipt-visit.ts",
     "kind": "user-visible-call",
-    "text": "帖，请回工务看完整原文。",
+    "text": "帖，",
     "dynamic": true,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/receipt-visit.ts",
+    "kind": "user-visible-call",
+    "text": "当前公司已变化，请重新核对回执。",
+    "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
   },
@@ -14936,7 +14992,7 @@
   {
     "filePath": "src/renderer/src/components/yang/works/ReceiptText.tsx",
     "kind": "jsx-text",
-    "text": "工务核对时的回执原文 · 只读",
+    "text": "工务回执 · 只读",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
@@ -14945,6 +15001,22 @@
     "filePath": "src/renderer/src/components/yang/works/ReceiptText.tsx",
     "kind": "jsx-text",
     "text": "正在打开原文…",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/ReceiptText.tsx",
+    "kind": "jsx-text",
+    "text": "正在核对原回合…",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/ReceiptText.tsx",
+    "kind": "jsx-text",
+    "text": "未能核实完整原文，以下仅为节选。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
@@ -16490,6 +16562,14 @@
     "kind": "jsx-text",
     "text": "撤回第",
     "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/WorkHistory.tsx",
+    "kind": "object-property:title",
+    "text": "原群第",
+    "dynamic": true,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
   },

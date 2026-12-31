@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Room } from './room'
-import { choreograph } from './blocking'
+import { choreograph, tickFrame } from './blocking'
 import { staffCaption } from './staff-caption'
 import { spriteSize, type Actor } from './cast'
 import { distance } from './floor'
@@ -236,6 +236,33 @@ it('reserves the live sofa once, hands over seated and goes back via its approac
   room.tick(10)
   expect(room.people.size).toBe(0)
   expect(props.onBubble).toHaveBeenCalledExactlyOnceWith(visitor.id)
+})
+
+it('walks at sparse frames without skipping the stop or carrying time into a new click', () => {
+  const item: PlayItem = { id: 'draft', label: '排版稿', kind: 'file', stand: [10, 35] }
+  const { room, props, update } = enter({ items: [item] })
+  const start = room.boss.foot
+  room.use(item.id)
+  const first = tickFrame(room, 20, undefined)
+  expect(distance(start, room.boss.foot)).toBeLessThanOrEqual(4.81)
+  const foot = room.boss.foot
+  update({ paused: true })
+  tickFrame(room, 15, first)
+  expect(room.boss.foot).toEqual(foot)
+  update({ paused: false })
+  tickFrame(room, 0, first)
+  for (let n = 0; n < 4 && room.boss.path.length; n++) {
+    tickFrame(room, 1, first)
+  }
+  expect(room.boss.foot).toEqual(room.floor.place([10, 35]))
+  expect(props.onAction).not.toHaveBeenCalled()
+  tickFrame(room, 1, first)
+  tickFrame(room, 1, first)
+  expect(props.onAction).toHaveBeenCalledExactlyOnceWith(item.id)
+  room.walk(start)
+  const back = room.boss.foot
+  tickFrame(room, 1, first)
+  expect(distance(back, room.boss.foot)).toBeLessThanOrEqual(4.81)
 })
 
 it('reroutes a moved object and only opens it on arrival at the new spot', () => {

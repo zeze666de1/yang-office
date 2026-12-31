@@ -2,6 +2,7 @@ import { useIntlLocale } from '@/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { FolderOpen, MessageCircle, Users } from 'lucide-react'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
 import { groupHistory } from '../../../../../shared/yang-company/collaboration'
@@ -11,6 +12,7 @@ import { Teaching, type LessonLinks } from './Teaching'
 import { CrewEvidencePanel } from './CrewEvidencePanel'
 import { ArtProof } from '../art/ArtProof'
 import { updateDesk, useOfficeInbox } from '../chat/inbox-store'
+import { openReceiptRoom } from '../works/receipt-visit'
 import { receiptLabel } from '../chat/room-receipts'
 import type { Experience, Growth, Edition } from './profile'
 
@@ -21,6 +23,7 @@ export function Works({
   initialAll = false,
   ...links
 }: LessonLinks & { card: Growth; initialAll?: boolean }) {
+  const profile = useAppStoreKey('activeOrcaProfileId')
   const locale = useIntlLocale()
   const { onProject, onDelivery } = links
   const [lesson, setLesson] = useState<string>()
@@ -149,7 +152,16 @@ export function Works({
                   className="max-w-full justify-start"
                   size="xs"
                   variant="link"
-                  onClick={() => onProject(file.room)}
+                  onClick={() =>
+                    openReceiptRoom(
+                      profile,
+                      file.room,
+                      onProject,
+                      original?.room === file.room && original.operation === file.operation
+                        ? original
+                        : undefined
+                    )
+                  }
                 >
                   <span className="truncate">{room.name}</span>
                 </Button>

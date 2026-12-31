@@ -1,4 +1,5 @@
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { GameArt } from '../illustration'
 import { chair } from '../space/geometry'
 import { ChangeMenu, openChange, openLayout } from '../studio'
@@ -72,6 +73,10 @@ function trackObjectMenu(down: ReactPointerEvent<HTMLButtonElement>) {
 export function ObjectSpot({ spot, room, active }: { spot: Fixture; room: Room; active: boolean }) {
   const { item, zone, id, label } = spot
   const [x, y, w, h] = zone
+  const clearance = useRef<HTMLSpanElement>(null)
+  const anchor = spot.piece ? room.space?.anchors.get(spot.piece.instanceId) : id
+  const shelf = room.key.startsWith('director-') && anchor === 'files'
+  useKeepFloatingTerminalTriggerClear(clearance, shelf)
   const collection = id === ridingCollection.id
   const src = imagePreview(item?.image)
   const icon = item?.kind === 'art' && !src ? 'file' : item ? icons[item.kind] : 'spark'
@@ -127,6 +132,14 @@ export function ObjectSpot({ spot, room, active }: { spot: Fixture; room: Room; 
       aria-label={collection ? '走近红色杜卡迪 SFV4，看看车和头盔' : label}
       onClick={() => room.use(id)}
     >
+      {/* Include headroom for the crown at the cabinet without enlarging its hit area. */}
+      {shelf && (
+        <span
+          aria-hidden
+          ref={clearance}
+          className="pointer-events-none absolute inset-x-0 -top-1/3 bottom-0"
+        />
+      )}
       {!collection && !spot.piece && (
         <span className="yp-icon" aria-hidden>
           <GameArt name={icon} />

@@ -11,6 +11,14 @@ export type Action =
   | { kind: 'item'; id: string; stand: Foot }
   | { kind: 'handoff'; id: string; record: NonNullable<PlayPerson['handoff']> }
 
+// A throttled window can paint only once per second. Count that time on a continuing
+// action, but never charge a new click for time that passed before it.
+export function tickFrame(room: Room, elapsed: number, previous: Action | undefined) {
+  const action = room.action
+  room.tick(Math.min(elapsed, action && action === previous ? 1 : 0.1))
+  return action
+}
+
 export function stillHere(action: Action, person?: PlayPerson) {
   if (action.kind !== 'handoff') {
     return !!person

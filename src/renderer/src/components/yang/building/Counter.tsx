@@ -51,6 +51,7 @@ export default function Counter({
   if (!desk) {
     return null
   }
+  const fileGroupId = target.projectFiles ? place.projectId : undefined
   const roster = desk === 'ledger' ? company.people : people
   const actor = roster.find((p) => p.id === personId)
   const { groups } = company
@@ -237,7 +238,9 @@ export default function Counter({
               </div>
             </div>
           )}
-          {desk === 'delivery' && <Delivery onProject={group} onPerson={person} />}
+          {desk === 'delivery' && (
+            <Delivery key={fileGroupId} groupId={fileGroupId} onProject={group} onPerson={person} />
+          )}
           {desk === 'gallery' && (
             <Gallery key={itemId ?? projectId} itemId={itemId} projectId={projectId} go={go} />
           )}

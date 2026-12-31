@@ -10,7 +10,8 @@ import {
   originalFiles,
   receiptIndex,
   receiptRow,
-  receiptTarget
+  receiptTarget,
+  repairReplyLabel
 } from './receipt-origin'
 import { projectAnswerMarkdown, receiptSummary } from './receipt-summary'
 
@@ -75,6 +76,16 @@ const file: Delivery = {
 const key = receiptTarget(row)
 
 describe('work receipt origin', () => {
+  it('labels the repair decision without rejecting an approved trial', () => {
+    const reply = { ...row, answer: '批准本版申请，限副本试用和只读核查，不批准施工。' }
+    const r: WorkReceipt = { ...receipt, role: 'manager', action: 'decline' }
+    const item = { r, reply, editions: [] }
+    expect(repairReplyLabel(item, [])).toBe('本帖未批准修复')
+    expect(repairReplyLabel({ ...item, r: { ...r, action: 'approve' } }, [])).toBeUndefined()
+    expect(repairReplyLabel({ ...item, r: { ...r, action: 'review' } }, [])).toBe('已回复')
+    expect(repairReplyLabel({ ...item, r: { ...r, role: 'engineering' } }, [])).toBeUndefined()
+  })
+
   it('rejects archived groups, replaced seats and vanished topics', () => {
     const group = BotGroupSchema.parse({
       id: 'g',

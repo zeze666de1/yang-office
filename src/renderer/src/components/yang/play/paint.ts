@@ -1,4 +1,4 @@
-import { choreograph, facing } from './blocking'
+import { choreograph, facing, tickFrame } from './blocking'
 import { fairyFilter } from '../growth/wardrobe'
 import type { ExpressionArt } from '../expressions'
 import { fallbackArt, flipped, spriteSize, type Actor } from './cast'
@@ -208,6 +208,7 @@ export function animate(host: HTMLDivElement, room: Room) {
   let refresh: (() => boolean)[] = []
   let timer = 0
   let last = 0
+  let previous: Room['action']
 
   function frame() {
     if (controller.signal.aborted) {
@@ -249,7 +250,7 @@ export function animate(host: HTMLDivElement, room: Room) {
     const fast =
       room.action || [...room.people.values()].some((a) => a.path.length || a.visitor === 'knock')
     if (!last || now - last >= (fast ? 31 : 72)) {
-      room.tick(last ? Math.min((now - last) / 1000, 0.1) : 0)
+      previous = tickFrame(room, last ? (now - last) / 1000 : 0, previous)
       last = now
       frame()
     }

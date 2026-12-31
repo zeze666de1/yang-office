@@ -290,8 +290,10 @@ function Scene({
       return go(action, { personId: undefined, projectId: undefined })
     }
     go(action, {
-      personId,
+      // Let the caller choose a contact at an unstaffed interview booth.
+      personId: place.key === 'hr' && id === 'booth' && !place.seats.length ? undefined : personId,
       projectId,
+      projectFiles: id === 'files' && !!site,
       repairSite: action === 'maintenance' ? repairSiteOf(layout, instanceId) : undefined,
       subject: actions.find((a) => a.id === id)?.label
     })

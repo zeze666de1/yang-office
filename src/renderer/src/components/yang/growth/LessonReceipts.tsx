@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useBotGroupTranscript } from '@/components/bots/use-bot-group-transcript'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import type { BotGroupTurn } from '../../../../../shared/bots/bot-group'
 import { createMarkdownFenceTracker } from '../../../../../shared/markdown/markdown-fence-scanner'
 import { stripInlineMarkdown } from '../../../../../shared/markdown/markdown-plain-inline'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
+import { openReceiptRoom } from '../works/receipt-visit'
 import { useOfficeInbox } from '../chat/inbox-store'
 import { deliveryLinks, receiptLabel } from '../chat/room-receipts'
 import { DeliveryUse } from '../DeliveryUse'
@@ -38,6 +40,7 @@ function receiptText(answer: string, turn: BotGroupTurn) {
 }
 
 export function Replies({ seat, row, target, onProject, onDelivery }: Props) {
+  const profile = useAppStoreKey('activeOrcaProfileId')
   const [error, setError] = useState<string | null>(null)
   const { data, loadEarlier } = useBotGroupTranscript(seat.group, seat.threadId, true, setError)
   const { deliveries } = useOfficeInbox()
@@ -64,7 +67,21 @@ export function Replies({ seat, row, target, onProject, onDelivery }: Props) {
             <strong className="mr-auto break-all">
               {event.name} · {receiptLabel(event.turn)}
             </strong>
-            <Button size="xs" variant="link" onClick={() => onProject(seat.roomId)}>
+            <Button
+              size="xs"
+              variant="link"
+              onClick={() =>
+                openReceiptRoom(profile, seat.roomId, onProject, {
+                  person: event.botId,
+                  operation: event.id,
+                  post: {
+                    id: event.postId,
+                    sequence: event.sequence,
+                    sessionId: event.turn.sessionId
+                  }
+                })
+              }
+            >
               回话题
             </Button>
           </div>

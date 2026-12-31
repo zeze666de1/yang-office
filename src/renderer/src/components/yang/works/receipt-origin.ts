@@ -105,6 +105,10 @@ export function repairReplyLabel(
   { r, reply, editions }: ReceiptEntry,
   rows: readonly ReceiptEntry[]
 ) {
+  // A manager can approve a trial in the same reply that declines the repair.
+  if (r.role === 'manager' && r.action === 'decline') {
+    return '本帖未批准修复'
+  }
   if (r.action !== 'review' && r.action !== 'deliver') {
     return
   }

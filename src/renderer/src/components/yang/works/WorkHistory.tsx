@@ -1,9 +1,12 @@
 import { Button } from '@/components/ui/button'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { assetTargetFor, useOfficeAssets } from '../assets'
 import { hint, row } from '../company/elements'
 import type { Company } from '../company/roster'
 import { currentSpace, useSpace } from '../space'
 import { workStatusLabel, type WorkOrder } from './model'
+import { canReadReceipt } from './receipt-origin'
+import { openReceiptRoom, visitReceipt } from './receipt-visit'
 import { placeMembers, workPlaces } from './seating'
 import { findPiece, locateInstalled, visitSite, withdrawSeat } from './site'
 import { installationAt } from './store'
@@ -45,6 +48,7 @@ export function TrialRecord({
 }
 
 export function WorkHistory({ order, company, unavailable, openRoom, run }: Props) {
+  const profile = useAppStoreKey('activeOrcaProfileId')
   const space = useSpace()
   const library = useOfficeAssets()
   const asset = assetTargetFor(order.target)
@@ -73,6 +77,12 @@ export function WorkHistory({ order, company, unavailable, openRoom, run }: Prop
       <summary>以往 {order.history.length} 版</summary>
       {order.history.map((old) => {
         const { revision, posted } = old
+        const key =
+          posted && order.intent === 'repair' && order.target.kind === 'software'
+            ? { ...posted, id: posted.postId }
+            : undefined
+        const group =
+          key && company.groups.find((g) => g.hostId === 'local' && g.id === key.groupId)
         const saved = installationAt(order, revision)
         const seat = saved && locateInstalled(saved, space)
         const here = seat ?? (saved && findPiece(space, order.target))
@@ -108,7 +118,19 @@ export function WorkHistory({ order, company, unavailable, openRoom, run }: Prop
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() => openRoom(posted.threadId ?? posted.groupId)}
+                  onClick={() => {
+                    if (profile && key && group && canReadReceipt(group, company.directory, key)) {
+                      visitReceipt(
+                        order,
+                        { companyId: profile, key, title: `原群第 ${key.sequence} 条`, text: null },
+                        openRoom
+                      )
+                    } else if (key) {
+                      openReceiptRoom(profile, posted.threadId ?? posted.groupId, openRoom)
+                    } else {
+                      openRoom(posted.threadId ?? posted.groupId)
+                    }
+                  }}
                 >
                   原群第 {posted.sequence} 条
                 </Button>

@@ -30,7 +30,12 @@ export function TextProof({ row, onOpen }: { row: Delivery; onOpen?: (row: Deliv
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" size="xs" variant="outline">
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          aria-label={`读正文 ${row.filename} · 留版 ${row.id.slice(-8)}`}
+        >
           <GameArt name="book" size={19} />
           读正文
         </Button>

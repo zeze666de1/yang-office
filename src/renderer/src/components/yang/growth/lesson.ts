@@ -284,7 +284,10 @@ export function lessonReceipts(
       .flatMap((m) =>
         m.turns
           .filter((t) => !t.revoked && t.botId === seat.personId)
-          .map((t) => [t.operationId, { session: t.sessionId, sequence: m.sequence }] as const)
+          .map(
+            (t) =>
+              [t.operationId, { session: t.sessionId, sequence: m.sequence, postId: m.id }] as const
+          )
       )
   )
   return groupHistory(data, seat.group, seat.threadId).flatMap((event) => {
@@ -302,6 +305,6 @@ export function lessonReceipts(
         file.room === seat.roomId &&
         (file.operation === event.id || file.operation.startsWith(`${event.id}#`))
     )
-    return [{ ...event, files, sequence: post.sequence }]
+    return [{ ...event, files, sequence: post.sequence, postId: post.postId }]
   })
 }

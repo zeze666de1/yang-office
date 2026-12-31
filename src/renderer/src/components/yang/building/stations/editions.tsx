@@ -56,7 +56,7 @@ export function Reveal({ row }: { row: Delivery }) {
       size="xs"
       variant="outline"
       disabled={busy}
-      aria-label={`定位留版 ${row.filename} · ${date(row)}`}
+      aria-label={`定位留版 ${row.filename} · ${date(row)} · 留版 ${row.id.slice(-8)}`}
       onClick={async () => {
         wait(true)
         try {
