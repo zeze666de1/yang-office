@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Room } from './room'
 import { choreograph } from './blocking'
+import { staffCaption } from './staff-caption'
 import { spriteSize, type Actor } from './cast'
 import { distance } from './floor'
 import { staffSpeed } from './seat-travel'
@@ -98,6 +99,35 @@ it('never accepts a new request using a previous request from the same employee'
   room.handleBubble(artist.id)
   room.skip()
   expect(props.onBubble).toHaveBeenCalledExactlyOnceWith(artist.id)
+})
+
+it('shows work without consuming the previous file or handing out its replacement', () => {
+  const person: PlayPerson = {
+    ...artist,
+    status: 'working',
+    bubble: '交件 · 清单.md',
+    handoff: { kind: 'delivery', id: 'first' }
+  }
+  const { room, props, update } = enter({ people: [person] })
+  const actor = room.people.get(person.id)!
+  choreograph(room)
+  expect(actor.gesture).toBeDefined()
+  expect(staffCaption(person)).toMatchObject({
+    text: '工作中',
+    delivery: '清单.md',
+    request: false
+  })
+  room.handleBubble(person.id)
+  expect(room.action).toMatchObject({ kind: 'handoff', record: person.handoff })
+  const next: PlayPerson = { ...person, status: 'done', handoff: { kind: 'delivery', id: 'next' } }
+  update({ people: [next] })
+  room.skip()
+  expect(props.onBubble).not.toHaveBeenCalled()
+  expect(staffCaption(next).text).toBe('清单.md')
+  room.handleBubble(person.id)
+  expect(room.action).toMatchObject({ kind: 'handoff', record: next.handoff })
+  room.skip()
+  expect(props.onBubble).toHaveBeenCalledExactlyOnceWith(person.id)
 })
 
 it('waits to walk a visitor out when the phone resolves the delivery', () => {

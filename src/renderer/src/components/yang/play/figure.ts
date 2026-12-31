@@ -10,7 +10,7 @@ import {
 import type { AssetLibrary } from '../assets/types'
 import { stateOf } from '../scene/layout'
 import { actorFigure, actorFrame, type Actor } from './cast'
-import { facing } from './blocking'
+import { facing, working } from './blocking'
 import type { Room } from './room'
 
 type Layer = { canvas: HTMLCanvasElement; key: string; revision: number; refresh: () => void }
@@ -201,8 +201,8 @@ export function paintFigure(actor: Actor, room: Room, node: HTMLElement, redraw:
   const walking = actor.path.length > 0
   const activity = [person.mood, person.activity].join(' ')
   const drawing = /描云边|调色|色卡|画稿/.test(activity)
-  const busy =
-    stateOf(person.status) === 'busy' || drawing || /核账|翻手册|修理|拧螺丝/.test(activity)
+  const atWork = working(actor)
+  const pastime = drawing || /核账|翻手册|修理|拧螺丝/.test(activity)
   const passing = room.action?.kind === 'handoff' && room.hold !== undefined
   const elapsed = room.time - (room.hold ?? room.time)
   const receiving = passing && !actor.person && elapsed >= 0.22
@@ -210,7 +210,7 @@ export function paintFigure(actor: Actor, room: Room, node: HTMLElement, redraw:
     !walking &&
     (visit
       ? visit === 'give'
-      : person.handoff?.kind === 'delivery' || (passing && room.target === id))
+      : (!atWork && person.handoff?.kind === 'delivery') || (passing && room.target === id))
   const seated = visit
     ? visit !== 'rise'
     : !!person.seatId &&
@@ -221,7 +221,8 @@ export function paintFigure(actor: Actor, room: Room, node: HTMLElement, redraw:
   const addressed =
     !walking &&
     (actor.person ? room.target === id && (!!room.chat || room.hold !== undefined) : !!room.chat)
-  const active = busy && !walking && !person.handoff && !actor.visitor && !addressed
+  const active =
+    !addressed && (atWork || (pastime && !walking && !person.handoff && !actor.visitor))
   const start = turns.get(actor)
   // Reduced motion skips the timed mouth shapes, but the current employee
   // still delivers the displayed line rather than listening to themselves.

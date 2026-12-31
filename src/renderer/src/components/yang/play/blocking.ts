@@ -78,8 +78,14 @@ function gesture(elapsed: number, pace = 1) {
   return t < 0 || t >= 1.39 ? undefined : t < 0.45 ? 0 : t < 0.71 ? 1 : 2
 }
 
-function working(a: Actor) {
-  return !a.path.length && !a.visitor && !a.person?.handoff && stateOf(a.person?.status) === 'busy'
+// An available file stays clickable while its author works on the next turn.
+export function working(a: Actor) {
+  return (
+    !a.path.length &&
+    !a.visitor &&
+    a.person?.handoff?.kind !== 'request' &&
+    stateOf(a.person?.status) === 'busy'
+  )
 }
 
 function workTogether(room: Room) {

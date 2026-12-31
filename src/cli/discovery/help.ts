@@ -1,4 +1,8 @@
-import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
+import { DESKTOP_PRODUCT_NAME } from '../../shared/app-lifecycle/identity/app-identity'
+import {
+  resolveInvokedCliCommand,
+  withInvokedCliCommand
+} from '../orchestration/recovery/runtime-compatibility'
 import type { CommandSpec } from './command-spec'
 import {
   findCommandSpec,
@@ -13,6 +17,29 @@ import { ROOT_HELP_TEXT_PRIMARY } from './root-help-text-primary'
 import { ROOT_HELP_TEXT_SECONDARY } from './root-help-text-secondary'
 
 const ROOT_HELP_TEXT = [ROOT_HELP_TEXT_PRIMARY, ROOT_HELP_TEXT_SECONDARY].join('\n')
+
+// Keep code spans, account/service names and literal menu labels as users see them.
+const HELP_LITERALS =
+  /(`[^`\n]*`|Orca (?:account|Cloud|Mobile|on your SSH hosts)\b|Orca['’]s official catalog|Remote Orca Servers|Copy Orca Session ID|(?:Open|Connect) in Orca)/g
+const APP_NAME = /(^|[\s(]|\bnon-)(?:([Aa])n )?Orca(?=$|\s|[.,:;](?:\s|$)|['’]s\b|-managed\b)/g
+
+function helpCopy(text: string): string {
+  if (!text.includes('Orca') || resolveInvokedCliCommand() !== 'yang-office') {
+    return text
+  }
+  return text
+    .split(HELP_LITERALS)
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        return part
+      }
+      return part.replace(APP_NAME, (_, prefix: string, article?: string) => {
+        const lead = article ? `${article} ` : ''
+        return `${prefix}${lead}${DESKTOP_PRODUCT_NAME}`
+      })
+    })
+    .join('')
+}
 
 export function printHelp(specs: CommandSpec[], commandPath: string[] = []): void {
   console.log(formatHelp(specs, commandPath))
@@ -31,14 +58,20 @@ function formatHelp(specs: CommandSpec[], commandPath: string[]): string {
   if (commandPath.length > 0) {
     const { nextSteps } = unknownCommandData(specs, commandPath)
     const recovery = nextSteps.map((step) => `Next step: ${withInvokedCliCommand(step)}`).join('\n')
-    return `Unknown command: ${commandPath.join(' ')}${recovery ? `\n${recovery}` : ''}\n\n${withInvokedCliCommand(ROOT_HELP_TEXT)}`
+    return `Unknown command: ${commandPath.join(' ')}${recovery ? `\n${recovery}` : ''}\n\n${withInvokedCliCommand(helpCopy(ROOT_HELP_TEXT))}`
   }
 
-  return withInvokedCliCommand(ROOT_HELP_TEXT)
+  return withInvokedCliCommand(helpCopy(ROOT_HELP_TEXT))
 }
 
 export function formatCommandHelp(spec: CommandSpec): string {
-  const lines = [`orca ${spec.path.join(' ')}`, '', `Usage: ${spec.usage}`, '', spec.summary]
+  const lines = [
+    `orca ${spec.path.join(' ')}`,
+    '',
+    `Usage: ${helpCopy(spec.usage)}`,
+    '',
+    helpCopy(spec.summary)
+  ]
   const displayedFlags =
     spec.argumentMode === 'passthrough'
       ? []
@@ -49,14 +82,14 @@ export function formatCommandHelp(spec: CommandSpec): string {
   if (displayedFlags.length > 0) {
     lines.push('', 'Options:')
     for (const flag of displayedFlags) {
-      lines.push(`  ${formatCommandFlagHelp(flag, spec.path)}`)
+      lines.push(`  ${helpCopy(formatCommandFlagHelp(flag, spec.path))}`)
     }
   }
 
   if (spec.notes && spec.notes.length > 0) {
     lines.push('', 'Notes:')
     for (const note of spec.notes) {
-      lines.push(`  ${note}`)
+      lines.push(`  ${helpCopy(note)}`)
     }
   }
 
@@ -81,7 +114,9 @@ export function formatGroupHelp(specs: CommandSpec[], groupPath: string[]): stri
   const visible = members.filter((spec) => spec.hidden !== true)
   // A group of only hidden commands was typed by name, so it lists them.
   for (const spec of visible.length > 0 ? visible : members) {
-    lines.push(`  ${spec.path.slice(groupPath.length).join(' ').padEnd(18)} ${spec.summary}`)
+    lines.push(
+      `  ${spec.path.slice(groupPath.length).join(' ').padEnd(18)} ${helpCopy(spec.summary)}`
+    )
   }
   lines.push('', `Run \`orca ${group} <command> --help\` for command-specific usage.`)
   return lines.join('\n')
