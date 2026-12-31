@@ -44,7 +44,7 @@ function sourceCheck() {
     pkg.name === 'yang-office' &&
       pkg.productName === 'Yang Office' &&
       pkg.private === true &&
-      /^\d+\.\d+\.\d+$/.test(version)
+      /^\d+\.\d+\.\d+(?:-rc\.[1-9]\d*)?$/.test(version)
   )
   assert.equal(config.appId, 'com.yanggroup.office')
   assert.deepEqual(

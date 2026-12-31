@@ -14824,7 +14824,7 @@
   {
     "filePath": "src/renderer/src/components/yang/works/ManagerDispatch.tsx",
     "kind": "jsx-expression",
-    "text": "先请总经理决定是否批准。获批后由设计、工务分工，使用部门试用并回报。",
+    "text": "先请总经理决定是否批准。获批后按本单范围分工，具备试用条件后由使用部门回报。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
@@ -15217,6 +15217,14 @@
     "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
     "kind": "jsx-expression",
     "text": "未通过",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
+    "text": "上次复试只验证了当时的程序。同版号换包后，可在这里追加复试结果。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."

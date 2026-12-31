@@ -13,7 +13,7 @@ import { openChange } from '../studio'
 import { TextProof } from '../TextProof'
 import type { SessionRow } from '../workshop/history'
 import { Attachment, SavedVersion } from './Attachment'
-import { originalVersion } from './dispatch'
+import { originalVersion, workScope } from './brief'
 import { orderTitle, staffLabel } from './identity'
 import type { WorkOrder } from './model'
 import { visitSite } from './site'
@@ -104,9 +104,7 @@ export function WorkSummary({
       </div>
       <p className="whitespace-pre-wrap text-sm">{order.description}</p>
       <p className={hint}>
-        {[roomTitle, originalLabel(target), order.scope === 'part' ? '只改这里' : '重做这一件']
-          .filter(Boolean)
-          .join(' · ')}
+        {[roomTitle, originalLabel(target), workScope(order)].filter(Boolean).join(' · ')}
       </p>
       {order.source && (
         <p className={hint}>由{staffLabel(company, order.source.botId) ?? '同事'}提议</p>

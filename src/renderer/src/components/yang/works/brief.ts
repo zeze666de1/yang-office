@@ -19,21 +19,28 @@ export function originalVersion(target: WorkOrder['target']) {
   return target.version.length <= 24 ? `原件版本 ${target.version}` : undefined
 }
 
+export function workScope(order: WorkOrder) {
+  if (order.target.kind === 'software') {
+    return order.scope === 'whole' ? '整件报修' : '局部报修'
+  }
+  return order.scope === 'whole' ? '重做这一件' : '只改这里'
+}
+
 export function workBrief(order: WorkOrder, company: Company, roomTitle?: string) {
   const { target, source, history } = order
   const name = (id?: string) => staffLabel(company, id)
   const who = name(target.botId)
   const change = history.at(-1)
   const wiring = target.kind === 'tool' && !!target.station
-  const separate =
-    wiring ||
-    (target.kind === 'software' &&
-      history.some((h) => h.receipts.some((r) => r.repairScope === 'source')))
+  const softwareRepair = target.kind === 'software' && order.intent === 'repair'
+  const separate = wiring || target.kind === 'software'
   const assignment = requiresEngineer(order)
     ? [
         wiring
           ? '请总经理独立判断本版是否允许现场人员实际接线。确实批准时，先简明说明批准工具接线，再在本话题交接工务。仅演练、仍有条件或不批准时，请说清限制。涉及底层改变请说明影响和还原办法，交老板决定。'
-          : '请总经理先明确决定，例如批准施工、暂不批准或再确认。有前置条件请先确认再批准。分工走原群交接。只有底层改变才请老板决定，并写明影响和还原办法。',
+          : softwareRepair
+            ? '请总经理在原群明确是否批准本版申请、办理范围和分工。有前置条件请先确认再批准。涉及底层改动请说明影响和还原办法，交老板决定。'
+            : '请总经理先明确决定，例如批准施工、暂不批准或再确认。有前置条件请先确认再批准。分工走原群交接。只有底层改变才请老板决定，并写明影响和还原办法。',
         order.intent === 'expand'
           ? [
               `工单修订第 ${order.revision} 版。房间布置版本另列，请分别核对。`,
@@ -47,9 +54,11 @@ export function workBrief(order: WorkOrder, company: Company, roomTitle?: string
             ].join('\n')
           : wiring
             ? '请工务在本话题核对本人、原工具和现有快捷项，明确说明是否接手工具接线。接手与现场操作分开记录。沿用原图与已有动作，换图不重跑。使用部门回原入口另试副本。'
-            : order.intent === 'repair'
-              ? '请工程同事复现原问题，交回可核对的修复、版本和原路径复试结果。尚未安装就注明。'
-              : '请工程同事核实变化、影响和恢复办法，普通改动由总经理安排。'
+            : softwareRepair
+              ? '请工务按本版说明和批复办理。若只需复查或另有人负责修订，用获准的材料核对原入口，不改源码。已有修复先核实，勿重复改动。需修复且已获准时，在工作副本复现并修复。'
+              : order.intent === 'repair'
+                ? '请工程同事复现原问题，交回可核对的修复、版本和原路径复试结果。尚未安装就注明。'
+                : '请工程同事核实变化、影响和恢复办法，普通改动由总经理安排。'
       ]
     : [
         target.kind === 'delivery'
@@ -58,7 +67,7 @@ export function workBrief(order: WorkOrder, company: Company, roomTitle?: string
         '需要改布局、逻辑或接线时先提请总经理批准，不要直接动工。'
       ]
   return [
-    `${workTag(order)} ${order.scope === 'whole' ? '重做这一件' : '只改这里'} · ${target.label}`,
+    `${workTag(order)} ${workScope(order)} · ${target.label}`,
     [who, roomTitle, target.part, originalVersion(target)].filter(Boolean).join(' · '),
     target.instanceId && `指定物件 ${target.instanceId}`,
     target.kind === 'software' &&
@@ -76,7 +85,8 @@ export function workBrief(order: WorkOrder, company: Company, roomTitle?: string
     ...assignment,
     target.kind === 'software' &&
       [
-        '请工程在工作副本复现和修复，按进度交同话题 JSON 原件，用项目目录中的 Markdown 绝对路径链接。请勿贴私聊或凭据。',
+        '请在原话题交回核查依据，已有原件直接引用。未安装或未复试请注明，勿代报通过。质审按本单要求复核。',
+        '仅核查不填修复阶段。实际修复交件才用以下格式。请用项目目录中 JSON 原件的 Markdown 绝对路径链接，勿贴私聊或凭据。',
         JSON.stringify({
           orderId: order.id,
           revision: order.revision,

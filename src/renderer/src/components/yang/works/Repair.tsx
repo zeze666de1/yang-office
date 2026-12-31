@@ -34,6 +34,12 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
   const installed = installation?.kind === 'repair' && installation.revision === order.revision
   const valid = currentRepairProof(order)
   const matches = valid && !!repairEvidence && installedProof(repairEvidence, current)
+  const lastTest = order.repairTests?.at(-1)
+  const recordedPass =
+    lastTest?.passed &&
+    lastTest.deliveryId === repairEvidence?.deliveryId &&
+    lastTest.at === order.checked?.at &&
+    lastTest.note === order.checked?.note
   useEffect(() => {
     let active = true
     void runningBuild().then((build) => {
@@ -195,8 +201,11 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           原路径复试 · {buildLabel(test.running)} · {test.passed ? '通过' : '未通过'} · {test.note}
         </p>
       ))}
-      {installed && matches && !order.checked && (
+      {installed && matches && (!order.checked || recordedPass) && (
         <>
+          {order.checked && (
+            <p className={hint}>上次复试只验证了当时的程序。同版号换包后，可在这里追加复试结果。</p>
+          )}
           <Field label="原路径复试结果">
             <Textarea
               rows={2}

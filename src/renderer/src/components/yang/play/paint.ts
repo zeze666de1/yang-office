@@ -5,7 +5,7 @@ import { fallbackArt, flipped, spriteSize, type Actor } from './cast'
 import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
 import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
-import { placeMail } from './mail-slot'
+import { placeMail, sideLane } from './mail-slot'
 import { pawnLabels } from './labels'
 import { actorDepth } from '../rooms/stage'
 
@@ -158,16 +158,19 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       const left = compass.offsetLeft
       const width = compass.offsetWidth
       const bottom = compass.offsetTop + compass.offsetHeight
-      const row = [...host.querySelectorAll<HTMLElement>('.yp-object')].filter(
+      const pieces = [...host.querySelectorAll<HTMLElement>('.yp-object')]
+      const row = pieces.filter(
         (el) => frame.offsetTop + el.offsetTop < bottom + 3 && el.offsetWidth
       )
       row.sort((a, b) => a.offsetLeft - b.offsetLeft)
       let x = left
+      const director = room.getAttribute('data-room')?.startsWith('director-')
+      const limit = left + width + (director ? 2 : 0)
       const blocked = row.some(
-        (el) =>
-          actions.has(el.dataset.spot ?? '') && frame.offsetLeft + el.offsetLeft < left + width
+        (el) => actions.has(el.dataset.spot ?? '') && frame.offsetLeft + el.offsetLeft < limit
       )
-      if (blocked) {
+      const side = director && blocked ? sideLane(panel, frame, compass, pieces) : ''
+      if (blocked && !side) {
         for (const el of row) {
           const start = frame.offsetLeft + el.offsetLeft
           if (start >= x + width + 2) {
@@ -180,11 +183,11 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       const edge = x + width + 4
       const fits =
         edge <= panel.clientWidth * 0.6 && (!corner?.offsetWidth || edge <= corner.offsetLeft)
-      const shift = x > left && fits ? `${x - left}px` : ''
+      const shift = x > left && fits ? `${x - left}px` : side
       if (compass.style.translate !== shift) {
         compass.style.translate = shift
       }
-      placeMail(panel, frame, compass, row, shift ? edge : left + width + 4)
+      placeMail(panel, frame, compass, row, x > left && fits ? edge : left + width + 4)
     },
     dispose() {
       compass.style.translate = ''

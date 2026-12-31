@@ -166,6 +166,9 @@ const rootPackageVersion = JSON.parse(
   readFileSync(join(__dirname, '..', 'package.json'), 'utf8')
 ).version
 const isWindowsBuild = isWindowsElectronBuilderTarget()
+// resedit misreads a prerelease suffix in fixed file versions. Keep the RC in
+// package metadata and NSIS DisplayVersion, with numeric PE fields even on CI.
+const windowsRc = isWindowsBuild && /^(\d+\.\d+\.\d+)-rc\.[1-9]\d*$/.exec(rootPackageVersion)
 // Local Windows builds retain the patch version in PE metadata, independent of Orca release channels.
 const extraMetadata = isWindowsBuild
   ? { orcaSigningProvider: 'unsigned' }
@@ -334,6 +337,7 @@ const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
 module.exports = {
   appId,
   productName,
+  ...(windowsRc ? { buildVersion: `${windowsRc[1]}.0`, buildNumber: '0' } : {}),
   protocols: [{ name: productName, schemes: ['yang-office'] }],
   ...(process.env.electron_config_cache
     ? { electronDownload: { cache: process.env.electron_config_cache } }

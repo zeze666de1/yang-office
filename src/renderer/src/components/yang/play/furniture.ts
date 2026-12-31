@@ -56,6 +56,7 @@ export function furniture(
     zone: [40, 81, 20, 12]
   }
   const counts = new Map<string, number>()
+  const spacing = 7
   for (const item of items) {
     const desk =
       item.kind === 'tool' && item.anchor?.startsWith('piece/')
@@ -80,7 +81,8 @@ export function furniture(
     const cx = x + w * (stamp ? 0.94 : 0.5)
     // Keep the centre and equipment clear, even when a shortcut follows a narrow desk.
     const cy = desk ? y + h - height / 2 : y + h * (stamp ? 0.08 : 0.5)
-    const dx = offset % 3 === 0 ? (desk || w >= 16 ? w * 0.25 : 0) : (offset % 3 === 1 ? 1 : -1) * 7
+    const dx =
+      offset % 3 === 0 ? (desk || w >= 16 ? w * 0.25 : 0) : (offset % 3 === 1 ? 1 : -1) * spacing
     const dy = Math.floor(offset / 3) * 9
     const zone: Zone = [
       Math.max(1, Math.min(99 - width, cx + dx - width / 2)),
@@ -96,7 +98,61 @@ export function furniture(
       zone: item.zone ?? zone
     })
   }
-  return [...fixtures.values()]
+  const all = [...fixtures.values()]
+  for (const pin of all) {
+    const { item } = pin
+    if (item?.kind !== 'file' || !item.anchor || item.zone) {
+      continue
+    }
+    const host = all.find((s) =>
+      s.piece ? space?.anchors.get(s.piece.instanceId) === item.anchor : s.id === item.anchor
+    )
+    if (!host) {
+      continue
+    }
+    const [x, y, w, h] = pin.zone
+    const [ax, ay, aw, ah] = host.zone
+    const centre = x + w / 2
+    if (Math.abs(ax + aw / 2 - centre) > w / 2 || Math.abs(ay + ah / 2 - y - h / 2) > h / 2) {
+      continue
+    }
+    const side = pin.stand[0] > centre || (pin.stand[0] === centre && centre > 50) ? -1 : 1
+    const parent = host.piece?.parentId && fixtures.get(`piece/${host.piece.parentId}`)
+    const edge = (aw + w) / 2
+    // A stamp sits on the desk. Keep its file on the same surface.
+    const options = parent
+      ? [
+          [x, ay + ah + 1],
+          [x, ay - h - 1]
+        ]
+      : [
+          [x + side * edge, y],
+          [x - side * edge, y],
+          [x + side * spacing, y],
+          [x - side * spacing, y]
+        ]
+    // Leave room for the file count on the right.
+    const [l, t, width, height] = parent ? parent.zone : [1, 2, 97, 96]
+    for (const [left, top] of options) {
+      if (left < l || left + w > l + width || top < t || top + h > t + height) {
+        continue
+      }
+      const blocked = all.some((s) => {
+        if (s === pin || s === host || s === parent) {
+          return false
+        }
+        const [a, b, c, d] = s.zone
+        // Project markers can move right by 120% of their width in ObjectSpot.
+        const right = a + c + (s.item?.kind === 'project' ? c * 1.2 : 0)
+        return left < right && left + w > a && top < b + d && top + h > b
+      })
+      if (!blocked) {
+        pin.zone = [left, top, w, h]
+        break
+      }
+    }
+  }
+  return all
 }
 
 export function imagePreview(source?: string) {

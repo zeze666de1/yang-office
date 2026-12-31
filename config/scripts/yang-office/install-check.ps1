@@ -17,10 +17,34 @@ $otherScheme = "$classes\orca"
 $product = 'Yang Office'
 $desktopLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Yang Office.lnk'
 
+function Test-YangUpgrade([string]$From, [string]$To) {
+    # Get-YangSetup validates both names. Windows PowerShell 5.1 lacks [semver].
+    $old = $From -csplit '-rc\.'
+    $new = $To -csplit '-rc\.'
+    $order = ([version]$old[0]).CompareTo([version]$new[0])
+    if ($order -ne 0) { return $order -lt 0 }
+    if ($old.Length -eq 1) { return $false }
+    if ($new.Length -eq 1) { return $true }
+    # Positive decimal identifiers have no leading zeroes. Avoid integer overflow.
+    if ($old[1].Length -ne $new[1].Length) { return $old[1].Length -lt $new[1].Length }
+    return [string]::CompareOrdinal($old[1], $new[1]) -lt 0
+}
+
+function Test-YangVersionInfo($Info, [string]$Version, [switch]$Setup) {
+    $core = ($Version -csplit '-rc\.')[0]
+    if ($core -ceq $Version) { return $Info.ProductVersion -in @($Version, "$Version.0") }
+    $numeric = "$core.0"
+    $productVersion = if ($Setup) { $Version } else { $numeric }
+    $fixedFile = $Info.FileMajorPart, $Info.FileMinorPart, $Info.FileBuildPart, $Info.FilePrivatePart
+    $fixedProduct = $Info.ProductMajorPart, $Info.ProductMinorPart, $Info.ProductBuildPart, $Info.ProductPrivatePart
+    return $Info.ProductVersion -ceq $productVersion -and $Info.FileVersion -ceq $numeric -and
+        ($fixedFile -join '.') -ceq $numeric -and ($fixedProduct -join '.') -ceq $numeric
+}
+
 function Get-YangSetup([string]$Path, [string]$Hash) {
     $item = Get-Item -LiteralPath $Path
     if ($item.PSIsContainer -or $item.Attributes -band [IO.FileAttributes]::ReparsePoint -or
-        $item.Name -notmatch '^yang-office-(\d+\.\d+\.\d+)-x64-setup\.exe$') {
+        $item.Name -notmatch '^yang-office-([0-9]+\.[0-9]+\.[0-9]+(?-i:-rc\.[1-9][0-9]*)?)-x64-setup\.exe\z') {
         throw 'Expected a regular Yang Office x64 setup file.'
     }
     $version = $Matches[1]
@@ -28,7 +52,7 @@ function Get-YangSetup([string]$Path, [string]$Hash) {
         throw 'Installer checksum mismatch.'
     }
     if ($item.VersionInfo.ProductName -ne $product -or
-        ($item.VersionInfo.ProductVersion -notin @($version, "$version.0"))) {
+        -not (Test-YangVersionInfo $item.VersionInfo $version -Setup)) {
         throw 'Installer metadata mismatch.'
     }
     return [pscustomobject]@{ Path = $item.FullName; Version = $version; SHA256 = $Hash }
@@ -48,8 +72,16 @@ function Test-YangInstallation($Package) {
     $info = (Get-Item -LiteralPath $executable).VersionInfo
     $installed = Get-ItemProperty -LiteralPath $removeKey
     if ($info.ProductName -ne $product -or $installed.DisplayName -ne $product -or
-        $info.ProductVersion -notin @($Package.Version, "$($Package.Version).0") -or
-        $installed.DisplayVersion -ne $Package.Version) { throw 'Installed identity mismatch.' }
+        -not (Test-YangVersionInfo $info $Package.Version) -or
+        $installed.DisplayVersion -cne $Package.Version) { throw 'Installed identity mismatch.' }
+    if ($Package.Version.Contains('-rc.')) {
+        # RC builds with the same core share PE digits. Check the installed CLI metadata too.
+        $metadata = Join-Path $location 'resources\app.asar.unpacked\out\package.json'
+        $cli = Get-Content -LiteralPath $metadata -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cli.version -isnot [string] -or $cli.version -cne $Package.Version) {
+            throw 'Installed RC version mismatch.'
+        }
+    }
     foreach ($key in $scheme, "$classes\YangOffice.Markdown", "$classes\YangOffice.Tabular") {
         $command = (Get-Item -LiteralPath "$key\shell\open\command").GetValue('')
         if ($command -ne ('"' + $executable + '" "%1"')) { throw 'Protocol or document command mismatch.' }
@@ -68,7 +100,7 @@ if ([bool]$PreviousInstaller -ne [bool]$PreviousSha256) { throw 'Supply both pre
 $first = $package
 if ($PreviousInstaller) {
     $first = Get-YangSetup $PreviousInstaller $PreviousSha256
-    if ([version]$first.Version -ge [version]$package.Version) { throw 'Expected an older release.' }
+    if (-not (Test-YangUpgrade $first.Version $package.Version)) { throw 'Expected an older release.' }
 }
 if ($Preflight) { return [pscustomobject]@{ First = $first; Final = $package; Executed = $false } }
 
