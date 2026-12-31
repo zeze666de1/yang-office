@@ -5,6 +5,7 @@ import { fallbackArt, flipped, spriteSize, type Actor } from './cast'
 import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
 import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
+import { placeMail } from './mail-slot'
 import { pawnLabels } from './labels'
 import { actorDepth } from '../rooms/stage'
 
@@ -160,13 +161,14 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       const row = [...host.querySelectorAll<HTMLElement>('.yp-object')].filter(
         (el) => frame.offsetTop + el.offsetTop < bottom + 3 && el.offsetWidth
       )
+      row.sort((a, b) => a.offsetLeft - b.offsetLeft)
       let x = left
       const blocked = row.some(
         (el) =>
           actions.has(el.dataset.spot ?? '') && frame.offsetLeft + el.offsetLeft < left + width
       )
       if (blocked) {
-        for (const el of row.sort((a, b) => a.offsetLeft - b.offsetLeft)) {
+        for (const el of row) {
           const start = frame.offsetLeft + el.offsetLeft
           if (start >= x + width + 2) {
             break
@@ -182,14 +184,13 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       if (compass.style.translate !== shift) {
         compass.style.translate = shift
       }
-      const occupied = shift ? `${edge}px` : ''
-      if (panel.style.getPropertyValue('--yo-compass-edge') !== occupied) {
-        panel.style.setProperty('--yo-compass-edge', occupied)
-      }
+      placeMail(panel, frame, compass, row, shift ? edge : left + width + 4)
     },
     dispose() {
       compass.style.translate = ''
       panel.style.removeProperty('--yo-compass-edge')
+      panel.style.removeProperty('--yo-mail-right')
+      panel.removeAttribute('data-compact-mail')
     }
   }
 }

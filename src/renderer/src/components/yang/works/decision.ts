@@ -1,9 +1,9 @@
 import * as rule from './instructions'
 import { seatCrew, seatDetail, seatReference, seatReport, seatUpdate } from './seat-reports'
+import { seatPlan, type Scope } from './seat-plan'
 
 export { hasDecisionText } from './instructions'
 
-type Scope = rule.Scope
 type Decision = 'decline' | 'escalate' | 'approve' | 'review'
 
 // "试用入座与撤回" names a feature. A separate "撤回批准" still takes precedence.
@@ -126,7 +126,7 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
     const pending = /待定|待核|不明|未知|不详|未定|尚未/.test(decision)
     return rule.changesDecision.test(decision) || pending ? 'review' : 'escalate'
   }
-  const steps = splitSteps(decision)
+  const steps = splitSteps(scope?.survey ? decision.replace(/[：:](?=\s*仅限)/, '，') : decision)
   const index = steps.findIndex((line) => approval(line, scope))
   const before = steps.slice(0, index)
   if (index === -1 || before.some((s) => rule.changesDecision.test(s) || !rule.reason(s))) {
@@ -143,7 +143,7 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
       !rule.clearInstruction(line, scope) &&
       !(delegated && scope?.kind === 'seat' && rule.handoffStep(line, scope))
     ) {
-      return 'review'
+      return index === 0 && scope && seatPlan(steps.slice(1), scope) ? 'approve' : 'review'
     }
   }
   return 'approve'

@@ -204,6 +204,51 @@ describe('work receipt origin', () => {
     )
   })
 
+  it('hides terminal footers on list items and restores the matching original for find', () => {
+    const suffix = ['（推理模型', 'sample-2）'].join('：')
+    const lines = [
+      '- 保留原单。',
+      '- **等待清点。**',
+      '',
+      '1. 未确认！',
+      '2. 核对？',
+      '',
+      '**未出库。**'
+    ]
+    const original = lines.map((line) => line && `${line}${suffix}`).join('\r\n')
+    const clean = lines.join('\r\n')
+    expect(projectAnswerMarkdown(original)).toBe(clean)
+    expect(projectAnswerMarkdown(clean)).toBe(clean)
+    expect(receiptSummary(original)).toBe(clean.replaceAll('**', ''))
+    expect(
+      projectAnswerMarkdown(original, (tag, prose) => tag === suffix && prose.endsWith('清点。'))
+    ).toBe(clean.replace('清点。**', `清点。**${suffix}`))
+    expect(projectAnswerMarkdown(original)).toBe(clean)
+  })
+
+  it('keeps literal examples and mixed line endings intact in a list', () => {
+    const suffix = ['（推理模型', 'sample-2）'].join('：')
+    const sample = `举例。${suffix}`
+    const literal = [
+      `- “${sample}”`,
+      `- 说明${suffix}的含义。`,
+      `- ${sample} 仍须复核。`,
+      `- \`${sample}\``,
+      `- [${sample}](./guide.md)`,
+      `- > ${sample}`,
+      '',
+      `> - ${sample}`,
+      '',
+      '```',
+      `- ${sample}`,
+      '```'
+    ].join('\n')
+    const clean = `- 正文。  \r\n- 继续。\n\n${literal}`
+    const raw = clean.replace('正文。', `正文。${suffix}`).replace('继续。', `继续。${suffix}`)
+    expect(projectAnswerMarkdown(raw)).toBe(clean)
+    expect(receiptSummary(raw)).toBe(clean)
+  })
+
   it('shortens local Markdown for display only and keeps web links and code literal', () => {
     expect(receiptSummary(answer)).toBe('已交件 夏宁工位.json')
     expect(row.answer).toContain(file.original)

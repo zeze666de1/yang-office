@@ -62,6 +62,13 @@ export function seatUpdate(line: string, scope: Scope) {
   return task.split(/[并再及与和、]/).every((part) => step.test(part))
 }
 
+export function preserveDraft(text: string) {
+  return (
+    /^不动项目房(?:[及和]|、不改)[\p{Script=Han}]{0,6}原稿$/u.test(text) &&
+    !rule.hasDecisionText(text.slice(2))
+  )
+}
+
 // Fold only complete inventory or trial clauses for the role that owns that step.
 // A competing instruction still has to pass the ordinary refusal and change checks.
 export function seatCrew(words: string, role: string, scope?: Scope) {
@@ -109,6 +116,10 @@ export function seatCrew(words: string, role: string, scope?: Scope) {
       /^(?:当前)?会话(?:缺少|没有)(?:可用的|楼内|施工命令|页面|可见办公楼窗口|、|或)+$|^暂时?不能(?:现场)?试用$/
     if (
       layout ||
+      (role === 'design' && preserveDraft(line)) ||
+      (role === 'engineering' &&
+        (line === '尚未登记施工批准状态' ||
+          scope.beneficiary.some((n) => line === `${n}尚未绑定${scope.title}固定工位`))) ||
       (role === 'design' && trial && scope.beneficiary.includes(trial[1])) ||
       (role === 'engineering' && access.test(line))
     ) {

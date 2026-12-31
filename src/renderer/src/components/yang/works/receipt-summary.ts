@@ -1,4 +1,4 @@
-import { marked, type Token } from 'marked'
+import { marked, type Token, type Tokens } from 'marked'
 import {
   getRuntimePathBasename,
   isRuntimePathAbsolute
@@ -29,19 +29,47 @@ function paragraphPreview(tokens: Token[]) {
   return result
 }
 
-function previewBlocks(
-  text: string,
-  blocks: Token[],
-  render: (text: string, tokens: Token[]) => string
-) {
+type Preview = (text: string, tokens: Token[]) => string
+
+// Keep the original list markers and whitespace. Only render a terminal prose block
+// that can be located verbatim; never flatten quotes, code or nested containers.
+function listPreview(text: string, entries: Tokens.ListItem[], render: Preview) {
+  const raw = entries.map((item) => item.raw).join('')
+  if (!text.startsWith(raw)) {
+    return text
+  }
+  const items = entries.map((item) => {
+    const body = item.tokens.at(-1)
+    if (
+      (body?.type !== 'text' && body?.type !== 'paragraph') ||
+      !body.tokens ||
+      !body.text.includes('（推理模型') ||
+      !body.text.trimEnd().endsWith('）')
+    ) {
+      return item.raw
+    }
+    const start = item.raw.lastIndexOf(body.text)
+    const end = start + body.text.length
+    if (start === -1 || item.raw.slice(end).trim()) {
+      return item.raw
+    }
+    return item.raw.slice(0, start) + render(body.text, body.tokens) + item.raw.slice(end)
+  })
+  return items.join('') + text.slice(raw.length)
+}
+
+function previewBlocks(text: string, blocks: Token[], render: Preview) {
   let summary = text
   if (blocks.map((block) => block.raw).join('') === text.replaceAll('\r\n', '\n')) {
     summary = blocks
-      .map((block) =>
-        block.type === 'paragraph' && block.tokens && block.raw.startsWith(block.text)
+      .map((block) => {
+        if (block.type === 'list' && block.raw.includes('（推理模型')) {
+          return listPreview(block.raw, block.items, render)
+        }
+        return block.type === 'paragraph' && block.tokens && block.raw.startsWith(block.text)
           ? render(block.text, block.tokens) + block.raw.slice(block.text.length)
           : block.raw
-      )
+      })
       .join('')
     if (text.includes('\r\n')) {
       const breaks = text.matchAll(/\r?\n/g)

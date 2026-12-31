@@ -80,7 +80,16 @@
     display: none;
   }
   .yang-office[data-room^='director/'] .yo-push {
-    max-width: 28%;
+    max-width: min(28%, var(--yo-mail-space));
+  }
+}
+@container office (width < 40rem) {
+  .yang-office[data-room^='director/'] .yo-push {
+    padding-inline: 0.375rem;
+    font-size: var(--text-xs);
+  }
+  .yang-office[data-room^='director/'] .yo-push > .ga-art {
+    display: none;
   }
 }
 @container room-art (width < 46rem) {

@@ -78,6 +78,8 @@ export default function YangOffice(): React.JSX.Element {
   const direct = requests.length + questions.length
   const question = requests[0]?.kind === 'question' ? requests[0] : questions[0]
   const count = direct + people.filter((p) => p.bubble).length
+  const shortcut = !open && direct === 1 ? question?.id : undefined
+  const suffix = direct ? ` 等你回话 · ${direct}` : !count && fresh.length ? ' · 新交付' : ''
   const paper = usePaperAlert()
   const badges = count + fresh.length + unread.length + Number(paper)
   const nameRef = useRef<HTMLButtonElement>(null)
@@ -280,13 +282,13 @@ export default function YangOffice(): React.JSX.Element {
                 visit={travel}
               />
               {(count > 0 || fresh.length > 0 || issues.length > 0 || paper) && (
-                <RoomMail go={go} questionId={!open && direct === 1 ? question?.id : undefined}>
+                <RoomMail go={go} questionId={shortcut} suffix={suffix}>
                   {direct
-                    ? `${requests[0]?.name ?? questions[0]?.name ?? '同事'} 等你回话 · ${direct}`
+                    ? (requests[0]?.name ?? questions[0]?.name)
                     : count
                       ? `岗位事项 · ${count} 位同事`
                       : fresh.length
-                        ? `${fresh[0].filename} · 新交付`
+                        ? fresh[0].filename
                         : (issues[0] ?? '今日发现到了 · 读本机原稿')}
                 </RoomMail>
               )}

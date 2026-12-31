@@ -193,14 +193,20 @@
   color: var(--yang-ink);
 }
 .yo-push {
-  --yo-mail-space: calc(100% - 0.8rem - var(--yo-compass-edge, 0px));
+  --yo-mail-space: calc(100% - var(--yo-mail-right, 0.8rem) - var(--yo-compass-edge, 0px));
   top: 0.85rem;
-  right: 0.8rem;
+  right: var(--yo-mail-right, 0.8rem);
   max-width: min(25rem, 45%, var(--yo-mail-space));
   gap: 0.55rem;
   padding: 0.55rem 0.8rem;
   font-size: var(--text-sm);
   font-weight: 600;
+}
+[data-compact-mail] > .yo-push {
+  top: 2px;
+  height: 28px;
+  gap: 0.3rem;
+  padding: 0 0.45rem;
 }
 .yo-push:hover,
 .yo-alert:hover {

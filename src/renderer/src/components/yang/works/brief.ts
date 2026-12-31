@@ -3,6 +3,8 @@ import { staffLabel } from './identity'
 import { workTag, type WorkOrder } from './model'
 import { buildLabel, screenLabel } from './runtime'
 
+export const seatPriority = '先借闲置座位，没有才增一套'
+
 export function requiresEngineer(order: WorkOrder) {
   return order.intent !== 'make' || order.target.kind === 'tool' || order.target.kind === 'software'
 }
@@ -37,7 +39,7 @@ export function workBrief(order: WorkOrder, company: Company, roomTitle?: string
               `工单修订第 ${order.revision} 版。房间布置版本另列，请分别核对。`,
               order.seatReuse
                 ? '本单指定按共用摆法另设一套，不搬原桌、不占现有空席。请总经理决定，批准后在原话题交接设计、生产、工务。'
-                : '先借闲置座位，没有才增一套。请总经理批准后在原话题交接，由设计、生产、工务办理。',
+                : `${seatPriority}。请总经理批准后在原话题交接，由设计、生产、工务办理。`,
               '请设计核对现有桌椅，确认后回复“选用现有桌椅”。生产核对适配后在原群项目目录写入下面这份 .json 文件，用 Markdown 本机绝对路径链接交件，勿仅粘贴文字。',
               JSON.stringify(deskKit(order)),
               '工务接手后回复“工务已接手工位安装”。现场会核对原同事座位、通道和本人试用。',

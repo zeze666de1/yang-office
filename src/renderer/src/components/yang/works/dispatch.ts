@@ -9,6 +9,7 @@ import { continuationPost, continuationReceipts } from './continuation'
 import { deliverySteers, sameTicket } from './delivery-steers'
 import { directQuestion, repairReceipts } from './repair-approval'
 import { reuseReceipts } from './reuse-approval'
+import { seatSurvey } from './seat-plan'
 import { seatRow } from './reuse-evidence'
 import { beneficiaryNames, confirmedSelection, designCheck, peerUpdate } from './seat-replies'
 import { readPeerAnswer, wiringRoom } from './wiring-evidence'
@@ -184,6 +185,10 @@ export function observe(
       .map((r) => r.turn.botName)
     const scope = {
       people: names,
+      survey:
+        row === root
+          ? seatSurvey(order, root, assigned, (id) => roleOf(company, id) === 'design')
+          : undefined,
       orderId: expand ? order.id : undefined,
       projectDirectory,
       revision: order.revision,
