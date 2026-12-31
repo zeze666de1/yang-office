@@ -23,7 +23,7 @@ export function propOpacity(layer: RoomLayer, room: Room) {
   return other && (blocksView(layer, other) || blocksView(layer, room.boss)) ? 0.18 : 1
 }
 
-// A reachable corner of a mail desk or an easel can cover the visitor’s face.
+// The near edge of a mail desk, easel or globe can cover the visitor’s face.
 // Resolve that short overlap without changing the feet, the seat or the prop.
 export function actorDepth(host: HTMLElement, room: Room, actor: Actor) {
   const y = actor.foot[1]
@@ -35,7 +35,11 @@ export function actorDepth(host: HTMLElement, room: Room, actor: Actor) {
       continue
     }
     const piece = room.space.plan.pieces.find((p) => p.instanceId === layer.id)
-    if (piece?.kindId === 'easel' || (piece?.kindId === 'mail' && piece.parentId)) {
+    if (
+      piece?.kindId === 'easel' ||
+      piece?.kindId === 'globe' ||
+      (piece?.kindId === 'mail' && piece.parentId)
+    ) {
       return layer.depth
     }
   }
