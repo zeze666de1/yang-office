@@ -65,7 +65,9 @@ node $tool restore --source $beforeUpgrade --target $companyPath
 
 ### 首次从 Orca 接手
 
-`$offline` 是已停写的旧应用资料副本，`$homes` 是对应的本机员工目录副本。`$newProfile` 指向尚不存在的新公司目录，`$desktopExe` 是已安装的 Yang Office 主程序。只做升级或恢复时跳过本节。首次迁入前先保留完整冷备和外部交件。私聊及群聊的待发草稿、本机工务草单不会随迁，请另行核对。
+`$offline` 是已停写的旧应用资料副本，`$homes` 是对应的本机员工目录副本。`$newProfile` 指向尚不存在的新公司目录，`$desktopExe` 是已安装的 Yang Office 主程序。
+
+就地升级 Yang Office 或恢复冷备时跳过本节。从 Orca 选择性迁入前，先保留完整冷备和外部交件，另存不会随迁的私聊、群聊待发草稿和本机工务草单。迁入后仍能查到原群帖子和员工工号，但旧的执行会话不会随迁。要接着办未开工的事，请看[如何带到新话题草稿](./yang-office-player.md#在群里交一件事)。
 
 以下示例选择把员工旧信作为本机只读档案一起迁入。**不需要旧信时去掉 `--history`**。需要项目映射、员工记忆或附件核对时，先看下方选项，将所需参数加在同一次 `migrate` 上。
 

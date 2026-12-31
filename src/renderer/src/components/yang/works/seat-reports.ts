@@ -26,15 +26,96 @@ function seatSchedule(line: string, scope: Scope) {
   )
 }
 
+const pending = /^(?:但)?(?:回执|卡片|原单|工务单)(?:目前|仍|还|依然)*(?:显示|标为|记为)待复?核$/
+const limit = /^(?:只|仅)(?:限于?|做|在)?(?:楼内|室内|本楼|本地)的?(?:试摆|演练|试装)$/
+
+// Only peer progress, never a grant. Resolve the recipient before parsing the tasks.
+export function seatUpdate(line: string, scope: Scope) {
+  const text = line.replace(/\s/g, '')
+  if (!scope.orderId || !scope.asked?.length || rule.hasDecisionText(text)) {
+    return false
+  }
+  const trial =
+    /^(?:待|等)?(?:工务|现场|回传|反馈|结果|安装|完成|后|再|安排|由)+(.+?)本人试(?:用|坐)$/.exec(
+      text
+    )
+  if (trial) {
+    return scope.beneficiary.includes(trial[1])
+  }
+  if (
+    pending.test(text) ||
+    /^(?:收件|交件|复核|核验)+后再?(?:转交|交给?)工务(?:安装|施工)$/.test(text)
+  ) {
+    return true
+  }
+  const job = text.replace(/^(?:现已|已)(?:在(?:原|本)群)?(?:转交|交给?|委托|安排|请)/, '')
+  const to = scope.asked.find((name) => name && job.startsWith(name))
+  if (!to || job === text) {
+    return false
+  }
+  const task = scope.beneficiary.reduce(
+    (s, n) => s.replace(`《${n}工位.json》`, '清单'),
+    job.slice(to.length)
+  )
+  const step =
+    /^(?:在原?项目目录)?(?:办理|负责)?(?:(?:核对|复核|检查)适配|(?:制作|生成)清单|安装|施工)$/
+  return task.split(/[并再及与和、]/).every((part) => step.test(part))
+}
+
 // Fold only complete inventory or trial clauses for the role that owns that step.
 // A competing instruction still has to pass the ordinary refusal and change checks.
 export function seatCrew(words: string, role: string, scope?: Scope) {
   if (scope?.kind !== 'seat' || !scope.orderId) {
     return words
   }
-  if (/(?:老板|董事长)(?:同意|决定|批准|确认|拍板)|转达|引用|仅复述|退回|拒接|待批准/.test(words)) {
+  if (
+    /(?:老板|董事长)(?:同意|决定|批准|确认|拍板)|转达|引用|仅复述|退回|退件|拒接|[待未]批准|未获|改由|先[^。！？]+再(?:接手|选用)|(?:批准|同意|确认|复核)后(?:才|再)?(?:接手|选用|施工)/.test(
+      words
+    )
+  ) {
     return ''
   }
+  // Only site observations can be skipped. Never consume the lead choice or commitment.
+  const room = `${scope.title}${scope.roomId}布置第${scope.layoutVersion}版`
+  const kit = `第${scope.revision}版生产件与原单号、${scope.roomId}和`
+  const parts = words.split(/([。！!，,；;\n])/)
+  for (let i = 2; i < parts.length; i += 2) {
+    const line = parts[i].replace(/\s/g, '')
+    if (role === 'design' && /指定.+布置/.test(line)) {
+      const spec = `工单第${scope.revision}版指定${room}`
+      if (line !== `${spec}沿用desk、chair` && line !== `${spec}采用desk、chair`) {
+        return ''
+      }
+      parts[i] = ''
+    }
+    const match = line.replace(/(?:原款|现有|原有|同款)桌椅(?:相符|一致)$/, '')
+    if (
+      line.includes('生产件与原单号') &&
+      (match === line || !scope.beneficiary.some((n) => match === `${n}${kit}`))
+    ) {
+      return ''
+    }
+    const trial = /^(?:闲置数量、)?(.+?)(?:入座|落座)(?:对齐)?[和及]起身(?:无碰撞)?尚未实测$/.exec(
+      line
+    )
+    const layout =
+      /^(?:卡在读取|未取得)第(\d+)版(?:现场)?(?:布局|布置)(?:和动作回放|、核查闲置(?:整套|座位|工位)(?:这一步)?)?$/.exec(
+        line
+      )
+    if (layout && layout[1] !== scope.layoutVersion) {
+      return ''
+    }
+    const access =
+      /^(?:当前)?会话(?:缺少|没有)(?:可用的|楼内|施工命令|页面|可见办公楼窗口|、|或)+$|^暂时?不能(?:现场)?试用$/
+    if (
+      layout ||
+      (role === 'design' && trial && scope.beneficiary.includes(trial[1])) ||
+      (role === 'engineering' && access.test(line))
+    ) {
+      parts[i] = ''
+    }
+  }
+  words = parts.join('')
   if (role === 'design') {
     const missing = /(?:^|[。！!，,；;\n])\s*([^。！!，,；;\n]+?)尚无(?:本厅|本部门)?工位/.exec(
       words
@@ -67,6 +148,10 @@ export function seatReference(line: string, scope: Scope) {
     return
   }
   const text = line.replace(/\s+/g, '')
+  const visit = /^卡在进入第(\d+)版现场核查闲置(?:工位|座位)(?:这一步)?$/.exec(text)
+  if (visit) {
+    return visit[1] === scope.layoutVersion
+  }
   const checked = /^(?:已核对|[@＠](.+?)请接续)工(?:务)?单\x60([^\x60]+)\x60第(\d+)版$/.exec(text)
   if (checked) {
     return (
@@ -90,14 +175,14 @@ export function seatReference(line: string, scope: Scope) {
 }
 
 // These details may follow a decision. They never grant approval or prove a handoff.
-export function seatDetail(line: string, scope?: Scope, delegated = false) {
+export function seatDetail(line: string, scope?: Scope, delegated = false, steps: string[] = []) {
   if (scope?.kind !== 'seat' || !scope.title) {
     return false
   }
   const text = line.replace(/\s+/g, '')
-  if (scope.orderId && scope.handoffs?.length) {
-    const occupied = /^([^、]+)、([^、]+)原座均已占用$/.exec(text)
-    const missing = /^(.+?)(?:尚未分配|尚无)(?:本厅|本部门)?工位$/.exec(text)
+  if (scope.orderId && (scope.handoffs?.length || scope.asked?.length)) {
+    const occupied = /^([^、]+?)[、和与]([^、]+?)的?原(?:座|工位)均已占用$/.exec(text)
+    const missing = /^(.+?)(?:尚未分配|尚无)(?:本厅|本部门|固定)?工位$/.exec(text)
     if (
       (delegated && seatSchedule(line, scope)) ||
       seatReference(line, scope) ||
@@ -105,12 +190,17 @@ export function seatDetail(line: string, scope?: Scope, delegated = false) {
         occupied[1] !== occupied[2] &&
         occupied
           .slice(1)
-          .every((name) => scope.people.includes(name) && !scope.beneficiary.includes(name))) ||
+          .every(
+            (name) =>
+              (scope.people.includes(name) ||
+                (name === occupied[1] && /^(?:主管|总监)$/.test(name))) &&
+              !scope.beneficiary.includes(name)
+          )) ||
       (missing && scope.beneficiary.includes(missing[1])) ||
       /^(?:优先|先)借用?闲置(?:工位|座位)$/.test(text) ||
-      /^(?:确|确认)?无闲置(?:才|再)(?:增设|补)一套同款桌椅$/.test(text) ||
+      /^(?:确|确认)?无闲置(?:才|再)(?:增设?|补)一套(?:同款|原款)桌椅$/.test(text) ||
       (!rule.hasDecisionText(text) &&
-        /^保留(?:[一两二三四五六七八九十\d]+张)?原桌(?:[、及和](?:现有工具|工具|通道|(?:[一两二三四五六七八九十\d]+版[\p{L}]{0,6})?原稿))+$/u.test(
+        /^保留(?:[一两二三四五六七八九十\d]+张)?(?:原桌|原有工位)(?:[、及和与](?:现有工具|工具|通路|通道|(?:[一两二三四五六七八九十\d]+版[\p{L}]{0,6})?原稿))+$/u.test(
           text
         ))
     ) {
@@ -120,6 +210,18 @@ export function seatDetail(line: string, scope?: Scope, delegated = false) {
   // The order and the layout have independent revisions.
   if (scope.asked?.length) {
     const checked = /^工单(?:修订)?第(\d+)版、(.+?)布置第(\d+)版已(?:分别)?核对$/.exec(text)
+    const structural =
+      /^(?:只有|仅)?(?:涉及|发生)底层(?:架构|结构)?(?:变更|改动|改变)(?:才|再)(?:报|请|交)老板(?:决定|拍板)$/
+    if (
+      scope.orderId &&
+      (text === `已核对工单第${scope.revision}版、${scope.title}布置第${scope.layoutVersion}版` ||
+        limit.test(text) ||
+        (structural.test(text) && steps.some((t) => limit.test(t))) ||
+        (!rule.hasDecisionText(text) &&
+          /^不改动?(?:项目房[和及、])?[\p{Script=Han}]{0,6}原稿$/u.test(text)))
+    ) {
+      return true
+    }
     const extra = /^按(?:指定)?共用摆法为(.+?)(?:独立|单独)增设一套工位$/.exec(text)
     if (
       (checked &&
@@ -139,14 +241,16 @@ export function seatDetail(line: string, scope?: Scope, delegated = false) {
   const count = /^[一二两三四五六七八九十\d]+人[一二两三四五六七八九十\d]+席$/
   const target =
     /^批准仅?(?:为|给)(.{1,40}?)(?:新增|增设|增加)(?:一|1)套可还原的?桌椅$/.exec(text) ??
-    /^(?:最后)?由(.{1,40}?)本人试用后?回传(?:结果)?$/.exec(text)
+    /^(?:最后)?由(.{1,40}?)本人试用(?:后|并)?回传(?:结果)?$/.exec(text)
   return (
     (!!target && scope.beneficiary.includes(target[1])) ||
     (!!checked && Number(checked[1]) === scope.revision && checked[2] === scope.layoutVersion) ||
     (text.startsWith(scope.title) && count.test(text.slice(scope.title.length))) ||
     /^(?:无|没有)可借(?:空位|空席)$/.test(text) ||
-    /^已在(?:原|本)群交给?设计部?核对(?:现有|原有)桌椅$/.test(text) ||
-    /^待设计部?确认后依次交给?生产部?、工务部?办理$/.test(text) ||
+    /^已在(?:原|本)群交给?设计部?(?:核对|检查)(?:现有|原有)?桌椅(?:[及与和]动作适配)?$/.test(
+      text
+    ) ||
+    /^(?:待设计部?)?确认后依次交给?生产部?、工务部?办理$/.test(text) ||
     /^(?:本次|本单)?(?:仅限|只限)(?:本机|本地)(?:虚构|虚拟)室内布置$/.test(text) ||
     text.split('、').every((part) => /^不(?:改动?系统|采购|外发|代人?验收?)$/.test(part))
   )
@@ -163,6 +267,23 @@ const updates = [
 ]
 
 export function seatReport([first, ...rest]: string[], scope: Scope) {
+  const info = [first, ...rest].map((s) => s.replace(/\s/g, ''))
+  if (scope.orderId && info.some((s) => pending.test(s))) {
+    const recorded = /^(?:工务?单第\d+版|原单|本单)已(?:批准施工|同意开工)(?:、工务已接手)?$/
+    const missing = /^(?:尚未|未)登记(?:审批|批准)和接手(?:结果|回执)$/
+    return (
+      info.some((s) => recorded.test(s)) &&
+      info.some((s) => missing.test(s)) &&
+      info.every(
+        (s) =>
+          pending.test(s) ||
+          missing.test(s) ||
+          recorded.test(s) ||
+          /^(?:仅有送审回执|未安装、未试用|保留原单等新情况|不重复派[单工])$/.test(s) ||
+          (s.startsWith('卡在进入') && seatReference(s, scope) === true)
+      )
+    )
+  }
   const recorded = /^(?:原|本)单已(?:正确)?记录施工批准$/.test(first)
   return scope.beneficiary.some((name) => {
     const seat = `${name}工位`

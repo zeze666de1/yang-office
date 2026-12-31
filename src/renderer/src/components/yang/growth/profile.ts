@@ -239,7 +239,7 @@ export function growthMap(
       mood = spareHabit(person, spoken, prop)?.[0] ?? '看云发呆'
     }
     const temporary = p.profile.employment === 'temporary'
-    const character = temperament(person, turns, friends, rooms)
+    const character = temperament(person, turns, friends, rooms, files.length)
     let aside =
       current &&
       !prompts.length &&

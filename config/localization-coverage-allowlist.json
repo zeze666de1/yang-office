@@ -9823,15 +9823,23 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/growth/Journal.tsx",
-    "kind": "jsx-expression",
-    "text": "还没有确认用上的版本，先翻翻留版吧。",
+    "kind": "jsx-text",
+    "text": "未采用留版 ·",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
   },
   {
     "filePath": "src/renderer/src/components/yang/growth/Journal.tsx",
-    "kind": "jsx-expression",
+    "kind": "jsx-text",
+    "text": "留版按版本计，可能包含项目原件。只有采用的版本才列为代表作。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/growth/Journal.tsx",
+    "kind": "jsx-text",
     "text": "交回的文件收进成品柜后，这里就有了第一件作品。",
     "dynamic": false,
     "count": 1,

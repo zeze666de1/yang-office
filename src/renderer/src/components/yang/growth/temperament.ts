@@ -39,7 +39,8 @@ export function temperament(
   person: OfficePerson,
   turns: Edition[],
   partners: Partner[],
-  rooms: Experience[]
+  rooms: Experience[],
+  fileCount = 0
 ) {
   if (partners[0]?.rooms.length > 1) {
     return {
@@ -87,7 +88,12 @@ export function temperament(
         evidence: [proof(turns[0])],
         reason: '头一轮作品用上了，往后再看看我的拿手活。'
       }
-    : { trait: voice(person)[0], reason: '刚亮相，等几件作品和老搭档来添故事。' }
+    : {
+        trait: voice(person)[0],
+        reason: fileCount
+          ? `成品柜里有 ${fileCount} 份关联留版，可在「作品」里查看。`
+          : '刚亮相，等几件作品和老搭档来添故事。'
+      }
 }
 
 export function feeling(

@@ -36,6 +36,7 @@ export function Works({
     [deliveries, card.id]
   )
   const documents = all ? card.files : card.adopted
+  const unadopted = card.files.length - card.adopted.length
   const reveal = async (file: Edition) => {
     if (pending) {
       return
@@ -56,9 +57,14 @@ export function Works({
     <section className="space-y-2">
       <CrewEvidencePanel personId={card.id} onDelivery={onDelivery} onProject={onProject} />
       <div className="flex flex-wrap items-center gap-1">
-        <h4 className="mr-auto font-semibold">
-          {all ? '全部留版' : '代表作'} · {documents.length}
-        </h4>
+        <div className="mr-auto flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h4 className="font-semibold">
+            {all ? '全部留版' : '代表作'} · {documents.length}
+          </h4>
+          {unadopted > 0 && (
+            <span className="text-xs text-muted-foreground">未采用留版 · {unadopted}</span>
+          )}
+        </div>
         <Button variant="ghost" size="xs" aria-pressed={all} onClick={() => setAll((v) => !v)}>
           {all ? '只看采用' : '看全部留版'}
         </Button>
@@ -68,11 +74,14 @@ export function Works({
           未能定位这一版。去成品柜核对留版位置。
         </p>
       )}
-      {!documents.length && (
+      {unadopted > 0 && (
         <p className="text-xs text-muted-foreground">
-          {card.files.length
-            ? '还没有确认用上的版本，先翻翻留版吧。'
-            : '交回的文件收进成品柜后，这里就有了第一件作品。'}
+          留版按版本计，可能包含项目原件。只有采用的版本才列为代表作。
+        </p>
+      )}
+      {!card.files.length && (
+        <p className="text-xs text-muted-foreground">
+          交回的文件收进成品柜后，这里就有了第一件作品。
         </p>
       )}
       {documents.map((file) => {

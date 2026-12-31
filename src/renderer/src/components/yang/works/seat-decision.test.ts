@@ -245,3 +245,46 @@ describe('seat work with a separate room baseline', () => {
     }
   })
 })
+
+describe('seat decisions and peer reports in a different room', () => {
+  const work = {
+    ...scope,
+    orderId: 'bench',
+    title: '会客室',
+    roomId: 'dept/lounge',
+    revision: 5,
+    layoutVersion: '2',
+    people: ['明月', '许姐', '苏河'],
+    beneficiary: ['明月'],
+    handoffs: [],
+    asked: ['苏河']
+  }
+  it('keeps a separate scope exclusion distinct from pending permission', () => {
+    const answer = '同意开工。只做室内试摆。明月尚无固定工位，只有发生底层改变才请老板拍板。'
+    const read = (text: string) => managerDecision(text, undefined, work)
+    expect(read(answer)).toBe('approve')
+    expect(read(answer.replace('只做室内试摆。', ''))).toBe('review')
+    expect(read(`${answer}本次也需老板同意。`)).toBe('review')
+    expect(read(`${answer}撤销批准。`)).toBe('decline')
+  })
+  it('requires current mail, trial target and card evidence for progress', () => {
+    const follow = { ...work, peerUpdate: true }
+    const tasks = '交件核验后转交工务施工，已委托苏河在项目目录生成《明月工位.json》并复核适配。'
+    const card = '卡片依然显示待复核，未登记批准和接手结果，工单第5版已同意开工。'
+    expect(progressOnly(tasks, follow)).toBe(true)
+    expect(progressOnly(tasks.replace('明月', '许姐'), follow)).toBe(false)
+    expect(progressOnly(tasks, { ...follow, asked: ['许姐'] })).toBe(false)
+    expect(progressOnly(card, follow)).toBe(true)
+    expect(progressOnly(card, work)).toBe(false)
+    expect(progressOnly(card.replace('第5版', '第4版'), follow)).toBe(false)
+    expect(progressOnly(`${card}暂停办理。`, follow)).toBe(false)
+  })
+  it('distinguishes accepting a job from on-site access', () => {
+    const accept = (s: string) => crewInstruction(s, 'engineering', work.people, false, work)
+    const reply = '我已接手桌椅施工。暂时不能现场试用。会话缺少页面。'
+    expect(accept(reply)).toBe(true)
+    for (const change of ['退件。', '复核后再施工。', '仅为转述。', '尚未接手。', '先暂停。']) {
+      expect(accept(reply + change)).toBe(false)
+    }
+  })
+})

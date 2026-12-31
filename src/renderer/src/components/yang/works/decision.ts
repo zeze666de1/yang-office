@@ -1,5 +1,5 @@
 import * as rule from './instructions'
-import { seatCrew, seatDetail, seatReference, seatReport } from './seat-reports'
+import { seatCrew, seatDetail, seatReference, seatReport, seatUpdate } from './seat-reports'
 
 export { hasDecisionText } from './instructions'
 
@@ -139,7 +139,7 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
     )
     if (
       line !== steps[index] &&
-      !seatDetail(line, scope, delegated) &&
+      !seatDetail(line, scope, delegated, steps) &&
       !rule.clearInstruction(line, scope) &&
       !(delegated && scope?.kind === 'seat' && rule.handoffStep(line, scope))
     ) {
@@ -210,7 +210,7 @@ export function progressOnly(answer: string, scope?: Scope) {
       (scope?.kind === 'seat' &&
         (rule.seatInstruction(line, scope) ||
           rule.handoffStep(line, scope) ||
-          (scope.peerUpdate && rule.seatProgress(line, scope))))
+          (scope.peerUpdate && (rule.seatProgress(line, scope) || seatUpdate(line, scope)))))
   )
 }
 
