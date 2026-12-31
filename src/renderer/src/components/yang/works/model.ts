@@ -97,7 +97,11 @@ const labels = {
 export type WorkStatus = keyof typeof labels
 const statuses = Object.keys(labels).filter((key): key is WorkStatus => Object.hasOwn(labels, key))
 
-export function workStatusLabel(status: WorkStatus) {
+export function workStatusLabel(status: WorkStatus, order?: Pick<WorkOrder, 'intent' | 'target'>) {
+  // A saved review can precede the reply or include a review of existing material.
+  if (status === 'review' && order?.intent === 'repair' && order.target.kind === 'software') {
+    return '修复许可待核'
+  }
   return labels[status]
 }
 

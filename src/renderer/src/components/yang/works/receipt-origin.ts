@@ -77,6 +77,58 @@ export function receiptTarget({ post, turn }: SessionRow): ReceiptTarget {
   return { id, groupId, threadId, sequence, botId, sessionId, operationId }
 }
 
+export function repairReview(
+  order: WorkOrder,
+  decision: WorkReceipt | undefined,
+  evidence: readonly SessionRow[]
+) {
+  if (
+    order.target.kind !== 'software' ||
+    order.status !== 'review' ||
+    decision?.role !== 'manager' ||
+    decision.action !== 'review'
+  ) {
+    return
+  }
+  const row = receiptRow(order, decision, evidence)
+  return row?.turn.outcome === 'success' && row.answer?.trim() ? row : undefined
+}
+
+type ReceiptEntry = {
+  r: WorkReceipt
+  reply: SessionRow | undefined
+  editions: Delivery[]
+}
+
+// Delivery IDs also track relays. Show the original only beside its verified turn.
+export function repairReplyLabel(
+  { r, reply, editions }: ReceiptEntry,
+  rows: readonly ReceiptEntry[]
+) {
+  if (r.action !== 'review' && r.action !== 'deliver') {
+    return
+  }
+  if (!reply?.answer?.trim() || reply.turn.outcome !== 'success') {
+    return r.action === 'deliver' ? '交件待核实' : undefined
+  }
+  const labels = [r.action === 'deliver' && editions.length ? '已交件' : '已回复']
+  if (editions.length) {
+    labels.push(`本帖留版 ${editions.length} 份`)
+  }
+  for (const source of rows) {
+    if (!source.reply || source.reply.post.sequence >= reply.post.sequence) {
+      continue
+    }
+    const count = source.editions.filter((file) =>
+      file.relays?.some((ref) => ref.person === r.botId && ref.operation === r.operationId)
+    ).length
+    if (count) {
+      labels.push(`引用 #${source.reply.post.sequence} 的 ${count} 份留版`)
+    }
+  }
+  return labels.length === 1 && r.action === 'deliver' ? '交件待核实' : labels.join(' · ')
+}
+
 // Distinguish a source older than this page from a conflicting or missing row on this page.
 export function earlierReceipt(messages: readonly BotGroupRoomRow[], key: ReceiptTarget) {
   return (

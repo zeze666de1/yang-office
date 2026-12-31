@@ -100,3 +100,167 @@ export function sideLane(
   }
   return shift
 }
+
+type Zone = { x: number; y: number; w: number; h: number }
+
+// Footplates normally go first. For a single wrapped aside, fit the taller
+// scroll first, then place its owner's name in the remaining gap.
+export function calloutOrder(labels: { el: HTMLElement; speech: boolean; owner: Zone }[]) {
+  labels.sort((a, b) => Number(a.speech) - Number(b.speech))
+  const paired =
+    labels.length === 2 &&
+    labels[0].owner === labels[1].owner &&
+    getComputedStyle(labels[1].el).getPropertyValue('--yp-banter-first') === '1'
+  if (paired) {
+    labels.reverse()
+  }
+  return paired
+}
+
+export function calloutStops(host: HTMLElement, bounds: DOMRect, scale: number) {
+  const stops: Zone[] = []
+  let mail: Zone | undefined
+  const panel = host.closest('.yp-room')?.parentElement
+  const selector = '.yo-compass,.yo-push,.yo-handset,.yp-controls,.yp-envelope'
+  for (const el of panel?.querySelectorAll<HTMLElement>(selector) ?? []) {
+    // The envelope enters at half scale. Use its final box even on the first layout.
+    if (el.classList.contains('yp-envelope') && el.offsetParent) {
+      const r = el.offsetParent.getBoundingClientRect()
+      stops.push({
+        x: r.x - bounds.x + el.offsetLeft * scale - 1,
+        y: r.y - bounds.y + el.offsetTop * scale - 1,
+        w: el.offsetWidth * scale + 2,
+        h: el.offsetHeight * scale + 2
+      })
+    } else {
+      const r = el.getBoundingClientRect()
+      if (r.width && r.height) {
+        const zone = { x: r.x - bounds.x, y: r.y - bounds.y, w: r.width, h: r.height }
+        stops.push(zone)
+        // A piece centred under mail may still be reachable along its edges.
+        if (el.classList.contains('yo-push')) {
+          mail = zone
+        }
+      }
+    }
+  }
+  return { stops, mail }
+}
+
+// Retain the original position unless the overlay covers it. Only accept a gap
+// that keeps the existing interaction centres, other labels and faces clear.
+export function slideCallout(
+  { x, y, w, h }: Zone,
+  offset: [number, number],
+  owner: Zone,
+  bounds: DOMRect,
+  scale: number,
+  used: Zone[],
+  stops: Zone[],
+  paired: boolean
+): [number, number] {
+  const a = x + offset[0] * scale
+  const b = y + offset[1] * scale
+  const touches = (r: Zone) => a < r.x + r.w && b < r.y + r.h && a + w > r.x && b + h > r.y
+  if (!stops.some(touches) && !(paired && used.some(touches))) {
+    return offset
+  }
+  const row = used.concat(stops).sort((l, r) => l.x - r.x)
+  const low = Math.max(2, owner.x - 2 * w)
+  const high = Math.min(bounds.width - w - 2, owner.x + owner.w + w)
+  const rows = new Set([y, b, 2, bounds.height - h - 2])
+  for (const r of row) {
+    rows.add(r.y - h - 1.5)
+    rows.add(r.y + r.h + 1.5)
+  }
+  const edges = [...row, null]
+  let best = Infinity
+  let result = offset
+  for (const v of rows) {
+    if (
+      v < 2 ||
+      v + h > bounds.height - 2 ||
+      v < owner.y - 3 * h - 4 ||
+      v > owner.y + owner.h + 3 * h
+    ) {
+      continue
+    }
+    let left = low
+    for (const r of edges) {
+      if (r && (r.y + r.h + 1 <= v || r.y >= v + h + 1)) {
+        continue
+      }
+      const right = r ? Math.min(high, r.x - w - 1.5) : high
+      if (right >= left) {
+        const u = Math.max(left, Math.min(right, x))
+        const far =
+          u < owner.x - 1.5 * w ||
+          u > owner.x + owner.w + w / 2 ||
+          v < owner.y - 2 * h - 4 ||
+          v > owner.y + owner.h + 2 * h
+        const cost = Math.hypot(u - x, v - y) + (far ? bounds.width + bounds.height : 0)
+        if (cost < best) {
+          best = cost
+          result = [(u - x) / scale, (v - y) / scale]
+        }
+      }
+      if (!r || r.x + r.w + 1.5 > high) {
+        break
+      }
+      left = Math.max(left, r.x + r.w + 1.5)
+    }
+  }
+  return result
+}
+
+function shelfClearance(
+  handset: HTMLElement,
+  frame: HTMLElement,
+  shelf: HTMLElement,
+  pieces: readonly HTMLElement[]
+) {
+  const left = handset.offsetLeft - 2
+  const top = frame.offsetTop + shelf.offsetTop
+  const y = top + shelf.offsetHeight / 2
+  // Measure from the resting position even after a previous resize moved the phone.
+  const rest = handset.offsetTop + (Number.parseInt(handset.style.marginBottom, 10) || 0)
+  const trigger = 36 + 8 // Floating workspace button and its gap above the phone.
+  if (
+    frame.offsetLeft + shelf.offsetLeft + shelf.offsetWidth / 2 < left ||
+    y < rest - trigger - 2
+  ) {
+    return ''
+  }
+
+  // Leave the mail row and nearby objects clear. Keep the whole shelf if possible.
+  let next = Math.max(64, top - handset.offsetHeight - 8)
+  for (const el of pieces) {
+    const at = frame.offsetTop + el.offsetTop + el.offsetHeight / 2
+    if (at < top && frame.offsetLeft + el.offsetLeft + el.offsetWidth / 2 >= left) {
+      next = Math.max(next, Math.ceil(at) + 8)
+    }
+  }
+  return next + handset.offsetHeight <= y - 8 && next < rest ? `${rest - next}px` : ''
+}
+
+export function placeHandset(
+  phone: HTMLElement | null,
+  frame: HTMLElement,
+  pieces: readonly HTMLElement[],
+  anchors: ReadonlyMap<string, string>
+) {
+  if (!phone) {
+    return
+  }
+  // A zoomed renderer can be narrower than the main window's 600 DIP minimum.
+  const shelf =
+    window.innerWidth < 600 &&
+    pieces.find((el) => {
+      const id = el.dataset.spot
+      return id?.startsWith('piece/') && anchors.get(id.slice(6)) === 'files'
+    })
+  const gap = shelf ? shelfClearance(phone, frame, shelf, pieces) : ''
+  if (phone.style.marginBottom !== gap) {
+    phone.style.marginBottom = gap
+  }
+}

@@ -294,7 +294,7 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
             {previous && (
               <div className="ys-history">
                 <b>
-                  第 {previous.revision} 版 · {workStatusLabel(previous.status)}
+                  第 {previous.revision} 版 · {workStatusLabel(previous.status, previous)}
                   {previous.target.version &&
                     previous.target.version !== source.version &&
                     ` · 原版 ${previous.target.version}`}

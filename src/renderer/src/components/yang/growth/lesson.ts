@@ -175,14 +175,19 @@ export function reflection(row: Delivery) {
   ].join('\n')
 }
 
-export function teaching(row: Delivery, seat: Seat, reference: string) {
+export function teaching(row: Delivery, seat: Seat, reference: string, question = '') {
   if (row.person !== seat.personId || row.room !== seat.roomId || !reference.trim()) {
     throw new Error('请回原话题核对本人和留版。')
+  }
+  const extra = question.trim().replaceAll('@', '＠')
+  if (lessonMarker.test(extra)) {
+    throw new Error('补问里已有带教标记，请只填写问题。')
   }
   return [
     `${lessonTag(row, seat)} 这一版${row.adopted == null ? '有留版，采用情况待核' : '已被采用'}。愿意把一招教给新同事吗？`,
     '请你本人独立说明，不转交、不外发。只读下方这份留版，先查原有做法。讲清适用条件、关键步骤、失败过的条件和验证办法。没有可复用的地方也请直说。',
     '另列一段可以分享的通用做法，去掉项目、客户、路径和私人信息，供核实后写回原知识库。只在本话题回复。',
+    ...(extra ? [`补问 · ${extra}`] : []),
     reference
   ].join('\n')
 }

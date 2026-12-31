@@ -1,5 +1,6 @@
 import type { PlayPerson } from './types'
 import type { Actor } from './cast'
+import { calloutOrder, calloutStops, slideCallout } from './mail-slot'
 import { badgeName, badgeNumbers } from '../company/badges'
 
 function original(person: PlayPerson) {
@@ -88,9 +89,9 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         .map((el) => ({ el, owner, speech: !el.classList.contains('yp-name'), ...measure(el) }))
         .filter((label) => label.w && label.h)
     )
-    // Reserve footplates first. Hover text must make room for the names already on screen.
-    labels.sort((a, b) => Number(a.speech) - Number(b.speech))
+    const paired = calloutOrder(labels)
     // A badge can move above its owner onto a wall control when the desk is occupied.
+    const { stops, mail } = calloutStops(host, bounds, scale)
     const centres: Box[] = []
     const reserved: Box[] = []
     let artwork: HTMLElement | undefined
@@ -116,12 +117,11 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         }
       }
       const size = Math.min(8 * scale, w, h)
-      centres.push({
-        x: x + (w - size) / 2,
-        y: y + (h - size) / 2,
-        w: size,
-        h: size
-      })
+      const centre = { x: x + (w - size) / 2, y: y + (h - size) / 2, w: size, h: size }
+      centres.push(centre)
+      if (mail && overlap(centre, mail)) {
+        stops.push({ x, y, w, h })
+      }
       // The edit button needs a wider margin than the labels.
       if (nearby) {
         const inset = el.hasAttribute('data-item') ? 0 : 0.32
@@ -245,6 +245,9 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         if (cost < 1) {
           break
         }
+      }
+      if (!speech || el.classList.contains('yp-speech')) {
+        offset = slideCallout({ x, y, w, h }, offset, owner, bounds, scale, used, stops, paired)
       }
       const [dx, dy] = offset
       const placed = { x: x + dx * scale, y: y + dy * scale, w, h }

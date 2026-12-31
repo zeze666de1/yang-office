@@ -5,7 +5,7 @@ import { fallbackArt, flipped, spriteSize, type Actor } from './cast'
 import type { Room } from './room'
 import { actionSheets, sheetStyle, type ActionSheets } from './performance'
 import { paintFigure, prepareFigures, figureFrame, wingFrame } from './figure'
-import { placeMail, sideLane } from './mail-slot'
+import { placeHandset, placeMail, sideLane } from './mail-slot'
 import { pawnLabels } from './labels'
 import { actorDepth } from '../rooms/stage'
 
@@ -139,19 +139,21 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
     return
   }
   const actions = new Set([...anchors.keys()].map((id) => `piece/${id}`))
+  const director = room.getAttribute('data-room')?.startsWith('director-')
+  const phone = director ? panel.querySelector<HTMLElement>('.yo-handset') : null
   let corner: HTMLElement | null = null
   return {
     observe(observer: ResizeObserver) {
-      observer.observe(room)
-      observer.observe(compass)
       corner = panel.querySelector<HTMLElement>(':scope > :is(.yo-arrival, .yo-empty-room)')
-      if (corner) {
-        observer.observe(corner)
+      for (const control of [room, compass, corner, phone]) {
+        if (control) {
+          observer.observe(control)
+        }
       }
     },
     resize(entries: ResizeObserverEntry[]) {
       if (
-        !entries.some(({ target }) => target === room || target === compass || target === corner)
+        !entries.some(({ target: t }) => t === room || t === compass || t === corner || t === phone)
       ) {
         return
       }
@@ -164,7 +166,6 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       )
       row.sort((a, b) => a.offsetLeft - b.offsetLeft)
       let x = left
-      const director = room.getAttribute('data-room')?.startsWith('director-')
       const limit = left + width + (director ? 2 : 0)
       const blocked = row.some(
         (el) => actions.has(el.dataset.spot ?? '') && frame.offsetLeft + el.offsetLeft < limit
@@ -187,9 +188,11 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
       if (compass.style.translate !== shift) {
         compass.style.translate = shift
       }
+      placeHandset(phone, frame, pieces, anchors)
       placeMail(panel, frame, compass, row, x > left && fits ? edge : left + width + 4)
     },
     dispose() {
+      phone?.style.removeProperty('margin-bottom')
       compass.style.translate = ''
       panel.style.removeProperty('--yo-compass-edge')
       panel.style.removeProperty('--yo-mail-right')

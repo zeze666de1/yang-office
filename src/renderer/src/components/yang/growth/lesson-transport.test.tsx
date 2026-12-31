@@ -25,7 +25,7 @@ import { officeRouting } from '../chat/room-routing'
 import { updateDesk } from '../chat/inbox-store'
 import { getKnowledgeContext } from '../knowledge/context'
 import { header } from '../../../../../shared/yang-knowledge/context'
-import { lessonTag, pendingTag, practice, roomsFor } from './lesson'
+import { lessonOrder, lessonTag, pendingTag, practice, roomsFor, teaching } from './lesson'
 import { lessonOrigin, rememberLesson } from './lesson-origin'
 import { lessonRouting } from './lesson-routing'
 import type { BotGroup } from '../../../../../shared/bots/bot-group'
@@ -90,6 +90,23 @@ afterEach(() => {
   clearNativeChatComposerDraftsForTests()
   useAppStore.setState({ activeOrcaProfileId })
   vi.clearAllMocks()
+})
+
+it('keeps a follow-up on the original teaching request without inviting another colleague', () => {
+  const room = { ...home, members: [...home.members, ...group.members] }
+  const directory = currentDirectory()
+  const seat = roomsFor([room], directory, teacher.id)[0]
+  const original = teaching(row, seat, row.fileReference)
+  expect(teaching(row, seat, row.fileReference, '   ')).toBe(original)
+  const body = teaching(row, seat, row.fileReference, ' @同事 退回的要扣掉吗？ ')
+  const office = { state: 'ready', directory, bots: [teacher, bot], problem: undefined }
+  const draft = lessonOrder(office, seat, body)
+  expect(draft.expectedLeadId).toBe(teacher.id)
+  expect(draft.project.brief.match(/@/g)).toHaveLength(1)
+  expect(draft.project.brief).toContain(lessonTag(row, seat))
+  expect(draft.project.brief).toContain('＠同事 退回的要扣掉吗？')
+  expect(draft.project.brief.endsWith(row.fileReference)).toBe(true)
+  expect(() => teaching(row, seat, row.fileReference, pendingTag(row, seat))).toThrow()
 })
 
 async function fixture(office = false) {

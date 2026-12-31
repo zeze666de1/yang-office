@@ -225,7 +225,11 @@ export function Maintenance({
             ['-', '新报修或安排工位'],
             ...orders.map((item): [string, string, string] => [
               item.id,
-              [orderTitle(item, company), `第 ${item.revision} 版`, workStatusLabel(item.status)]
+              [
+                orderTitle(item, company),
+                `第 ${item.revision} 版`,
+                workStatusLabel(item.status, item)
+              ]
                 .filter(Boolean)
                 .join(' · '),
               ellipsizeCodeUnits(item.description.trim().split('\n').at(-1) ?? '', 60)

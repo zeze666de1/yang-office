@@ -10607,8 +10607,24 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/growth/Teaching.tsx",
+    "kind": "jsx-attribute:aria-label",
+    "text": "原群补问",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/growth/Teaching.tsx",
     "kind": "jsx-attribute:placeholder",
-    "text": "新项目试什么？可以留到群里再补",
+    "text": "新项目试什么？请在生成草稿前补充",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/growth/Teaching.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "原群补问（选填）",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
@@ -10800,7 +10816,7 @@
   {
     "filePath": "src/renderer/src/components/yang/growth/Teaching.tsx",
     "kind": "jsx-text",
-    "text": "偏好只和本人聊。讲做法时会在原话题引用这份留版，先问本人愿不愿意教。",
+    "text": "偏好只和本人聊。讲做法时会在原话题引用这份留版，先问本人愿不愿意教。 在群里改写草稿会失去带教回执关联，请在这里补问。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office employee training and badges uses Chinese in game (README.en.md, Enter the office)."
@@ -14976,7 +14992,7 @@
   {
     "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
     "kind": "jsx-expression",
-    "text": "等工程同事交可核对的修复留版",
+    "text": "本单尚无已核实的修复留版",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
@@ -16137,6 +16153,14 @@
     "filePath": "src/renderer/src/components/yang/works/WorkDetails.tsx",
     "kind": "jsx-text",
     "text": "工单 ·",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/WorkDetails.tsx",
+    "kind": "jsx-text",
+    "text": "经理回复节选 · #",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."

@@ -45,7 +45,16 @@ foreach ($file in 'orca-profile-index.json', 'yang-office-import\receipt.json', 
 }
 $argument = '--user-data-dir="' + $company.FullName + '"'
 if ($Preflight) {
+    # Several RC builds share the same numeric Windows product version.
+    $metadata = Get-YangLocalItem (Join-Path $app.DirectoryName 'resources\app.asar.unpacked\out\package.json')
+    $build = Get-Content -LiteralPath $metadata.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+    $numeric = $app.VersionInfo.ProductVersion -replace '^(\d+\.\d+\.\d+)\.\d+$', '$1'
+    if ($build.name -cne 'orca-compiled-output' -or $build.version -isnot [string] -or
+        $build.version -cnotmatch '^(\d+\.\d+\.\d+)(?:-rc\.[1-9]\d*)?\z' -or $Matches[1] -ne $numeric) {
+        throw 'Packaged version mismatch.'
+    }
     return [pscustomobject]@{ Product = $app.VersionInfo.ProductName; Version = $app.VersionInfo.ProductVersion
+        AppVersion = $build.version; Commit = $build.commit
         Argument = $argument; Started = $false }
 }
 if (Get-Process -Name 'Yang Office' -ErrorAction SilentlyContinue) {

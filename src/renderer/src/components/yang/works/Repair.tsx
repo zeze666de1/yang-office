@@ -107,7 +107,7 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           {repairEvidence
             ? proofLabel(repairEvidence)
             : order.posted
-              ? '等工程同事交可核对的修复留版'
+              ? '本单尚无已核实的修复留版'
               : '尚未交办'}
         </p>
         <p>当前运行 · {buildLabel(current)}</p>

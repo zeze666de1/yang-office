@@ -11,6 +11,7 @@ import type { SessionRow } from '../workshop/history'
 import { latestDecision, requiresEngineer, workBrief } from './dispatch'
 import { workStatusLabel, type WorkOrder } from './model'
 import { readAssignment, recipients, requireCurrent, sendRequest, type Destination } from './orders'
+import { repairReview } from './receipt-origin'
 import { placeMembers, workLocation } from './seating'
 import { visitSite } from './site'
 import {
@@ -97,6 +98,7 @@ export function WorkCard({ company, order, onProject }: Props) {
     originalRoom ? deliveries.find((f) => f.id === id && f.room === groupId) : undefined
   const unavailable = company.state !== 'ready' || !!company.problem || !company.groupsLoaded
   const decision = latestDecision(order)
+  const review = repairReview(order, decision, evidence)
   const status =
     target.kind === 'tool' &&
     order.status === 'review' &&
@@ -104,7 +106,9 @@ export function WorkCard({ company, order, onProject }: Props) {
       ({ turn }) => turn.operationId === decision?.operationId && turn.outcome === 'success'
     )
       ? '接线范围待确认'
-      : workStatusLabel(order.status)
+      : review
+        ? '经理已回复 · 尚未核到修复许可'
+        : workStatusLabel(order.status, order)
   const { installed, piece, location, room, roomTitle } = workLocation(order, company, space)
   const expand = order.intent === 'expand'
   const place = expand && !installation && room ? room : undefined
@@ -209,6 +213,7 @@ export function WorkCard({ company, order, onProject }: Props) {
         order={order}
         company={company}
         status={interruptedStatus(order, evidence) ?? status}
+        review={review}
         roomTitle={roomTitle}
         originalFile={originalFile}
         location={location}

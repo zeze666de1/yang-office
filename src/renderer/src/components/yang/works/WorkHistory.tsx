@@ -91,7 +91,7 @@ export function WorkHistory({ order, company, unavailable, openRoom, run }: Prop
         return (
           <div key={revision} className="space-y-1 py-1">
             <p className="whitespace-pre-wrap">
-              第 {revision} 版 · {workStatusLabel(old.status)} · {old.description}
+              第 {revision} 版 · {workStatusLabel(old.status, order)} · {old.description}
             </p>
             {old.checked && <p>该版复试 · {old.checked.note}</p>}
             {old.checked && <TrialRecord checked={old.checked} openRoom={openRoom} />}

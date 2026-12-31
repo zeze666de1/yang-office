@@ -18,7 +18,14 @@ import { orderTitle, staffLabel } from './identity'
 import type { WorkOrder } from './model'
 import { visitSite } from './site'
 import { canWithdrawSeatDraft, seatDraftReasons, withdrawnSeatDraft } from './store'
-import { canReadReceipt, originalFiles, receiptRow, receiptTarget } from './receipt-origin'
+import {
+  canReadReceipt,
+  originalFiles,
+  receiptRow,
+  receiptTarget,
+  repairReplyLabel
+} from './receipt-origin'
+import { receiptSummary } from './receipt-summary'
 import { visitReceipt } from './receipt-visit'
 import { ReceiptText } from './ReceiptText'
 
@@ -77,6 +84,7 @@ export function WorkSummary({
   order,
   company,
   status,
+  review,
   roomTitle,
   originalFile,
   location,
@@ -85,6 +93,7 @@ export function WorkSummary({
   openRoom
 }: Props & {
   status: string
+  review?: SessionRow
   roomTitle?: string
   originalFile: (id: string) => Delivery | undefined
   location?: string
@@ -102,6 +111,12 @@ export function WorkSummary({
           工单第 {order.revision} 版 · {withdrawn ? '草稿已撤下' : status}
         </span>
       </div>
+      {review?.answer && review.post.id !== order.posted?.postId && (
+        <p className={hint}>
+          经理回复节选 · #{review.post.sequence} ·{' '}
+          {receiptSummary(review.answer).split(/\r?\n\s*\r?\n/, 1)[0]}
+        </p>
+      )}
       <p className="whitespace-pre-wrap text-sm">{order.description}</p>
       <p className={hint}>
         {[roomTitle, originalLabel(target), workScope(order)].filter(Boolean).join(' · ')}
@@ -268,7 +283,9 @@ export function WorkReceipts({
   )
   return (
     <>
-      {rows.map(({ r, reply, editions }) => {
+      {rows.map((item) => {
+        const { r, reply, editions } = item
+        const repair = order.target.kind === 'software' ? repairReplyLabel(item, rows) : undefined
         const origin = reply && receiptTarget(reply)
         const name = reply?.turn.botName || staffLabel(company, r.botId) || '原同事'
         const title = r.sequence == null ? name : `#${r.sequence} · ${name}`
@@ -289,7 +306,7 @@ export function WorkReceipts({
               ? '工务跟进中 · 暂无新意见'
               : r.repairScope === 'source'
                 ? '仅批准隔离副本核修'
-                : actions[r.action]
+                : (repair ?? actions[r.action])
         return (
           <div key={r.operationId} className="space-y-1 border-l pl-2 text-xs">
             <p>

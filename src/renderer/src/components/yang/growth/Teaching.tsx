@@ -26,15 +26,10 @@ export type LessonLinks = {
   onDelivery?: (room: string, item: string) => void
 }
 type Props = LessonLinks & { row: Delivery }
+const questionInput = { maxLength: 500, density: 'compact', className: 'h-8' } as const
 
-function TryOut({
-  seat,
-  company,
-  row,
-  onProject,
-  onDelivery,
-  onKnowledge
-}: Props & { company: Company; seat: Seat }) {
+function TryOut(props: Props & { company: Company; seat: Seat }) {
+  const { seat, company, row, onProject, onDelivery, onKnowledge } = props
   const [subject, setSubject] = useState('')
   const [method, setMethod] = useState('')
   const [source, setSource] = useState<KnowledgeContext>()
@@ -67,13 +62,8 @@ function TryOut({
     }
     setSource(context)
     const single = include && !!only
-    const body = practice(
-      row,
-      seat,
-      subject,
-      method,
-      single ? `${header}\n${only}` : (context?.text ?? '')
-    )
+    const excerpt = single ? `${header}\n${only}` : (context?.text ?? '')
+    const body = practice(row, seat, subject, method, excerpt)
     await prepareLessonDraft(row, seat, lessonOrder(company, seat, body), signal, single)
     signal.throwIfAborted()
     draftReady()
@@ -86,12 +76,10 @@ function TryOut({
         <>
           <Input
             value={subject}
-            maxLength={500}
+            {...questionInput}
             disabled={busy}
-            density="compact"
-            className="h-8"
             aria-label="新项目试什么"
-            placeholder="新项目试什么？可以留到群里再补"
+            placeholder="新项目试什么？请在生成草稿前补充"
             onChange={(e) => {
               setSubject(e.target.value)
               setSource(undefined)
@@ -213,6 +201,7 @@ export function Teaching(props: Props) {
   const { row, onPerson, onProject, onKnowledge, onInvite } = props
   const company = useCompany()
   const { directory, groups, bots, people } = company
+  const [question, setQuestion] = useState('')
   const [student, choose] = useState('')
   const [target, pick] = useState('')
   const { run, busy, problem } = useAction()
@@ -243,9 +232,10 @@ export function Teaching(props: Props) {
     }
     const [reference] = await handoffCopies(home.roomId, [row])
     signal.throwIfAborted()
-    const order = lessonOrder(company, home, teaching(row, home, reference))
+    const order = lessonOrder(company, home, teaching(row, home, reference, question))
     await prepareLessonDraft(row, home, order, signal)
     signal.throwIfAborted()
+    setQuestion('')
     draftReady()
     onProject(home.roomId)
   }
@@ -267,7 +257,18 @@ export function Teaching(props: Props) {
       </div>
       <p className="text-muted-foreground">
         偏好只和本人聊。讲做法时会在原话题引用这份留版，先问本人愿不愿意教。
+        在群里改写草稿会失去带教回执关联，请在这里补问。
       </p>
+      {mentor && home && !home.archived && (
+        <Input
+          aria-label="原群补问"
+          placeholder="原群补问（选填）"
+          {...questionInput}
+          value={question}
+          disabled={busy}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+      )}
       <div className="flex flex-wrap gap-1">
         <Button
           size="xs"

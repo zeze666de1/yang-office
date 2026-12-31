@@ -5,7 +5,7 @@ import { canUseKeys } from './navigation'
 
 export function Handset({ count, onOpen }: { count: number; onOpen: () => void }) {
   const handset = useRef<HTMLButtonElement>(null)
-  useKeepFloatingTerminalTriggerClear(handset)
+  useKeepFloatingTerminalTriggerClear(handset, true, { observeStyle: true })
   useEffect(() => {
     const wake = (event: KeyboardEvent) => {
       if (

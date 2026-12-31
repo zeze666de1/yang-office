@@ -17,6 +17,7 @@ import {
   workStage
 } from './dispatch'
 import { workOrder, workTag } from './model'
+import { originalFiles, receiptRow, repairReview } from './receipt-origin'
 import { directQuestion, sourceOnly } from './repair-approval'
 
 const manager = { id: 'gm', name: '总经理' }
@@ -263,6 +264,53 @@ function trial(reply: string | null = report, request = transfer) {
     post(11, manager, { ...silent, reply }, user)
   ]
 }
+
+it('keeps relays tied to their original turn without granting permission to repair', () => {
+  const qa = { id: 'qa', name: '质量与审计总监' }
+  const staff = [...team, makeTestBot(qa)]
+  const roster = { ...office, bots: staff, people: officeRoster(directory, staff, [group]) }
+  const messages = [
+    post(1, manager, { ...silent, reply: '只核查原有材料。' }),
+    post(2, works, { ...silent, reply: '已核对旧记录。' }),
+    post(3, design, { ...silent, reply: '引用同一记录，本人未试用。' }),
+    post(4, qa, { ...silent, reply: '仅核实记录。' }),
+    post(5, manager, { ...silent, reply: '收到核查结果，保留试用意见。' }, qa)
+  ]
+  const files = ['a', 'b'].map((id) => ({
+    ...source,
+    id,
+    person: manager.id,
+    author: manager.name,
+    operation: 'op1',
+    relays: messages.slice(1).map(({ turns: [t] }) => ({
+      person: t.botId,
+      author: t.botName,
+      operation: t.operationId
+    }))
+  }))
+  const next = replay(messages, roster, files)
+  const current = { ...next, status: workStage(next) }
+  const rows = roomRows({ group, messages, replies: [] }, group.id)
+  const decision = latestDecision(current)
+  const owners = next.receipts.map((receipt) => {
+    const reply = receiptRow(current, receipt, rows)
+    return reply && originalFiles(receipt, reply, files).map((file) => file.id)
+  })
+  expect(owners).toEqual([['a', 'b'], [], [], [], []])
+  expect(repairReview(current, decision, rows)?.answer).toBe(messages[4].turns[0].reply)
+  expect(
+    repairReview(
+      current,
+      decision,
+      rows.filter((row) => row.post.sequence !== 5)
+    )
+  ).toBeUndefined()
+  expect(repairReview({ ...current, revision: 2 }, decision, rows)).toBeUndefined()
+  expect(current.status).toBe('review')
+  expect(canBuild(current)).toBe(false)
+  expect(latestRepair(current)).toBeUndefined()
+  expect(current.checked).toBeUndefined()
+})
 
 describe('working-copy trial after a source delivery', () => {
   it('retains approval and the original file without accepting the pending card', () => {
