@@ -1,7 +1,7 @@
-import { createFloor, cuts, type Floor } from '../play/floor'
+import { createFloor, cuts, distance, type Floor } from '../play/floor'
 import type { Foot } from '../play/types'
 import type { RoomPoint } from '../rooms/layouts'
-import { pieceKinds, pieceSize, roomTemplate } from '../rooms/modules'
+import { pieceKinds, pieceSize, roomLayers, roomTemplate, type RoomLayer } from '../rooms/modules'
 import type { Piece, RoomPlan, SpaceLayout } from './types'
 
 type Rect = [number, number, number, number]
@@ -122,6 +122,63 @@ function approach(piece: Piece, floor: Floor, boxes: Rect[], index: number) {
   throw new LayoutError('走不到这件家具旁，请给桌边、椅前留空。', piece.instanceId)
 }
 
+const wallRange = 23
+
+// Prefer an approach in front of the piece obscuring the visitor, even when
+// the painting or the furniture has moved.
+function pictureVisit(
+  plan: RoomPlan,
+  floor: Floor,
+  target: Foot,
+  near: Foot,
+  taken: readonly Foot[]
+): Foot {
+  const layers = roomLayers(plan.key, plan)
+  // On a 3:2 floor the visitor is at most 21.45 high. Include the coat
+  // down to the waist (a quarter of the sprite above the feet), not just the face.
+  const halfWidth = 21.45 / 3
+  const blocks = (layer: RoomLayer, [x, y]: Foot) =>
+    layer.depth > y &&
+    overlap([x - 3.25, y - 21, 6.5, 17], [layer.x, layer.y, layer.width, layer.height])
+  const obstacle = layers.find((layer) => blocks(layer, near))
+  if (!obstacle) {
+    return near
+  }
+  const edge = obstacle.y + obstacle.height
+  const columns = [target[0]]
+  for (let step = 2; step <= obstacle.width + 2; step += 2) {
+    columns.push(target[0] - step, target[0] + step)
+  }
+  // Keep all front rows ahead of the side approaches. A full aisle can
+  // still leave a visible spot beside the blocker, clear of the painting.
+  const rows: number[] = []
+  for (let y = edge + 3; y <= target[1] + wallRange; y += 3) {
+    rows.push(y)
+  }
+  for (let y = edge; y >= target[1] - wallRange; y -= 2) {
+    rows.push(y)
+  }
+  const sides = columns.filter((x) => x < obstacle.x || x > obstacle.x + obstacle.width)
+  for (const y of rows) {
+    const front = y > edge
+    for (const x of front ? columns : sides) {
+      const foot = floor.approach([x, y], 3.5)
+      if (
+        foot &&
+        (front ? foot[1] > edge : Math.abs(foot[0] - target[0]) >= halfWidth) &&
+        Math.min(foot[0], 100 - foot[0]) >= halfWidth &&
+        distance(target, foot) <= wallRange &&
+        // A ground Enter at an identical stand would select the earlier fixture.
+        !taken.some((other) => distance(other, foot) === 0) &&
+        !layers.some((layer) => blocks(layer, foot))
+      ) {
+        return foot
+      }
+    }
+  }
+  return near
+}
+
 export function geometry(plan: RoomPlan, revision: number): SpaceLayout {
   const { pieces, layout: base } = roomTemplate(plan.key)
   const boundary = roomBoundary(plan)
@@ -155,10 +212,13 @@ export function geometry(plan: RoomPlan, revision: number): SpaceLayout {
     if (visits.has(p.instanceId)) {
       continue
     }
-    const near =
-      (p.parentId && visits.get(p.parentId)) || floor.approach([p.x, Math.max(p.y, 38)], 23)
+    const target: Foot = [p.x, Math.max(p.y, 38)]
+    let near = (p.parentId && visits.get(p.parentId)) || floor.approach(target, wallRange)
     if (!near) {
       throw new LayoutError('挂件或地面物品旁没有可达位置。', p.instanceId)
+    }
+    if (plan.key === 'director-knowledge' && p.kindId === 'picture') {
+      near = pictureVisit(plan, floor, target, near, [...visits.values()])
     }
     visits.set(p.instanceId, point(near))
   }

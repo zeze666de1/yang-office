@@ -64,6 +64,7 @@ export type KnowledgeRequest = KnowledgeScope &
     | { action: 'write'; sourceId: string; text: string }
   )
 export type KnowledgeSource = {
+  grantRevision?: string
   intentDefault?: boolean
   id: string
   name: string
@@ -72,7 +73,13 @@ export type KnowledgeSource = {
   hubWriter?: boolean
 }
 export type KnowledgeHit = { citation: string; title: string; reference: string; summary: string }
-export type MethodExcerpt = { sourceId: string; title: string; reference: string; text: string }
+export type MethodExcerpt = {
+  sourceId: string
+  title: string
+  reference: string
+  text: string
+  grantRevision?: string
+}
 export type KnowledgeReply =
   | { action: 'methods'; items: MethodExcerpt[]; unavailable: number }
   | { action: 'bookmarks'; items: KnowledgeBookmark[] }
@@ -83,7 +90,7 @@ export type KnowledgeReply =
   | { action: 'saved' | 'cancelled' }
   | { action: 'list'; sources: KnowledgeSource[] }
   | { action: 'search'; hits: KnowledgeHit[] }
-  | { action: 'read'; text: string }
+  | { action: 'read'; text: string; grantRevision?: string }
   | { action: 'write'; receipt: string; verified: boolean }
   | { action: 'error'; reason: 'unavailable' | 'denied' | 'expired' | 'unconfirmed' }
 

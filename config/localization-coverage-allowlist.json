@@ -14176,7 +14176,7 @@
   {
     "filePath": "src/renderer/src/components/yang/TextProofReader.tsx",
     "kind": "jsx-expression",
-    "text": "文内链接和图片仅显示文字。",
+    "text": "链接和图片仅显示文字。群内稿件可到「回执与取件」打开原件（当前稿）。",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office document reader uses Chinese in game (README.en.md, Enter the office)."

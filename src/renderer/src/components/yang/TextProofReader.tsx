@@ -241,7 +241,7 @@ export function Reader({ text, markdown }: { text: string; markdown: boolean }) 
       <div className="yo-reader-foot flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {markdown && !rich ? '长稿以原文显示。' : ''}选中段落即可复制摘录。
-          {formatted ? '文内链接和图片仅显示文字。' : ''}
+          {formatted ? '链接和图片仅显示文字。群内稿件可到「回执与取件」打开原件（当前稿）。' : ''}
         </p>
         <Button
           type="button"

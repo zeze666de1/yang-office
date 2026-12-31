@@ -38,17 +38,32 @@ export function createGateway(
     let writing = false
     try {
       const sources = await allowed()
+      const identify = (s: Binding) => JSON.stringify([generation(s), s])
+      // A grant can change versions without changing its display id. Keep this
+      // local stamp out of the citation and compare it at the final list read.
+      const revision = (s?: Binding) =>
+        s?.kind === 'federated' && s.methodVersions
+          ? { grantRevision: fingerprint(identify(s)) }
+          : {}
       if (r.action === 'methods') {
         if (trusted) {
           return denied
         }
-        return await matchMethods(sources, r.terms, r.sourceIds, allowed)
+        const reply = await matchMethods(sources, r.terms, r.sourceIds, allowed)
+        return {
+          ...reply,
+          items: reply.items.map((item) => ({
+            ...item,
+            ...revision(sources.find((s) => s.id === item.sourceId))
+          }))
+        }
       }
       if (r.action === 'list') {
         return {
           action: 'list',
           sources: sources.map((s) => ({
             id: s.id,
+            ...revision(s),
             name: s.name,
             kind: s.kind,
             ...(s.kind === 'federated' && s.methodVersions && s.noteIds?.length
@@ -74,7 +89,6 @@ export function createGateway(
       if (!source) {
         return denied
       }
-      const identify = (s: Binding) => JSON.stringify([generation(s), s])
       const binding = identify(source)
       const current = async () => (await allowed()).some((s) => identify(s) === binding)
       const open = () =>
@@ -158,7 +172,7 @@ export function createGateway(
           return denied
         }
         ticket.digest = fingerprint(text)
-        return { action: 'read', text }
+        return { action: 'read', text, ...revision(source) }
       }
       const results = await open().search(r.query)
       if (!(await current())) {

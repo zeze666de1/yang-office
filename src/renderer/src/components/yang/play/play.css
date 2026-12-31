@@ -380,6 +380,32 @@
   display: grid;
   place-items: center;
 }
+/* Keep focus, labels and menus on the original button. Only its hit surface
+   follows the exposed part of each original sprite, including mirrored lamps. */
+.yp-object[data-desk-cut] {
+  pointer-events: none;
+}
+.yp-object[data-desk-cut]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.yp-object[data-desk-cut][data-mirrored]::before {
+  transform: scaleX(-1);
+}
+.yp-object[data-desk-cut='lamp']::before {
+  clip-path: polygon(0 0, 100% 0, 100% 65%, 70% 65%, 70% 100%, 0 100%);
+}
+.yp-object[data-desk-cut='cup']::before {
+  clip-path: polygon(30% 0, 70% 0, 70% 25%, 100% 25%, 100% 100%, 0 100%, 0 25%, 30% 25%);
+}
+.yp-object[data-desk-cut='captain-chair']::before {
+  clip-path: var(
+    --yp-desk-cover,
+    polygon(0 0, 100% 0, 100% 100%, 65% 100%, 65% 92%, 35% 92%, 35% 100%, 0 100%)
+  );
+}
 /* The desk can light up without taking the next click from a piece on it. */
 .yp-object:is(:focus-visible, :hover, [data-active='true']) {
   z-index: 1;

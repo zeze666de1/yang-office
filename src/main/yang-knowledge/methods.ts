@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { citationExcerptLimit } from '../../shared/yang-knowledge/context'
 import { federated } from './federation'
 import type { Binding } from './policy'
 import type { KnowledgeReply } from '../../shared/yang-knowledge'
@@ -11,7 +12,7 @@ const excerpts = lazyZodSchema(() =>
       sourceId: z.string(),
       title: z.string().min(1).max(512),
       reference: z.string().min(1).max(2048),
-      text: z.string().min(1).max(300)
+      text: z.string().min(1).max(citationExcerptLimit)
     })
   )
 )
@@ -22,7 +23,7 @@ export async function matchMethods(
   terms: string[],
   ids: string[] | undefined,
   allowed: () => Promise<Binding[]>
-): Promise<KnowledgeReply> {
+): Promise<Extract<KnowledgeReply, { action: 'methods' }>> {
   const groups = new Map<string, Vault[]>()
   const active = sources
     .filter(

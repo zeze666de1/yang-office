@@ -193,6 +193,7 @@ function roomCompass(host: HTMLElement, anchors?: ReadonlyMap<string, string>) {
     },
     dispose() {
       phone?.style.removeProperty('margin-bottom')
+      phone?.style.removeProperty('margin-right')
       compass.style.translate = ''
       panel.style.removeProperty('--yo-compass-edge')
       panel.style.removeProperty('--yo-mail-right')

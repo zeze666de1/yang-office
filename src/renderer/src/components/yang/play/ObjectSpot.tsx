@@ -1,6 +1,8 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { GameArt } from '../illustration'
+import type { RoomLayer } from '../rooms/module-types'
+import { props } from '../rooms/parts'
 import { chair } from '../space/geometry'
 import { ChangeMenu, openChange, openLayout } from '../studio'
 import { spotTarget } from '../studio/targets'
@@ -70,13 +72,67 @@ function trackObjectMenu(down: ReactPointerEvent<HTMLButtonElement>) {
   button.addEventListener('pointerup', track, options)
 }
 
-export function ObjectSpot({ spot, room, active }: { spot: Fixture; room: Room; active: boolean }) {
+// The cutouts depend on both original atlas frames. Custom artwork can fill the gaps.
+function deskCut(spot: Fixture, layers: readonly RoomLayer[] | undefined) {
+  const piece = spot.piece
+  if (!piece?.parentId || !layers) {
+    return
+  }
+  const kind = piece.kindId
+  if (kind !== 'lamp' && kind !== 'cup' && kind !== 'captain-chair') {
+    return
+  }
+  const child = layers.find((layer) => layer.id === piece.instanceId)
+  const desk = layers.find((layer) => layer.id === piece.parentId)
+  if (child?.rect !== props[kind].rect || desk?.rect !== props.desk.rect) {
+    return
+  }
+  const [x, y, w, h] = spot.zone
+  const top = kind === 'captain-chair' ? y + 0.92 * h : y
+  if (
+    x >= desk.x &&
+    x + w <= desk.x + desk.width &&
+    top >= desk.y &&
+    y + h <= desk.y + desk.height
+  ) {
+    // Only the central 12–88% of the stock desktop is opaque from 2–50% down.
+    // Keep the exposed backrest and leave the label and focus ring on the full button.
+    if (
+      kind === 'captain-chair' &&
+      child.depth < desk.depth &&
+      x >= desk.x + desk.width * 0.12 &&
+      x + w <= desk.x + desk.width * 0.88 &&
+      y < desk.y &&
+      y + h <= desk.y + desk.height * 0.5
+    ) {
+      const cover = (y + h - desk.y - desk.height * 0.02) / h
+      if (cover > 0.08 && cover <= 0.5) {
+        return { kind, style: { '--yp-desk-cover': `inset(0 0 ${cover * 100}% 0)` } }
+      }
+    }
+    return { kind }
+  }
+  return undefined
+}
+
+export function ObjectSpot({
+  spot,
+  room,
+  active,
+  layers
+}: {
+  spot: Fixture
+  room: Room
+  active: boolean
+  layers?: readonly RoomLayer[]
+}) {
   const { item, zone, id, label } = spot
   const [x, y, w, h] = zone
   const clearance = useRef<HTMLSpanElement>(null)
   const anchor = spot.piece ? room.space?.anchors.get(spot.piece.instanceId) : id
   const shelf = room.key.startsWith('director-') && anchor === 'files'
-  useKeepFloatingTerminalTriggerClear(clearance, shelf)
+  // A paused room is inert and skipped by measurement. Re-register its shelf on resume.
+  useKeepFloatingTerminalTriggerClear(clearance, shelf && !room.paused)
   const collection = id === ridingCollection.id
   const src = imagePreview(item?.image)
   const icon = item?.kind === 'art' && !src ? 'file' : item ? icons[item.kind] : 'spark'
@@ -107,6 +163,7 @@ export function ObjectSpot({ spot, room, active }: { spot: Fixture; room: Room; 
   const options = {
     onChoose: spot.piece ? () => openLayout(spot.piece?.instanceId) : undefined
   }
+  const cut = room.key.startsWith('director-') ? deskCut(spot, layers) : undefined
   const object = (
     <button
       type="button"
@@ -117,12 +174,16 @@ export function ObjectSpot({ spot, room, active }: { spot: Fixture; room: Room; 
         item?.kind === 'book' ? (id.startsWith('archive/mark/') ? 'source' : 'copy') : undefined
       }
       data-spot={id}
+      data-desk-cut={cut?.kind}
+      data-mirrored={spot.piece?.flipX || undefined}
+      data-plant={spot.piece?.kindId === 'plant' || undefined}
       onPointerDown={spot.piece ? trackObjectMenu : undefined}
       data-parent={spot.piece && !chair(spot.piece) ? spot.piece.parentId : undefined}
       data-side={x + w / 2 < 18 ? 'left' : x + w / 2 > 82 ? 'right' : 'center'}
       data-low={y + h / 2 > 65}
       data-active={active}
       style={{
+        ...cut?.style,
         left: `${x}%`,
         top: `${y}%`,
         width: `${w}%`,

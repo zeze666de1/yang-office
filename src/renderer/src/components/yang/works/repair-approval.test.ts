@@ -265,6 +265,26 @@ function trial(reply: string | null = report, request = transfer) {
   ]
 }
 
+it('distinguishes a review handoff from retracting the attached edition', () => {
+  const file = { ...source, operation: 'op2' }
+  const verify = (reply: string) =>
+    replay(
+      [
+        post(1, manager, { ...silent, reply: '只核查原件，不批准施工。' }),
+        post(2, works, { ...silent, reply })
+      ],
+      office,
+      [file]
+    )
+  const request = '已提交复查记录，核完请在原话题点名总经理收回'
+  const report = verify(`${request}。`)
+  expect(report.receipts[1]).toMatchObject({ action: 'deliver', deliveryIds: [file.id] })
+  expect(canBuild(report)).toBe(false)
+  expect(workStage(report)).toBe('declined')
+  expect(verify(`${request}本次交件。`).receipts[1].action).toBe('blocked')
+  expect(verify(`${request}。本版作废。`).receipts[1].action).toBe('blocked')
+})
+
 it('keeps relays tied to their original turn without granting permission to repair', () => {
   const qa = { id: 'qa', name: '质量与审计总监' }
   const staff = [...team, makeTestBot(qa)]

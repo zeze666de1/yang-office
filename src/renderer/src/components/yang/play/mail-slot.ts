@@ -219,7 +219,7 @@ function shelfClearance(
   shelf: HTMLElement,
   pieces: readonly HTMLElement[]
 ) {
-  const left = handset.offsetLeft - 2
+  const left = handset.offsetLeft + (Number.parseInt(handset.style.marginRight, 10) || 0) - 2
   const top = frame.offsetTop + shelf.offsetTop
   const y = top + shelf.offsetHeight / 2
   // Measure from the resting position even after a previous resize moved the phone.
@@ -243,6 +243,42 @@ function shelfClearance(
   return next + handset.offsetHeight <= y - 8 && next < rest ? `${rest - next}px` : ''
 }
 
+// A mirrored study can leave a narrow strip of floor between the stool and
+// the planter. Stay in the bottom row so the phone never moves over the press.
+function planterGap(phone: HTMLElement, frame: HTMLElement, pieces: readonly HTMLElement[]) {
+  const x = phone.offsetLeft + (Number.parseInt(phone.style.marginRight, 10) || 0)
+  const y = phone.offsetTop + (Number.parseInt(phone.style.marginBottom, 10) || 0)
+  const w = phone.offsetWidth
+  const h = phone.offsetHeight
+  const plant = pieces.find((el) => {
+    if (!el.dataset.plant) {
+      return false
+    }
+    const u = frame.offsetLeft + el.offsetLeft + el.offsetWidth / 2
+    const v = frame.offsetTop + el.offsetTop + el.offsetHeight / 2
+    return u >= x && u < x + w && v >= y && v < y + h
+  })
+  if (!plant) {
+    return ''
+  }
+  // Only incoming mail needs extra room for the badge and swing.
+  const left = plant.offsetLeft - w - (phone.dataset.cube === 'idle' ? 4 : 13)
+  const top = y - frame.offsetTop
+  if (
+    left < frame.offsetWidth * 0.6 ||
+    pieces.some(
+      (el) =>
+        el.offsetLeft < plant.offsetLeft &&
+        el.offsetLeft + el.offsetWidth > left - 4 &&
+        el.offsetTop < top + h + 4 &&
+        el.offsetTop + el.offsetHeight > top - 14
+    )
+  ) {
+    return ''
+  }
+  return `${x - frame.offsetLeft - left}px`
+}
+
 export function placeHandset(
   phone: HTMLElement | null,
   frame: HTMLElement,
@@ -260,6 +296,10 @@ export function placeHandset(
       return id?.startsWith('piece/') && anchors.get(id.slice(6)) === 'files'
     })
   const gap = shelf ? shelfClearance(phone, frame, shelf, pieces) : ''
+  const right = gap ? '' : planterGap(phone, frame, pieces)
+  if (phone.style.marginRight !== right) {
+    phone.style.marginRight = right
+  }
   if (phone.style.marginBottom !== gap) {
     phone.style.marginBottom = gap
   }

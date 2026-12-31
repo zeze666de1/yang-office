@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { runProcess } from '@orca/process-host'
 import { nodeModeEnv } from '../../shared/runtime/install-sibling-require'
+import { citationExcerptLimit } from '../../shared/yang-knowledge/context'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { Binding, SourcePort } from './policy'
@@ -47,7 +48,9 @@ async function run() {
         for(const r of found){
           const doc=documents.find(d=>d.note_id===r.note_id)
           if(!doc?.body_text||matches.some(m=>m.reference===doc.note_id&&m.sourceId===s.id)) continue
-          matches.push({sourceId:s.id,title:doc.title,reference:doc.note_id,text:doc.body_text.slice(0,300)})
+          // A pinned method can end with essential conditions. Use the same excerpt as a bookmark.
+          const limit=s.noteIds&&s.methodVersions?.[doc.note_id]?${citationExcerptLimit}:300
+          matches.push({sourceId:s.id,title:doc.title,reference:doc.note_id,text:doc.body_text.slice(0,limit)})
         }
       }
     }

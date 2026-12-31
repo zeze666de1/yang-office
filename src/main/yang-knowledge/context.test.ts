@@ -28,14 +28,15 @@ it('matches a local method only for the authorized version and room, without lea
     const lib = join(root, 'scripts', 'lib')
     await mkdir(lib, { recursive: true })
     const version = `sha256:${'1'.repeat(64)}`
+    const noteIds = ['n1', 'private', 'stale', 'blocked', 'closed', 'wrong']
+    const methodVersions = Object.fromEntries(noteIds.map((k) => [k, version]))
     const rows = [
+      { ...vault, id: 'ordinary', workspaceRoot: root },
       {
         ...vault,
         workspaceRoot: root,
-        noteIds: ['n1', 'private', 'stale', 'blocked', 'closed', 'wrong'],
-        methodVersions: Object.fromEntries(
-          ['n1', 'private', 'stale', 'blocked', 'closed', 'wrong'].map((k) => [k, version])
-        )
+        noteIds,
+        methodVersions
       },
       {
         ...vault,
@@ -71,7 +72,7 @@ it('matches a local method only for the authorized version and room, without lea
       privacy: 'internal',
       title: '演示文稿布局方法',
       type: 'experience_pattern',
-      body_text: '保留标题',
+      body_text: `${'保留标题。'.repeat(72)}结束前复查标题是否遮挡日期。`,
       content_hash: version
     }
     const docs = [
@@ -111,8 +112,10 @@ it('matches a local method only for the authorized version and room, without lea
     const draft = await collectContext({ ...task, intent }, local, undefined)
     expect(draft.unavailable).toBe(1)
     expect(draft.references.map((h) => h.reference)).toEqual(['n1'])
-    expect(draft.text).toContain('保留标题')
+    expect(draft.text).toContain(base.body_text)
     expect(draft.text).not.toContain('excluded')
+    const ordinary = await collectContext({ ...task, intent }, local, ['ordinary'])
+    expect(JSON.parse(ordinary.text.split('\n')[1]!).excerpt).toBe(base.body_text.slice(0, 300))
     expect(
       (
         await collectContext({ ...task, intent, previousText: draft.text }, local, [
@@ -135,6 +138,19 @@ it('matches a local method only for the authorized version and room, without lea
     expect(
       (await collectContext({ ...task, intent, projectId: 'foreign' }, local, undefined)).text
     ).toBe('')
+    // The same source can be re-authorized for a new revision while drafting.
+    const changed = await collectContext(
+      {
+        ...task,
+        intent,
+        beforeGrantCheck: async () => {
+          methodVersions.n1 = `sha256:${'2'.repeat(64)}`
+        }
+      },
+      local,
+      [vault.id]
+    )
+    expect(changed).toEqual({ text: '', references: [], unavailable: 1 })
     expect(outbound).toBe(0)
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -210,6 +226,38 @@ it('drops withdrawn grants during a read and before drafting with multiple sourc
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+it('omits only the changed version when a fixed search finishes before the last grant check', async () => {
+  const methodVersions = { n1: `sha256:${'1'.repeat(64)}` }
+  const source = { ...vault, workspaceRoot: tmpdir(), methodVersions }
+  const other = { ...source, id: 'other', methodVersions: { ...methodVersions } }
+  const run = createGateway(
+    async () => [source, other],
+    (s) => ({
+      async search() {
+        return [{ title: 'Guide', reference: 'n1', summary: 'brief' }]
+      },
+      async read() {
+        return s.id === vault.id ? 'outdated excerpt' : 'current excerpt'
+      }
+    })
+  )
+  const result = await collectContext(
+    {
+      ...task,
+      query: 'guide',
+      beforeGrantCheck: async () => {
+        methodVersions.n1 = `sha256:${'2'.repeat(64)}`
+      }
+    },
+    run,
+    [vault.id, other.id]
+  )
+  expect(result.unavailable).toBe(1)
+  expect(result.references.map((ref) => ref.sourceId)).toEqual([other.id])
+  expect(result.text).toContain('current excerpt')
+  expect(result.text).not.toContain('outdated excerpt')
 })
 
 it('isolates pinned versions, excludes private and unrelated bookmarks, and survives an offline source', async () => {

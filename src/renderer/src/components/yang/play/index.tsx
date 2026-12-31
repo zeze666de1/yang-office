@@ -275,6 +275,7 @@ function Stage({ data: source }: { data: PlayRoomProps }) {
                 <ObjectSpot
                   key={s.id}
                   spot={s}
+                  layers={layers}
                   room={room}
                   active={action?.kind === 'item' && action.id === s.id}
                 />

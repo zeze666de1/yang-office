@@ -215,13 +215,14 @@ export function progressOnly(answer: string, scope?: Scope) {
 }
 
 export function repairReply(answer: string, hasFile: boolean) {
-  const words = statement(answer)
+  // Asking the reviewer to call the manager back to the thread does not retract the edition.
+  const handoff =
+    /((?:核完|(?:复核|核对|复查|检查)后)[，,]?\s*请在原(?:话题|群)点名总经理)收回(?=[。！!]|$)/g
+  const words = statement(answer).replace(handoff, '$1汇总')
   // A withdrawn edition may still include its original link for identification.
-  if (
-    /撤回(?!按钮|功能|操作|记录|入口)|撤销(?!按钮|功能|操作|记录|入口)|收回|作废|版本有误|交件有误|失效|(?:暂停|禁止|暂勿|不要|请勿|不可|不应)(?:使用|采用|安装|发布|上线|复试|验收)/.test(
-      words
-    )
-  ) {
+  const withdrawal =
+    /撤[回销](?!按钮|功能|操作|记录|入口)|收回|作废|版本有误|交件有误|失效|(?:暂停|禁止|暂勿|不要|请勿|不可|不应)(?:使用|采用|安装|发布|上线|复试|验收)/
+  if (withdrawal.test(words)) {
     return 'blocked'
   }
   if (!hasFile && /^(?:(?:已?收到|谢谢|辛苦了|知道了|好的)[。！!，,；;\s]*)+$/.test(words)) {
