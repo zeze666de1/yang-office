@@ -13,6 +13,7 @@ import {
   trackOrcaCliFeatureTipShown
 } from '../../components/feature-tips/feature-tip-telemetry'
 import { useAppStore } from '@/store'
+import { officeEditorReturn } from '@/lib/workspace/persistence/office-editor-return'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/worktree-creation-surface'
 import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
@@ -41,6 +42,7 @@ export function useOnboardingAndFeatureTips() {
   const settings = useAppStoreKey('settings')
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   const workspaceSessionReady = useAppStoreKey('workspaceSessionReady')
+  const profilesLoading = useAppStoreKey('orcaProfilesLoading')
   // Match AppWorkspaceShell's Landing without subscribing App to every workspace id change.
   const onLanding = useAppStoreFields(
     ['activeView', 'activeWorktreeId', 'activePendingCreationId', 'pendingWorktreeCreations'],
@@ -158,9 +160,14 @@ export function useOnboardingAndFeatureTips() {
     if (persistedUIReady && settings?.experimentalAppRail === true) {
       appRailIntroDecidedRef.current = true
     }
+    const returning = officeEditorReturn(profilesLoading || !workspaceSessionReady)
+    if (returning === 'pending') {
+      return
+    }
     const featureTipsDecision = getFeatureTipsAppOpenDecision({
       activeModal,
-      onLanding,
+      // Reuse the landing deferral for blocking tips only. Never consume an unseen tip.
+      onLanding: onLanding || returning === 'match',
       workspaceSessionReady,
       cliInstalled: featureTipCliInstalled,
       hasBot,
@@ -253,6 +260,7 @@ export function useOnboardingAndFeatureTips() {
     onboardingSettled,
     onLanding,
     persistedUIReady,
+    profilesLoading,
     settings,
     workspaceSessionReady
   ])

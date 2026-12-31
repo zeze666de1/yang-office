@@ -162,8 +162,36 @@ export function idleMood(person: OfficePerson, now: number) {
   return routine[(turn + seed) % 3][0]
 }
 
-export function spareHabit(person: OfficePerson, spoken: ReadonlySet<string>) {
-  const available = ([, text]: Habit, index: number) => index < 3 && !spoken.has(text)
+// A picked prop stays in the employee's hand. Only redirect incompatible idle actions.
+const needsFreeHands = new Set([
+  '拨沙漏',
+  '玩纸夹',
+  '转铅笔',
+  '盘核桃',
+  '折纸船',
+  '折纸月亮',
+  '捏饭团',
+  '拆解魔方',
+  '拧瓶盖',
+  '弹橡皮筋'
+])
+
+export function fitsIdleProp(mood: string, prop?: string) {
+  if (!prop || prop === 'original') {
+    return true
+  }
+  if (mood === '比色卡') {
+    return prop === 'design'
+  }
+  if (mood === '抚平书角' || mood === '舍不得合书') {
+    return prop === 'book'
+  }
+  return !needsFreeHands.has(mood)
+}
+
+export function spareHabit(person: OfficePerson, spoken: ReadonlySet<string>, prop?: string) {
+  const available = ([mood, text]: Habit, index: number) =>
+    index < 3 && !spoken.has(text) && fitsIdleProp(mood, prop)
   return routineFor(person).find(available) ?? routines[10].find(available)
 }
 

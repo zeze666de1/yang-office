@@ -2,7 +2,7 @@ import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { examples, isReleased, projectOf } from '../../../../../shared/yang-company/directory'
 import type { Company, OfficePerson } from '../company/roster'
 import { canBanter } from '../life/stories'
-import { habitOf, spareHabit } from '../life/habits'
+import { fitsIdleProp, habitOf, spareHabit } from '../life/habits'
 import type { Costume, useLifePreferences } from '../life/preferences'
 import { feeling, flavor, temperament, workHabits } from './temperament'
 import { officeOutfits, type Uniform } from './wardrobe'
@@ -234,6 +234,10 @@ export function growthMap(
       !current && !p.seated && !offline
         ? '暂别工位'
         : feeling(person, adopted, files, now, latestPeer?.at)
+    const prop = costume.uniform.parts?.prop
+    if (!fitsIdleProp(mood, prop)) {
+      mood = spareHabit(person, spoken, prop)?.[0] ?? '看云发呆'
+    }
     const temporary = p.profile.employment === 'temporary'
     const character = temperament(person, turns, friends, rooms)
     let aside =
@@ -253,7 +257,7 @@ export function growthMap(
           )
         : ''
     if (aside && spoken.has(aside)) {
-      const alternative = spareHabit(person, spoken)
+      const alternative = spareHabit(person, spoken, prop)
       if (alternative && habitOf(person, mood)) {
         mood = alternative[0]
       }

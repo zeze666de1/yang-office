@@ -4,6 +4,7 @@ import {
   downloadRemoteTerminalFolder
 } from './terminal-remote-file-download-open'
 import { useAppStore } from '@/store/index'
+import { officeSource, noteOfficeEditor } from '@/lib/workspace/persistence/office-editor-return'
 import {
   activateAndRevealWorkspace,
   activateAndRevealWorktree
@@ -75,6 +76,8 @@ export function openDetectedFilePath(
     refuseOpenInGroupRequest(mappedFilePath, explicitGroupRequest, isCurrentRequest)
   const explicitBrowser = deps.explicitDestination === 'orca-browser'
   const explicitEditor = deps.explicitDestination === 'editor'
+  // Capture the click before path resolution activates the destination workspace.
+  const officeProfile = explicitEditor && deps.hostFileOnly && officeSource()
   const linkContext = deps.sourceTabId ? { linkIntent, isCurrentRequest } : undefined
   const reportBrowserOpenFailure = (): void => {
     if (isCurrentRequest()) {
@@ -326,6 +329,8 @@ export function openDetectedFilePath(
     )
     if (opened === null) {
       refuseExplicitNonEditorRoute()
+    } else if (officeProfile) {
+      noteOfficeEditor(officeProfile, opened, isCurrentRequest)
     }
   })()
 }
