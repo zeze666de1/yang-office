@@ -98,6 +98,7 @@ node $tool verify --target $newProfile
 
 - 支持原生 local-default 配置、匹配的本地员工目录、群成员、既有群消息与操作编号。员工目录已在副本的 bots 下时可省略 --homes。员工保持暂停，周期任务、连接器、活跃私聊、令牌及旧执行队列不迁入。员工记忆默认不迁入。遇到待执行、远端调度、身份冲突、不可移植的序号或敏感群消息，停止迁入并保留原件。角色说明复用已有脱敏器，文本仍需人工审阅。
 - inspect 给出本地文件夹仓库 ID。默认每个项目使用独立空目录。只有迁移时传 --projects $mapping 才重连明确指定的现存目录。JSON 是仓库 ID 到本机绝对目录的对象。可传 --directory $directory 导入与员工、群 ID 匹配的私有岗位映射。迁移生成 yang-office-import/directory.json 和 receipt.json。核对后再首次打开。verify 对照初始快照，开始工作后请改用冷备校验。
+- `deliveryLinks` 只统计群回复中去重后的文件路径。迁入不复制交件原件，也不迁入成品柜的留版、转交、采用或复用记录。`verify` 不核对原件和这些柜内记录。使用 `--history --files` 时，`history.readable` 表示导出时能读取的文件引用数。校验会核对旧信清单的摘要，不会重新打开原件。
 - history 生成私有 history.json。群历史排除被撤销的回复。对提供 agent-session-domain.db 且员工仍指向该会话的副本，使用原生阅读器导出当前可见私聊文本。隐藏、清空范围以前、已遗忘和工具内容不导出。未识别的会话仍保留在原离线资料中。历史链接默认不访问。
 - `launch.ps1 -Preflight` 只核对版本和资料参数。确认路径后去掉此开关，从同一脚本打开和重开迁移后的公司。已有其他公司运行时先正常退出。首次接续前核对员工、岗位、群历史、项目和引擎权限，按需手动恢复员工。
 
@@ -135,7 +136,7 @@ node $tool migrate --source $offline --homes $homes --target $newProfile --histo
 
 ### 让新公司读到本人旧信
 
-`migrate --history` 从同一离线副本读取旧信，一并生成 `yang-office-import/history.json`。核对 `verify` 返回的 `history.visiblePrivateMessages`（旧信条数）与 `history.readable`（可定位文件数）。首次启动前，校验会检查旧信摘要。进入 **翻档案 → 旧日来信**，选择员工。用 **找交付链接 → 回群取件** 回到原群。旧信不会自动发送，也不会重新启动旧会话。
+`migrate --history` 从同一离线副本读取旧信，一并生成 `yang-office-import/history.json`。核对 `verify` 返回的 `history.visiblePrivateMessages`（旧信条数）与 `history.readable`（导出时可读的文件引用数）。首次启动前，校验会检查旧信摘要。进入 **翻档案 → 旧日来信**，选择员工。用 **找交付链接 → 回群取件** 回到原群。旧信不会自动发送，也不会重新启动旧会话。
 
 只需单独导出时，可用 `node $tool history --source $offline --target $readingCopy`，按需附加 `--files "$roots"`。`$readingCopy` 指向新的独立目录。
 

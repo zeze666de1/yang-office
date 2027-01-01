@@ -26,8 +26,9 @@ import {
   type WorkTarget
 } from '../works'
 import { findPiece } from '../works/site'
-import { deliverySource, deliveryTarget, sameOriginal, sameTarget } from './targets'
-import { markText, readMark, sameRoomFrame, type Mark } from './annotation'
+import { markText, readMark, sameRoomFrame } from './annotation'
+import { deliverySource, deliveryTarget, sameOriginal } from './targets'
+import { useChangeEdit, type useChangeNotes } from './change-notes'
 import { Original } from './Original'
 import { References } from './References'
 import { QuickFit } from './QuickFit'
@@ -39,7 +40,8 @@ type Props = StudioProps & { draft: ChangeDraft; close: () => void; leave: () =>
 
 const SavedLook = lazy(() => import('./SavedLook'))
 
-export default function ChangeStudio({ draft, go, place, places, people, leave, close }: Props) {
+export default function ChangeStudio(props: Props & { notes: ReturnType<typeof useChangeNotes> }) {
+  const { draft, go, place, places, people, leave, notes } = props
   const { deliveries } = useOfficeInbox()
   const company = useCompany()
   const space = useSpace()
@@ -63,24 +65,14 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
     threadId: target.threadId ?? channel?.threadId,
     departmentId: target.departmentId ?? room?.departmentId
   }
-  const related = orders.find((order) => sameTarget(source, order.target))
-  const [prior] = useState(() =>
-    draft.orderId
-      ? orders.find((o) => o.id === draft.orderId && sameOriginal(source, o.target))
-      : related &&
-          sameOriginal(source, related.target) &&
-          !['complete', 'installed', 'restored'].includes(related.status)
-        ? related
-        : undefined
-  )
-  const mismatch = (!!draft.orderId && !prior) || changed
+  const edit = useChangeEdit(notes, draft, source, orders, changed)
+  const { prior, previous, mismatch, dirty } = edit
+  const { message, write, selection, select, scope, setScope, items, attach } = edit.fields
   const idea = useRef<HTMLTextAreaElement>(null)
-  const [message, write] = useState(draft.description ?? '')
   const frame =
     target.kind === 'room' || target.kind === 'furniture' || target.kind === 'seat'
       ? space.revision
       : undefined
-  const [selection, select] = useState<{ mark?: Mark; frame?: number }>()
   const originalMark = prior && readMark(prior.description)
   const restored =
     originalMark && prior && sameRoomFrame(prior.target, source, plan, space.revision)
@@ -88,9 +80,6 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
       : undefined
   const shifted = !!selection?.mark && selection.frame !== frame
   const mark = shifted ? undefined : selection ? selection.mark : restored
-  const [scope, setScope] = useState(draft.scope ?? prior?.scope ?? 'part')
-  const initialItems = mismatch ? [] : (draft.attachments ?? prior?.attachments ?? [])
-  const [items, attach] = useState(initialItems)
   const referenceRoom =
     prior?.posted?.threadId ??
     prior?.posted?.groupId ??
@@ -104,16 +93,11 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
   const [leaving, confirm] = useState(false)
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
-  const dirty =
-    message !== (draft.description ?? '') ||
-    selection !== undefined ||
-    JSON.stringify(items) !== JSON.stringify(initialItems)
   const [saved, remember] = useState<string>()
   const missing = !!target.kindId && !!target.instanceId && !here
   const employee = people.find((p) => p.id === source.botId)
   const author = artwork ? `原作 · ${artwork.author}` : (employee?.name ?? row?.author)
   const View = target.kind === 'appearance' && !draft.preview ? SavedLook : Original
-  const previous = orders.find((o) => o.id === (saved ?? prior?.id ?? related?.id))
   const feedback = {
     description: [mark && markText(mark), message.trim()].filter(Boolean).join('\n'),
     scope,
@@ -131,6 +115,7 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
     await prepareRevisionDraft(input, company, controller.signal)
       .then(() => {
         if (!controller.signal.aborted) {
+          edit.clear()
           leave()
           go('group', { projectId: artwork.room })
         }
@@ -145,7 +130,15 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
         loading(false)
       })
   }
-  function follow(id: string) {
+  function close() {
+    edit.clear()
+    props.close()
+  }
+  function follow(id: string, review = false) {
+    if (review && !edit.keep()) {
+      report('原单刚有进展，意见已保留，请先核对新回执。')
+      return
+    }
     const entry = worksEntry(id)
     leave()
     go('company', { entry })
@@ -171,6 +164,7 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
             intent:
               draft.intent ?? (source.kind === 'seat' && source.instanceId ? 'make' : undefined)
           })
+      edit.clear()
       remember(order.id)
       follow(order.id)
     } catch (err) {
@@ -307,7 +301,12 @@ export default function ChangeStudio({ draft, go, place, places, people, leave, 
                       previous.posted.botId}
                   </p>
                 )}
-                <Button size="sm" variant="outline" onClick={() => follow(previous.id)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => follow(previous.id, true)}
+                >
                   看原单和回执
                 </Button>
               </div>

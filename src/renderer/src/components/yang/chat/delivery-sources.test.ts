@@ -1,7 +1,13 @@
 import { expect, it } from 'vitest'
 import type { BotGroupTurn } from '../../../../../shared/bots/bot-group'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
-import { deliverySources, frozenDelivery, pendingCopies } from './delivery-sources'
+import { resolveNativeChatFileLink } from '@/components/native-chat/links/actions/native-chat-file-link'
+import {
+  deliverySources,
+  frozenDelivery,
+  pendingCopies,
+  receiptWorkingFile
+} from './delivery-sources'
 
 it('retains the native image once when its Windows link is also posted, including after transcript collapse', () => {
   const turn: BotGroupTurn = {
@@ -143,4 +149,56 @@ it('matches an intact cabinet mention only on its own reply, path and edition', 
   ] satisfies Partial<Delivery>[]) {
     expect(frozenDelivery([{ ...saved, ...patch }], source)).toBeUndefined()
   }
+})
+
+it('keeps a moved working draft on its own operation and never borrows another relay path', () => {
+  const turn: BotGroupTurn = {
+    botId: 'author',
+    botName: '值班',
+    operationId: 'write',
+    avatar: null,
+    agent: 'codex',
+    sessionId: 'seat',
+    reply: '[交接](F:/old/交接.md)'
+  }
+  const relay = { person: 'next', author: '值班', operation: 'relay' }
+  const row: Delivery = {
+    id: 'v1',
+    room: 'topic',
+    person: turn.botId,
+    author: turn.botName,
+    operation: turn.operationId,
+    original: 'F:\\new\\交接.md',
+    filename: '交接.md',
+    bytes: 20,
+    recorded: 1,
+    adopted: null,
+    relays: [relay]
+  }
+  const context = {
+    worktreeId: 'chat',
+    worktreePath: 'F:/chat',
+    pathBase: 'F:/actor',
+    runtimeEnvironmentId: null
+  }
+  const opener = {
+    resolvePath: (href: string) => resolveNativeChatFileLink(href, context)?.absolutePath ?? null
+  }
+  const lookup = (t: BotGroupTurn, edition = row, room = row.room) =>
+    receiptWorkingFile(edition, room, t, opener)?.path
+  const same = { ...turn, botId: relay.person, operationId: relay.operation }
+  expect(lookup(turn)).toBe('F:/new/交接.md')
+  expect(lookup(same)).toBe('F:/new/交接.md')
+  expect(lookup({ ...turn, reply: '[交接](f:/NEW/交接.md)' })).toBeUndefined()
+  expect(lookup({ ...turn, botId: relay.person })).toBeUndefined()
+  expect(lookup({ ...turn, operationId: relay.operation })).toBeUndefined()
+  expect(lookup({ ...turn, revoked: true })).toBeUndefined()
+  expect(lookup(turn, row, 'elsewhere')).toBeUndefined()
+  expect(lookup(turn, { ...row, original: '交接.md' })).toBeUndefined()
+  expect(
+    lookup(same, { ...row, relays: [{ ...relay, original: 'F:/cabinet/v1/交接.md' }] })
+  ).toBeUndefined()
+  expect(lookup(turn, { ...row, original: 'F:\\new\\交接#L3.md' })).toBe('F:/new/交接#L3.md')
+  const old = deliverySources(row.room, turn, [], context)
+  expect(pendingCopies(old, [row])).toEqual([old])
 })

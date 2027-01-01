@@ -34,6 +34,11 @@
       "directoryUnavailable": "Could not restore the department roster. You can still view employees in the workbench."
     },
     "chat": {
+      "openWorking": "Open working draft",
+      "openWorkingNamed": "Open working draft · {{filename}}",
+      "workingLocation": "The working draft may have changed. Links below still point to the original locations.",
+      "originalLocation": "The original opens from its working folder and may have changed.",
+      "previewLinks": "This preview shows links and images as text. For files shared in the group, choose “Open working draft” in the receipts panel when available.",
       "answerUnconfirmed": "Your reply is unconfirmed. Check the original question card.",
       "continueInTopic": "Draft in new topic",
       "draftHint": "Copy the message and attachments to a new topic in this group for review.",

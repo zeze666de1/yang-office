@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -83,6 +84,7 @@ function Snapshot({ row, markdown, reload }: Proof & { reload: () => void }) {
 }
 
 export function Reader({ text, markdown }: { text: string; markdown: boolean }) {
+  const t = useTranslate()
   const body = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const [query, search] = useState('')
@@ -241,7 +243,12 @@ export function Reader({ text, markdown }: { text: string; markdown: boolean }) 
       <div className="yo-reader-foot flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {markdown && !rich ? '长稿以原文显示。' : ''}选中段落即可复制摘录。
-          {formatted ? '链接和图片仅显示文字。群内稿件可到「回执与取件」打开原件（当前稿）。' : ''}
+          {formatted
+            ? t(
+                'yangOffice.chat.previewLinks',
+                'This preview shows links and images as text. For files shared in the group, choose “Open working draft” in the receipts panel when available.'
+              )
+            : ''}
         </p>
         <Button
           type="button"

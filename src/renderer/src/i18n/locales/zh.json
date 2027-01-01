@@ -34,6 +34,11 @@
       "directoryUnavailable": "未能接回部门名册，仍可查看原生员工。"
     },
     "chat": {
+      "openWorking": "打开工作稿",
+      "openWorkingNamed": "打开工作稿 · {{filename}}",
+      "workingLocation": "工作稿可能已改动。下方原帖链接仍指向发帖时的路径。",
+      "originalLocation": "原件按工作路径打开，内容可能已改动。",
+      "previewLinks": "链接和图片仅显示文字。群内稿件可到「回执与取件」查看，有「打开工作稿」时优先使用。",
       "answerUnconfirmed": "暂未确认，请在原卡片核对答复。",
       "continueInTopic": "带到新话题草稿",
       "draftHint": "将原话和附件带到同群的新话题，核对后再发送",

@@ -1,6 +1,7 @@
 import type { PlayPerson } from './types'
 import type { Actor } from './cast'
 import { calloutOrder, calloutStops, slideCallout } from './mail-slot'
+import { labelOptions, nearestLabelOffset, overlap, type Box } from './label-placement'
 import { badgeName, badgeNumbers } from '../company/badges'
 
 function original(person: PlayPerson) {
@@ -20,14 +21,6 @@ export function pawnLabel(person: PlayPerson, actors: Actor[]) {
   const native = original(person)
   const full = native === person.name ? person.name : `${person.name}（${native}）`
   return { short: badgeName(person, number), full: `${full} · 同名第${number}位` }
-}
-
-type Box = { x: number; y: number; w: number; h: number }
-function overlap(a: Box, b: Box) {
-  return (
-    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) *
-    Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
-  )
 }
 
 type CompassLayout = {
@@ -92,12 +85,25 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
     const paired = calloutOrder(labels)
     // A badge can move above its owner onto a wall control when the desk is occupied.
     const { stops, mail } = calloutStops(host, bounds, scale)
+    const board = labels.some(({ el }) => el.classList.contains('yp-letter'))
+      ? host.querySelector<HTMLElement>('[data-project-board]')
+      : null
+    const fixtures: Box[] = []
+    let boardBox: Box | undefined
     const centres: Box[] = []
     const reserved: Box[] = []
     let artwork: HTMLElement | undefined
     let restore: HTMLElement | undefined
     for (const el of host.querySelectorAll<HTMLElement>('.yp-object')) {
       const { x, y, w, h } = measure(el)
+      if (board) {
+        const piece = { x, y, w, h }
+        if (el === board) {
+          boardBox = piece
+        } else {
+          fixtures.push(piece)
+        }
+      }
       if (el.dataset.item === 'art') {
         // Include the rotated border and the extension tab, even before hover.
         const pad = 2 * scale + w * 0.06
@@ -176,23 +182,8 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
       }
     }
     for (const { el, owner, x, y, w, h, speech } of labels) {
-      const { x: left, y: top, w: width, h: height } = owner
-      const foot = top + height
-      const above = top - h - 4
-      const center = left + (width - w) / 2
-      const options = [
-        [x, y],
-        [center, speech ? above : foot],
-        [left - w - 3, y],
-        [left + width + 3, y],
-        [center, speech ? foot : above],
-        [left - w - 3, foot - h],
-        [left + width + 3, foot - h],
-        [left - w - 3, above],
-        [left + width + 3, above],
-        [center, foot + h + 3],
-        [center, above - h - 3]
-      ]
+      const box = { x, y, w, h }
+      const { above, foot, options } = labelOptions(box, owner, speech)
       if (el === artwork) {
         for (const r of used.slice(0, pawns.length)) {
           if (overlap({ x, y, w, h }, r)) {
@@ -221,33 +212,35 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
           }
         }
       }
-      let score = Infinity
-      let offset: [number, number] = [0, 0]
       let obstacles = used
       if (el === nearby) {
         obstacles = used.concat(reserved)
       } else if (el === artwork) {
         obstacles = used.concat(controls)
       }
-      for (const [u, v] of options) {
-        const a = Math.max(2, Math.min(bounds.width - w - 2, u))
-        const b = Math.max(2, Math.min(bounds.height - h - 2, v))
-        const box = { x: a - 1, y: b - 1, w: w + 2, h: h + 2 }
-        const cost =
-          obstacles.reduce(
-            (sum, r, i) => sum + overlap(r, box) * (i < pawns.length ? 100 : 10),
-            0
-          ) + Math.hypot(a - x, b - y)
-        if (cost < score) {
-          score = cost
-          offset = [(a - x) / scale, (b - y) / scale]
-        }
-        if (cost < 1) {
-          break
-        }
-      }
+      let offset = nearestLabelOffset(box, options, bounds, scale, obstacles, pawns.length)
       if (!speech || el.classList.contains('yp-speech')) {
-        offset = slideCallout({ x, y, w, h }, offset, owner, bounds, scale, used, stops, paired)
+        offset = slideCallout(box, offset, owner, bounds, scale, used, stops, paired)
+        // Keep the lower part of the project board usable too. If no free gap remains,
+        // retain the original placement instead of covering another control or piece.
+        if (
+          boardBox &&
+          el.classList.contains('yp-letter') &&
+          !el.closest('[data-crowded="true"]') &&
+          owner.node.dataset.document === 'delivery' &&
+          el.querySelector('span:not(.ga-art)')?.getClientRects().length
+        ) {
+          offset = slideCallout(
+            box,
+            offset,
+            owner,
+            bounds,
+            scale,
+            used.concat(stops, fixtures, pawns.map(measure)),
+            [boardBox],
+            false
+          )
+        }
       }
       const [dx, dy] = offset
       const placed = { x: x + dx * scale, y: y + dy * scale, w, h }

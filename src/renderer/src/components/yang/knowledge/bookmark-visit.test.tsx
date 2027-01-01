@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
-import type { PropsWithChildren } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { subscribeOverlayCloses } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { emptyDirectory } from '../../../../../shared/yang-company/directory'
 import type {
   KnowledgeBookmark,
@@ -18,12 +18,8 @@ vi.mock('./request', () => ({ request: vi.fn() }))
 vi.mock('@/store/use-app-store-keys', () => ({ useAppStoreKey: () => profile }))
 vi.mock('../company/roster', () => ({ useCompany: () => company }))
 vi.mock('@/lib/clipboard/copy-clipboard-text', () => ({}))
-vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ children }: PropsWithChildren) => <div>{children}</div>,
-  DialogContent: ({ children }: PropsWithChildren) => <section>{children}</section>,
-  DialogDescription: 'p',
-  DialogHeader: 'header',
-  DialogTitle: 'h2'
+vi.mock('@/i18n/use-translate', () => ({
+  useTranslate: () => (_key: string, label: string) => label
 }))
 vi.mock('../building/stations/Bookcase', () => ({}))
 vi.mock('./manager', () => ({ Manager: () => null }))
@@ -141,6 +137,73 @@ it.each(['left', 'right'])(
     fireEvent.click(view.getByText('刷新来源'))
     await view.findAllByText('回原库核对')
     expect(reopen()).toHaveLength(2)
+  }
+)
+
+function Shelf() {
+  const archive = useArchive(true, company, 'a', 'group', [], vi.fn())
+  return (
+    <>
+      {archive.items.map(({ id, label }) => (
+        <button type="button" key={id} data-spot={id} onClick={() => archive.open(id)}>
+          {label}
+        </button>
+      ))}
+      {archive.dialog}
+    </>
+  )
+}
+
+it.each(['keyboard', 'pointer', 'removed', 'browse', 'inert', 'elsewhere'])(
+  'returns only to the original keyboard spine after a book closes (%s)',
+  async (mode) => {
+    const view = render(<Shelf />)
+    const spine = await view.findByRole('button', { name: /乙库/ })
+    spine.focus()
+    // happy-dom has no browser input modality. Keep the real dialog and close lifecycle.
+    const matches = spine.matches.bind(spine)
+    vi.spyOn(spine, 'matches').mockImplementation((selector) =>
+      selector === ':focus-visible' ? mode !== 'pointer' : matches(selector)
+    )
+    fireEvent.click(spine, { detail: mode === 'pointer' ? 1 : 0 })
+    await view.findByText('原件 book-1')
+    const focus = vi.spyOn(spine, 'focus')
+    const closed = vi.fn()
+    const off = subscribeOverlayCloses(closed)
+    try {
+      if (mode === 'removed') {
+        listed = marks.slice(0, 1)
+        fireEvent.focus(window)
+      } else if (mode === 'browse') {
+        fireEvent.click(view.getByText('翻档案'))
+      } else {
+        if (mode === 'inert') {
+          spine.setAttribute('inert', '')
+        }
+        fireEvent.keyDown(document, { key: 'Escape' })
+        if (mode === 'elsewhere') {
+          view.container.tabIndex = -1
+          view.container.focus()
+        }
+      }
+      await waitFor(() => expect(closed).toHaveBeenCalled())
+      if (mode === 'keyboard') {
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+        expect(document.activeElement).toBe(spine)
+      } else {
+        expect(focus).not.toHaveBeenCalled()
+        if (mode === 'elsewhere') {
+          expect(document.activeElement).toBe(view.container)
+        }
+        expect(document.activeElement).not.toBe(view.getByRole('button', { name: /甲库/ }))
+      }
+      if (mode === 'removed') {
+        expect(spine.isConnected).toBe(false)
+      }
+      expect(reopen()).toHaveLength(1)
+    } finally {
+      off()
+    }
   }
 )
 

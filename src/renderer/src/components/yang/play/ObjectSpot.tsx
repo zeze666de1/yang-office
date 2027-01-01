@@ -174,6 +174,7 @@ export function ObjectSpot({
         item?.kind === 'book' ? (id.startsWith('archive/mark/') ? 'source' : 'copy') : undefined
       }
       data-spot={id}
+      data-project-board={room.key === 'project' && anchor === 'board' ? '' : undefined}
       data-desk-cut={cut?.kind}
       data-mirrored={spot.piece?.flipX || undefined}
       data-plant={spot.piece?.kindId === 'plant' || undefined}

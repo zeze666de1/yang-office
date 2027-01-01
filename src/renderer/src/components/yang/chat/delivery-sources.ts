@@ -1,3 +1,5 @@
+import { createNativeChatFileHref } from '../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import type { NativeChatFileOpener } from '@/components/native-chat/links/actions/use-native-chat-file-link-click'
 import { resolveNativeChatFileLink } from '@/components/native-chat/links/actions/native-chat-file-link'
 import type { NativeChatFileLinkContext } from '@/components/native-chat/links/actions/native-chat-file-link-context'
 import { isGeneratedImageOperation } from '../../../../../shared/native-chat/transcript/images/native-chat-generated-image'
@@ -9,7 +11,10 @@ import {
   type DeliveryReceipt,
   type DeliverySource
 } from '../../../../../shared/yang-deliveries'
-import { normalizeRuntimePathForComparison } from '../../../../../shared/file-access/cross-platform-path'
+import {
+  isRuntimePathAbsolute,
+  normalizeRuntimePathForComparison
+} from '../../../../../shared/file-access/cross-platform-path'
 import { deliveryLinks } from './room-receipts'
 
 // A generated image and its Markdown link can spell the same Windows path differently.
@@ -103,6 +108,34 @@ function fromReply(receipt: DeliveryReceipt, person: string, operation: string, 
 
 export function deliveredBy(row: Delivery, person: string, operation: string, image = false) {
   return [row, ...(row.relays ?? [])].some((r) => fromReply(r, person, operation, image))
+}
+
+// A relay with its own path may refer to a cabinet copy, not the author's working file.
+export function receiptWorkingFile(
+  row: Delivery,
+  room: string,
+  turn: BotGroupTurn,
+  opener: Pick<NativeChatFileOpener, 'resolvePath'> | undefined
+) {
+  if (!opener || turn.revoked || row.room !== room || !isRuntimePathAbsolute(row.original)) {
+    return
+  }
+  const key = sourceKey(row.original)
+  const matches = [row, ...(row.relays ?? [])].some(
+    (ref) =>
+      ref.person === turn.botId &&
+      ref.operation === turn.operationId &&
+      (ref.original === undefined || sourceKey(ref.original) === key)
+  )
+  if (
+    !matches ||
+    deliveryLinks(turn).some((link) => sourceKey(opener.resolvePath(link.href) ?? '') === key)
+  ) {
+    return
+  }
+  const href = createNativeChatFileHref(row.original, 'literal')
+  const path = opener.resolvePath(href)
+  return path && sourceKey(path) === key ? { href, path } : undefined
 }
 
 export function frozenDelivery(rows: readonly Delivery[], source: DeliverySource) {

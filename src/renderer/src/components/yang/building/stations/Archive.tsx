@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, LibraryBig, RefreshCw } from 'lucide-react'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -84,12 +84,14 @@ function ReadBook({
   target,
   source,
   browse,
+  onCloseAutoFocus,
   refresh
 }: {
   entry: KnowledgeBookmark
   target: KnowledgeTarget
   source?: KnowledgeSource
   browse: () => void
+  onCloseAutoFocus: (event: Event) => void
   refresh: () => void
 }) {
   const [edition, setEdition] = useState<{ text?: string; error?: string }>()
@@ -125,6 +127,7 @@ function ReadBook({
   return (
     <DialogContent
       surface="yang-paper"
+      onCloseAutoFocus={onCloseAutoFocus}
       scrollable
       className="max-h-[85vh] max-w-[92vw] sm:max-w-xl"
     >
@@ -214,7 +217,12 @@ export function useArchive(
     [profile, owner, project, task]
   )
   const [index, setIndex] = useState<Index>()
-  const [choice, choose] = useState<{ target: KnowledgeTarget; id: string }>()
+  const [choice, choose] = useState<{
+    target: KnowledgeTarget
+    id: string
+    trigger?: HTMLButtonElement
+  }>()
+  const resume = useRef<HTMLButtonElement | null>(null)
   const [revision, revise] = useState(0)
   const refresh = useCallback(() => revise((v) => v + 1), [])
   useEffect(() => {
@@ -264,7 +272,14 @@ export function useArchive(
     if (picked?.row) {
       go('gallery', { itemId: picked.row.id, projectId: picked.row.room })
     } else if (picked?.entry && target) {
-      choose({ target, id: picked.entry.id })
+      const button = document.activeElement
+      const trigger =
+        button instanceof HTMLButtonElement &&
+        button.dataset.spot === id &&
+        button.matches(':focus-visible')
+          ? button
+          : undefined
+      choose({ target, id: picked.entry.id, trigger })
     }
     return true
   }
@@ -289,6 +304,8 @@ export function useArchive(
       <Dialog
         open
         onOpenChange={() => {
+          // Only a normal dismissal returns to the shelf. Navigation and removal unmount it too.
+          resume.current = choice?.trigger ?? null
           choose(undefined)
           refresh()
         }}
@@ -299,6 +316,19 @@ export function useArchive(
           target={target}
           source={current?.sources.find((s) => s.id === entry.sourceId)}
           refresh={refresh}
+          onCloseAutoFocus={(event) => {
+            const button = resume.current
+            resume.current = null
+            if (
+              button?.isConnected &&
+              button.dataset.spot === `archive/mark/${entry.id}` &&
+              !button.closest('[inert]') &&
+              document.activeElement === document.body
+            ) {
+              event.preventDefault()
+              button.focus({ preventScroll: true })
+            }
+          }}
           browse={() => {
             choose(undefined)
             go('knowledge', {

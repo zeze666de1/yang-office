@@ -5,6 +5,7 @@ import type { Navigate, Place } from '../building/places'
 import type { OfficePerson } from '../company/roster'
 import { GameArt } from '../illustration'
 import { openLayout, studioEvent, type ChangeDraft } from './index'
+import { useChangeNotes } from './change-notes'
 import './studio.css'
 
 const ChangeStudio = lazy(() => import('./ChangeStudio'))
@@ -35,6 +36,7 @@ export function StudioHost(props: StudioProps) {
 function CurrentStudio({ onBusy, ...props }: StudioProps) {
   const [draft, change] = useState<ChangeDraft>()
   const [layout, arrange] = useState<{ instanceId?: string }>()
+  const notes = useChangeNotes()
   const busy = !!draft || !!layout
   useEffect(() => {
     const show = (e: Event) => {
@@ -83,6 +85,7 @@ function CurrentStudio({ onBusy, ...props }: StudioProps) {
           <ChangeStudio
             {...props}
             draft={draft}
+            notes={notes}
             close={() => change(undefined)}
             leave={() => {
               change(undefined)

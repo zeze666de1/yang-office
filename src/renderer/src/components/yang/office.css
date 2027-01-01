@@ -206,6 +206,13 @@
 .yo-push[data-waiting] {
   padding-inline: clamp(0.2rem, (var(--yo-mail-space) - 19em) / 2, 0.8rem);
 }
+/* Let the status wrap inside the envelope's padding in narrow project wall gaps. */
+.yang-office[data-room^='site/'] main:not([data-compact-mail]) > .yo-push[data-waiting] > .flex {
+  flex-wrap: wrap;
+  justify-content: center;
+  line-height: 1.2;
+  margin-block: -0.5em;
+}
 [data-compact-mail] > .yo-push {
   top: 2px;
   height: 28px;

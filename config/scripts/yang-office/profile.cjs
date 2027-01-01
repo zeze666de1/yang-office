@@ -36,7 +36,15 @@ async function main(argv) {
 module.exports = { main }
 if (require.main === module) {
   main(process.argv.slice(2))
-    .then((report) => console.log(JSON.stringify(report, null, 2)))
+    .then((report) => {
+      // Keep redirected reports and callers of main() byte-compatible.
+      if (process.stderr.isTTY && 'deliveryLinks' in report) {
+        process.stderr.write(
+          'deliveryLinks 只统计群回复中去重后的文件路径。迁入不复制交件原件，也不迁入成品柜的留版、转交、采用或复用记录。verify 不核对原件和这些柜内记录。\n'
+        )
+      }
+      console.log(JSON.stringify(report, null, 2))
+    })
     .catch((error) => {
       console.error('Yang Office:', error.reason ?? error.code ?? error.name)
       process.exitCode = 1

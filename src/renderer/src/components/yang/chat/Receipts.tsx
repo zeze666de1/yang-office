@@ -1,3 +1,4 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { openInOffice } from '../building/route'
 import { RetainedFile } from '../GroupDeliveries'
 import { useMemo } from 'react'
@@ -9,7 +10,7 @@ import type { BotGroupRoomTools } from '@/components/bots/BotGroupChat'
 import type { BotGroupTurn } from '../../../../../shared/bots/bot-group'
 import { useNativeChatExplicitFileOpener } from '@/components/native-chat/links/actions/use-native-chat-file-link-click'
 import { deliveryLinks, receiptLabel, requestLine } from './room-receipts'
-import { deliveredBy } from './delivery-sources'
+import { deliveredBy, receiptWorkingFile } from './delivery-sources'
 import { updateDesk, useOfficeInbox } from './inbox-store'
 
 export function RoomStatus({
@@ -118,15 +119,17 @@ function Receipt({
   sequence: number
   task: string
 }) {
+  const t = useTranslate()
   const links = useMemo(() => deliveryLinks(turn), [turn])
   const openFile = useNativeChatExplicitFileOpener(
     tools.files.get(turn.botId)?.fileLinkContext ?? null
   )
   const session = tools.sessions.get(turn.sessionId)
   const { deliveries } = useOfficeInbox()
-  const versions = deliveries.filter(
-    (row) => row.room === room && deliveredBy(row, turn.botId, turn.operationId)
-  )
+  const versions = deliveries
+    .filter((row) => row.room === room && deliveredBy(row, turn.botId, turn.operationId))
+    .map((row) => ({ row, work: receiptWorkingFile(row, room, turn, openFile) }))
+  const hasWorkingFile = versions.some(({ work }) => work)
   return (
     <div className="border-t py-2 text-sm first:border-t-0">
       <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +140,7 @@ function Receipt({
       {task && <p className="mt-1 text-xs break-words text-muted-foreground">{task}</p>}
       {turn.error && !turn.revoked && <p className="break-words text-destructive">{turn.error}</p>}
       {!turn.revoked &&
-        versions.map((row) => (
+        versions.map(({ row, work }) => (
           <RetainedFile
             key={row.id}
             row={row}
@@ -147,11 +150,37 @@ function Receipt({
                 toast.error('未能定位这一版。')
               )
             }
-          />
+          >
+            {work && openFile && (
+              <Button
+                size="xs"
+                variant="outline"
+                title={work.path}
+                aria-label={t(
+                  'yangOffice.chat.openWorkingNamed',
+                  'Open working draft · {{filename}}',
+                  { filename: row.filename }
+                )}
+                onClick={() =>
+                  openFile.open(work.href, { destination: openFile.destinationFor(work.href) })
+                }
+              >
+                {t('yangOffice.chat.openWorking', 'Open working draft')}
+              </Button>
+            )}
+          </RetainedFile>
         ))}
       {links.length > 0 && (
         <p className="mt-2 border-t pt-1 text-xs text-muted-foreground">
-          原件按工作路径打开，内容可能已改动。
+          {hasWorkingFile
+            ? t(
+                'yangOffice.chat.workingLocation',
+                'The working draft may have changed. Links below still point to the original locations.'
+              )
+            : t(
+                'yangOffice.chat.originalLocation',
+                'The original opens from its working folder and may have changed.'
+              )}
         </p>
       )}
       {links.map(({ href, path }) => {
@@ -169,7 +198,7 @@ function Receipt({
             <FileText />
             <span className="min-w-0 break-all">
               {resolved
-                ? `打开原件（当前稿） · ${resolved.split(/[\\/]/).at(-1)}`
+                ? `${hasWorkingFile ? '打开原帖链接' : '打开原件（当前稿）'} · ${resolved.split(/[\\/]/).at(-1)}`
                 : `${path} · 无法定位工作区`}
             </span>
           </Button>
