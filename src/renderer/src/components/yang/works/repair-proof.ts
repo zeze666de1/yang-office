@@ -6,8 +6,8 @@ import {
 } from '../../../../../shared/updater/release-channel'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { updateDesk } from '../chat/inbox-store'
-import { canBuild, latestRepair } from './dispatch'
-import { permitsProof } from './repair-scope'
+import { canBuild, currentRepairProof, latestDecision, latestRepair } from './dispatch'
+import { permitsProof, repairScope } from './repair-scope'
 import type { WorkOrder, WorkReceipt } from './model'
 import type { Build } from './runtime'
 
@@ -39,6 +39,65 @@ export function installedProof(proof: Proof, running?: Build) {
     running?.kind === 'stable' &&
     proof.version === running.version
   )
+}
+
+// A later candidate can be observed without claiming it contains this fix.
+export function candidateTrial(order: WorkOrder, running?: Build) {
+  const proof = order.repairEvidence
+  if (
+    proof?.stage !== 'candidate' ||
+    !proof.version ||
+    !proof.sha256 ||
+    running?.kind !== 'candidate' ||
+    compareAppVersions(running.version, proof.version) < 0 ||
+    order.installation ||
+    order.checked ||
+    repairScope(order) !== 'candidate' ||
+    !latestDecision(order)?.candidateTrial ||
+    !currentRepairProof(order)
+  ) {
+    return
+  }
+  return {
+    deliveryId: proof.deliveryId,
+    operationId: proof.operationId,
+    sha256: proof.sha256,
+    version: proof.version,
+    running
+  }
+}
+
+export function observeCandidate(
+  order: WorkOrder,
+  trial: ReturnType<typeof candidateTrial>,
+  proof: Proof,
+  running: Build | undefined,
+  note: string,
+  reproduced: boolean
+): Partial<WorkOrder> {
+  const current = candidateTrial(order, running)
+  if (
+    !trial ||
+    !current ||
+    !note.trim() ||
+    proof.stage !== 'candidate' ||
+    [trial, current].some(
+      (entry) =>
+        entry.running.version !== running?.version ||
+        entry.deliveryId !== proof.deliveryId ||
+        entry.operationId !== proof.operationId ||
+        entry.version !== proof.version ||
+        entry.sha256 !== proof.sha256
+    )
+  ) {
+    throw new Error('请核对候选包、原留版和试用记录，原记录未改动。')
+  }
+  return {
+    repairObservations: [
+      ...(order.repairObservations ?? []),
+      { ...current, at: Date.now(), note: note.trim(), reproduced }
+    ]
+  }
 }
 
 function sourceFile(files: Delivery[], room: string, receipt: WorkReceipt, id: string) {

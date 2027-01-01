@@ -340,12 +340,7 @@ const BotGroupTurnContent = memo(function BotGroupTurnContent({
     return line ? <BotGroupPeerRequestLine message={line} /> : null
   }
   return (
-    <BotGroupTranscriptOwner
-      context={files}
-      sessionId={turn.sessionId}
-      tabId={tabId}
-      isVisible={isVisible}
-    >
+    <BotGroupTranscriptOwner context={files} turn={turn} tabId={tabId} isVisible={isVisible}>
       {line ? <BotGroupPeerRequestLine message={line} /> : null}
       {/* File links open on the member's host; room links go to the room. */}
       <NativeChatLinkProviders links={{ onLinkClick, openFile }}>

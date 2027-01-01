@@ -728,6 +728,20 @@
   .yp-room .yp-pawn .yp-letter[data-board-note] {
     padding: 0.21rem 0.38rem;
   }
+  /* Keep the painted lower scroll rim inside the file target without touching the board above. */
+  .yp-room .yp-pawn .yp-letter[data-board-note]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0.125rem 0.125rem;
+    height: 0.21rem;
+  }
+  /* Keep the hit area still until pointerup. Press only the artwork. */
+  .yp-room .yp-pawn .yp-letter[data-board-note]:active {
+    scale: 1;
+  }
+  .yp-room .yp-pawn .yp-letter[data-board-note]:active .ga-art {
+    scale: 0.94;
+  }
   .yp-pawn .yp-letter[data-board-note] span:not(.ga-art) {
     display: none;
   }

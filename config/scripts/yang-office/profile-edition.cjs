@@ -13,6 +13,7 @@ const {
   offlineDatabase,
   overlaps
 } = require('./profile-files.cjs')
+const { imageSources, inherited } = require('./profile-edition-images.cjs')
 const { fileEvidence } = require('./history.cjs')
 const { deliveryLinks } = require('../../../src/shared/yang-delivery-links.ts')
 const { deliveryTextKind } = require('../../../src/shared/yang-deliveries.ts')
@@ -93,23 +94,28 @@ function selected(db, id) {
 }
 
 function sourceGroup(room, row, relays) {
+  const refs = []
   let group
   for (const ref of [row, ...relays]) {
     check(ref.room === row.room && ref.original === row.original, 'different relay target')
     const op = room.operations.find((o) => o.operation_id === ref.operation)
     const post = room.messages.find((m) => m.id === op?.message_id)
+    const turn = post?.turns.find(
+      (t) => !t.revoked && t.operationId === ref.operation && t.botId === ref.person
+    )
     check(
-      post &&
-        (post.threadId ?? post.groupId) === row.room &&
-        (!group || group === post.groupId) &&
-        post.turns.some(
-          (turn) => !turn.revoked && turn.operationId === ref.operation && turn.botId === ref.person
-        ),
+      turn && (post.threadId ?? post.groupId) === row.room && (!group || group === post.groupId),
       'delivery does not match the original group turn'
     )
+    refs.push({
+      room: ref.room,
+      person: ref.person,
+      operation: ref.operation,
+      links: deliveryLinks(turn)
+    })
     group = post.groupId
   }
-  return group
+  return { group, refs }
 }
 
 function copy(file, root, dest, excluded) {
@@ -172,7 +178,7 @@ async function importEdition({
   const { row, relays } = offlineDatabase(database(folder), (file) =>
     readOnly(file, (db) => selected(db, id))
   )
-  const group = sourceGroup(room, row, relays)
+  const { group, refs } = sourceGroup(room, row, relays)
   const project = dir.projects.find((p) => p.groupId === group)
   const repo = localRepo(profile, row.original, project?.projectId)
   const dest = domains.repos.find((r) => r.id === repo?.id)
@@ -203,6 +209,7 @@ async function importEdition({
     'different draft at relocated project'
   )
   const images = new Set()
+  const copied = []
   if (deliveryTextKind(draft) === 'markdown') {
     check(current.bytes <= DOC_PREVIEW_MAX_TEXT_BYTES, 'working Markdown exceeds preview limit')
     const reply = decodeTextWithByteOrderMark(fs.readFileSync(current.out))
@@ -217,8 +224,22 @@ async function importEdition({
       }
     }
     for (const image of images) {
-      copy(image, work, base, excluded)
+      const asset = copy(image, work, base, excluded)
+      copied.push({ file: join(repo.path, relative(base, asset.out)), sha256: asset.sha256 })
     }
+  }
+  let origins
+  if (copied.length && current.sha256 === row.sha256) {
+    const relocated = relative(managed, repo.path) === ''
+    origins = imageSources({
+      row,
+      repo,
+      registered: Boolean(project?.projectId),
+      managed: relocated,
+      prior: relocated ? inherited(source, row, repo) : undefined,
+      refs,
+      images: copied
+    })
   }
   const original = join(dest.path, name)
   row.original = original
@@ -231,6 +252,7 @@ async function importEdition({
     repoId: repo.id,
     relays: relays.length,
     images: images.size,
+    ...(origins && { imageSources: origins }),
     sha256: row.sha256,
     workingSha256: current.sha256
   }

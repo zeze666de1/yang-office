@@ -15162,7 +15162,7 @@
     "kind": "jsx-text",
     "text": "原留版 ·",
     "dynamic": false,
-    "count": 1,
+    "count": 2,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
   },
   {
@@ -15170,7 +15170,7 @@
     "kind": "jsx-text",
     "text": "SHA-256 ·",
     "dynamic": false,
-    "count": 2,
+    "count": 3,
     "reason": "Digest algorithm name and separator."
   },
   {
@@ -15343,7 +15343,7 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
-    "kind": "jsx-text",
+    "kind": "jsx-expression",
     "text": "登记本版复试通过",
     "dynamic": false,
     "count": 1,
@@ -15351,8 +15351,88 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
-    "kind": "jsx-text",
+    "kind": "jsx-expression",
     "text": "复试未通过，保留现象",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
+    "text": "候选试用 · 交件",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
+    "text": "· 实测",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-expression",
+    "text": "现象仍在",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-expression",
+    "text": "本次未复现",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
+    "text": "查看本次试用依据",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
+    "text": "工程回合 ·",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-expression",
+    "text": "回到报修现场试一次，记下看到的情况。候选试用不计入正式验收。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-attribute:label",
+    "text": "候选试用观察",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-expression",
+    "text": "记录本次未复现",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-expression",
+    "text": "记录现象仍在",
     "dynamic": false,
     "count": 1,
     "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."

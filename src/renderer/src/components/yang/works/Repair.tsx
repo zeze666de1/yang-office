@@ -8,7 +8,9 @@ import type { WorkOrder } from './model'
 import { requireCurrent } from './orders'
 import { buildLabel, runningBuild, screenLabel, type Build } from './runtime'
 import {
+  candidateTrial,
   installedProof,
+  observeCandidate,
   proofLabel,
   repairProofs,
   repairUpdates,
@@ -26,14 +28,37 @@ type Props = {
   refresh: (signal: AbortSignal) => Promise<WorkOrder>
 }
 
+export function RepairObservations({ order }: { order: Pick<WorkOrder, 'repairObservations'> }) {
+  return order.repairObservations?.map((entry) => (
+    <div key={entry.at} className={hint}>
+      <p>
+        候选试用 · 交件 {entry.version} · 实测 {entry.running.version} ·{' '}
+        {entry.reproduced ? '现象仍在' : '本次未复现'}
+      </p>
+      <p className="whitespace-pre-wrap">{entry.note}</p>
+      <details className="[overflow-wrap:anywhere]">
+        <summary>查看本次试用依据</summary>
+        <p>工程回合 · {entry.operationId}</p>
+        <p>原留版 · {entry.deliveryId}</p>
+        <p>SHA-256 · {entry.sha256}</p>
+      </details>
+    </div>
+  ))
+}
+
 export function Repair({ order, files, unavailable, run, refresh }: Props) {
   const [current, display] = useState<Build>()
   const [choices, choose] = useState<Proof[]>([])
-  const [note, write] = useState('')
+  const [draft, write] = useState<{ note: string; id?: string; version?: string }>()
   const { installation, reportedBuild, repairEvidence } = order
   const installed = installation?.kind === 'repair' && installation.revision === order.revision
   const valid = currentRepairProof(order)
   const matches = valid && !!repairEvidence && installedProof(repairEvidence, current)
+  const trial = candidateTrial(order, current)
+  const note =
+    draft && draft.id === repairEvidence?.deliveryId && draft.version === current?.version
+      ? draft.note
+      : ''
   const lastTest = order.repairTests?.at(-1)
   const recordedPass =
     lastTest?.passed &&
@@ -52,11 +77,15 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
     }
   }, [])
 
-  async function inspect(signal: AbortSignal, passed?: boolean, chosen?: Proof) {
+  async function inspect(
+    signal: AbortSignal,
+    outcome?: boolean | 'seen' | 'notSeen',
+    chosen?: Proof
+  ) {
     choose([])
     const latest = await refresh(signal)
     const proofs = await repairProofs(latest, files)
-    if (proofs.length > 1 && !chosen && passed === undefined) {
+    if (proofs.length > 1 && !chosen && outcome === undefined) {
       requireCurrent(latest, signal)
       choose(proofs)
       return
@@ -65,11 +94,17 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
     const build = await runningBuild()
     requireCurrent(latest, signal)
     display(build)
+    if (typeof outcome === 'string') {
+      reviseWork(latest, observeCandidate(latest, trial, proof, build, note, outcome === 'seen'))
+      write(undefined)
+      return
+    }
     const same =
       latest.repairEvidence?.operationId === proof.operationId &&
       latest.installation?.deliveryId === proof.deliveryId
     const live = installedProof(proof, build)
-    if (passed !== undefined) {
+    if (outcome !== undefined) {
+      const passed = outcome
       if (!same || !live || !build || !installed || !note.trim()) {
         throw new Error('运行环境或修复件已变化，原复试记录不动。')
       }
@@ -87,7 +122,7 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           }
         ]
       })
-      write('')
+      write(undefined)
       return
     }
     if (installed && same && live) {
@@ -136,9 +171,11 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           <p className={hint}>
             {!valid
               ? '原交件或批复已有变化。上面是此前的记录，请先核对最新原件。'
-              : matches && installed
-                ? '本单交件与当前运行的版本号一致。安装情况请查发布记录。刚换过程序时，请重启后再复试。'
-                : '尚未核到本单修复版本在运行。其他版本是否含这项修复，需有对应工程交件。'}
+              : trial
+                ? '回到报修现场试一次，记下看到的情况。候选试用不计入正式验收。'
+                : matches && installed
+                  ? '本单交件与当前运行的版本号一致。安装情况请查发布记录。刚换过程序时，请重启后再复试。'
+                  : '尚未核到本单修复版本在运行。其他版本是否含这项修复，需有对应工程交件。'}
           </p>
         </div>
       )}
@@ -199,21 +236,28 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           ))}
         </details>
       )}
+      <RepairObservations order={order} />
       {order.repairTests?.map((test) => (
         <p key={test.at} className={hint}>
           原路径复试 · {buildLabel(test.running)} · {test.passed ? '通过' : '未通过'} · {test.note}
         </p>
       ))}
-      {installed && matches && (!order.checked || recordedPass) && (
+      {(trial || (installed && matches && (!order.checked || recordedPass))) && (
         <>
           {order.checked && (
             <p className={hint}>上次复试只验证了当时的程序。同版号换包后，可在这里追加复试结果。</p>
           )}
-          <Field label="原路径复试结果">
+          <Field label={trial ? '候选试用观察' : '原路径复试结果'}>
             <Textarea
               rows={2}
               value={note}
-              onChange={(e) => write(e.target.value)}
+              onChange={(e) =>
+                write({
+                  note: e.target.value,
+                  id: repairEvidence?.deliveryId,
+                  version: current?.version
+                })
+              }
               maxLength={1000}
               placeholder="谁在原入口做了什么，原问题是否仍能复现"
             />
@@ -221,17 +265,17 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
           <Button
             size="xs"
             disabled={unavailable || !note.trim() || !canBuild(order)}
-            onClick={() => void run((signal) => inspect(signal, true))}
+            onClick={() => void run((signal) => inspect(signal, trial ? 'notSeen' : true))}
           >
-            登记本版复试通过
+            {trial ? '记录本次未复现' : '登记本版复试通过'}
           </Button>
           <Button
             size="xs"
             variant="outline"
             disabled={unavailable || !note.trim() || !canBuild(order)}
-            onClick={() => void run((signal) => inspect(signal, false))}
+            onClick={() => void run((signal) => inspect(signal, trial ? 'seen' : false))}
           >
-            复试未通过，保留现象
+            {trial ? '记录现象仍在' : '复试未通过，保留现象'}
           </Button>
         </>
       )}

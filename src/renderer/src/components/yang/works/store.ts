@@ -266,6 +266,7 @@ export function appendWorksFeedback(id: string, input: WorkFeedback) {
     reportedBuild: order.target.kind === 'software' ? order.reportedBuild : undefined,
     repairEvidence: undefined,
     repairHistory: undefined,
+    repairObservations: undefined,
     repairTests: undefined,
     receipts: []
   })

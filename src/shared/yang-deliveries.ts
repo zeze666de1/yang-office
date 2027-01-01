@@ -52,6 +52,11 @@ export type DeliveryReuse = {
   recorded: number
   revoked: number | null
 }
+export type DeliveryImage = Pick<DeliverySource, 'person' | 'operation'> & {
+  sourceSha256: string
+  sha256: string
+  path: string | null
+}
 export type Delivery = Omit<DeliverySource, 'image'> & {
   id: string
   filename: string
@@ -71,6 +76,8 @@ export type Delivery = Omit<DeliverySource, 'image'> & {
   fileReference?: string
   preview?: string
   previewText?: string
+  /** Valid only for the current local import. Never persisted in the cabinet. */
+  imageSources?: DeliveryImage[]
 }
 export const DELIVERY_PATH_BATCH = 32
 export type DeliveryDirectories = { directories: string[] }

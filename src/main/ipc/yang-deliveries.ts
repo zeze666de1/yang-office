@@ -20,6 +20,7 @@ import { assertRasterImagePreviewWithinLimits } from '../../shared/file-preview/
 import type { Store } from '../persistence/loading-store/store'
 import { copyDelivery, deliveryDirectories } from './yang-delivery-files'
 import { deliveryQuery } from './yang-delivery-worker'
+import { attachReceiptImages } from './yang-delivery-images'
 import { listVersions, recordMention, recordVersion, verifyVersion } from './yang-delivery-versions'
 
 const requestSchema = lazyZodSchema(() =>
@@ -207,7 +208,7 @@ export async function handleDelivery(
           return { filename: file.filename, bytes: file.bytes, sha256: request.digest }
         })
       }
-      return listVersions(root)
+      return attachReceiptImages(store, root, await listVersions(root))
     }
     if (request.action === 'preview' && request.textInRoom !== undefined) {
       if (file.room !== request.textInRoom) {
@@ -239,5 +240,5 @@ export async function handleDelivery(
   if (request.action === 'preview') {
     return deliveries.filter((row) => row.id === request.id).map((row) => ({ ...row, preview }))
   }
-  return deliveries
+  return attachReceiptImages(store, root, deliveries)
 }

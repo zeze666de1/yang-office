@@ -12,6 +12,7 @@ export type NativeChatMarkdownImageOwner = {
   runtimeContext: NativeChatImageRuntimeContext
   isVisible: boolean
   sessionId?: string | null
+  preview?: (src: string, alt?: string) => React.JSX.Element | undefined
 }
 
 export const NativeChatMarkdownImageOwnerContext =

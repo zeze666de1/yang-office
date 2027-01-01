@@ -108,6 +108,12 @@ export function useOfficeInbox() {
   return useSyncExternalStore(subscribe, read)
 }
 
+// An unrelated issue must not look like a completed cabinet read on a cold start.
+const readEditions = () => (state.deskLoaded || issues.has('desk') ? state.deliveries : null)
+export function useDeskEditions() {
+  return useSyncExternalStore(subscribe, readEditions)
+}
+
 let tail = Promise.resolve()
 const receipts = new Set<(source: DeliverySource) => void>()
 export function onManualReceipt(listener: (source: DeliverySource) => void) {

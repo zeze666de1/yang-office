@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import type { BotGroupTurn } from '../../../../shared/bots/bot-group'
+import type { NativeChatMarkdownImageOwner } from '../native-chat/media/images/native-chat-markdown-image-owner'
 import { useAppStore } from '@/store'
 import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
@@ -91,19 +93,30 @@ export function useBotGroupFileContexts(
   }, [bots, room, folders, tabId, cache])
 }
 
+export const BotGroupImagePreviewContext = createContext<
+  | ((
+      turn: BotGroupTurn,
+      files: NativeChatFileLinkContext
+    ) => NativeChatMarkdownImageOwner['preview'])
+  | null
+>(null)
+
 export function BotGroupTranscriptOwner({
   context,
-  sessionId,
+  turn,
+  sessionId: explicitSessionId,
   tabId,
   isVisible,
   children
 }: {
   context: GroupFileContext | null
-  sessionId: string | null
+  turn?: BotGroupTurn
+  sessionId?: string | null
   tabId: string
   isVisible: boolean
   children: ReactNode
 }) {
+  const sessionId = explicitSessionId === undefined ? (turn?.sessionId ?? null) : explicitSessionId
   const visualOwner = useMemo(
     () =>
       context && sessionId
@@ -116,14 +129,17 @@ export function BotGroupTranscriptOwner({
         : null,
     [context, sessionId, tabId]
   )
+  const preview = useContext(BotGroupImagePreviewContext)
+  const member = preview ? turn : undefined
   const image = useMemo(
     () => ({
       fileLinkContext: context?.fileLinkContext ?? null,
       runtimeContext: context?.runtimeContext ?? null,
       sessionId,
+      preview: member && context ? preview?.(member, context.fileLinkContext) : undefined,
       isVisible
     }),
-    [context, sessionId, isVisible]
+    [context, sessionId, isVisible, member, preview]
   )
   return (
     <NativeChatTranscriptScope

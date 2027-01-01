@@ -9,6 +9,7 @@ import { orderTitle } from './identity'
 import { workStatusLabel, type WorkOrder } from './model'
 import { canReadReceipt } from './receipt-origin'
 import { openReceiptRoom, visitReceipt } from './receipt-visit'
+import { RepairObservations } from './Repair'
 import { placeMembers, workPlaces } from './seating'
 import { findPiece, locateInstalled, visitSite, withdrawSeat } from './site'
 import { installationAt } from './store'
@@ -55,6 +56,7 @@ function Edition({ order, old }: { order: WorkOrder; old: WorkOrder['history'][n
       <p className="whitespace-pre-wrap">
         第 {old.revision} 版 · {workStatusLabel(old.status, order)} · {old.description}
       </p>
+      <RepairObservations order={old} />
       {old.checked && <p>该版复试 · {old.checked.note}</p>}
     </>
   )

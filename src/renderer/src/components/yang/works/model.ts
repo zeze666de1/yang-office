@@ -246,6 +246,19 @@ const revision = feedback.extend({
       })
     )
     .optional(),
+  // Observations are tied to a delivery but never count as formal pass/fail checks.
+  repairObservations: z
+    .array(
+      check.extend({
+        deliveryId: text,
+        operationId: text,
+        sha256: text,
+        version: text,
+        running: build,
+        reproduced: z.boolean()
+      })
+    )
+    .optional(),
   repairTests: z
     .array(
       check.extend({

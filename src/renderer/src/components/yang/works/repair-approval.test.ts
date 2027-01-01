@@ -16,10 +16,10 @@ import {
   workBrief,
   workStage
 } from './dispatch'
-import { workOrder, workTag } from './model'
+import { recordOf, workOrder, workTag } from './model'
 import { originalFiles, receiptRow, repairReview } from './receipt-origin'
 import { directQuestion, sourceOnly } from './repair-approval'
-import { repairUpdates } from './repair-proof'
+import { candidateTrial, observeCandidate, repairUpdates } from './repair-proof'
 
 const manager = { id: 'gm', name: '总经理' }
 const works = { id: 'works', name: '工务总监' }
@@ -298,6 +298,17 @@ describe('copy repair with a candidate trial', () => {
     ]
   }
 
+  const candidate = {
+    deliveryId: edition.id,
+    operationId: edition.operation,
+    stage: 'candidate' as const,
+    version: '1.5.9-rc.2',
+    reproduction: '窄窗',
+    change: '移开',
+    rollback: '还原',
+    test: '复试'
+  }
+
   it('keeps the original decision and the engineering edition without installing or passing a trial', () => {
     const rows = thread()
     const current = workOrder.parse(replay(rows, office, [edition]))
@@ -309,16 +320,7 @@ describe('copy repair with a candidate trial', () => {
     })
     expect(latestRepair(current)?.operationId).toBe('op8')
     expect(rows[0].turns[0].reply).toBe(grant)
-    const proof = {
-      deliveryId: edition.id,
-      operationId: edition.operation,
-      stage: 'candidate' as const,
-      version: '1.5.9-rc.2',
-      reproduction: '窄窗',
-      change: '移开',
-      rollback: '还原',
-      test: '复试'
-    }
+    const proof = candidate
     const stable = { kind: 'stable' as const, version: '1.5.9' }
     const next = workOrder.parse({ ...current, ...repairUpdates(current, proof, stable) })
     expect(currentRepairProof(next)).toBe(true)
@@ -331,6 +333,40 @@ describe('copy repair with a candidate trial', () => {
       expect(() => repairUpdates(current, released, stable)).toThrow()
     }
     expect(() => repairUpdates(replay(mail()), proof, stable)).toThrow()
+  })
+
+  it('keeps observations for later candidates on the verified edition without completing the repair', () => {
+    const order = workOrder.parse(replay(thread(), office, [edition]))
+    const proof = { ...candidate, sha256: 'a'.repeat(64), version: '1.5.9-rc.7' }
+    const running = { kind: 'candidate' as const, version: '1.5.9-rc.9' }
+    const original = { ...order, ...repairUpdates(order, proof, running) }
+    const trial = candidateTrial(original, running)
+    const observe = (item = original, copy = proof, build = running) =>
+      observeCandidate(item, trial, copy, build, '从项目板进入，标题完整', false)
+    const saved = workOrder.parse(JSON.parse(JSON.stringify({ ...original, ...observe() })))
+    expect(recordOf(saved).repairObservations).toEqual([
+      expect.objectContaining({
+        version: '1.5.9-rc.7',
+        running,
+        deliveryId: edition.id,
+        operationId: edition.operation,
+        sha256: proof.sha256,
+        note: '从项目板进入，标题完整',
+        reproduced: false
+      })
+    ])
+    expect(saved.repairEvidence).toEqual(proof)
+    expect(saved.installation).toBeUndefined()
+    expect(saved.checked).toBeUndefined()
+    expect(saved.repairTests).toBeUndefined()
+    expect(workStage(saved)).toBe('making')
+    expect(candidateTrial(original, { ...running, version: proof.version })).toBeDefined()
+    expect(candidateTrial(original, { ...running, version: '1.5.9-rc.6' })).toBeUndefined()
+    expect(candidateTrial(original, { kind: 'stable', version: '1.5.9' })).toBeUndefined()
+    expect(() => observe({ ...original, receipts: replay(mail()).receipts })).toThrow()
+    expect(() => observe(original, { ...proof, operationId: 'other' })).toThrow()
+    expect(() => observe(original, { ...proof, sha256: 'b'.repeat(64) })).toThrow()
+    expect(() => observe(original, proof, { ...running, version: '1.5.9-rc.10' })).toThrow()
   })
 
   it('requires a direct current decision with both limits, never assembled from two answers', () => {

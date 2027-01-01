@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentProps } from 'react'
+import { BotGroupImagePreviewContext } from '@/components/bots/BotGroupTranscriptOwner'
+import { useReceiptImages } from './ReceiptImage'
 import { BotGroupMessageList } from '@/components/bots/BotGroupMessageList'
 import { NativeChatAnswerPreviewContext } from '@/components/native-chat/messages/rows/native-chat-bot-answer-context'
 import {
@@ -17,6 +19,9 @@ import { watchReceiptTurn } from './receipt-landing'
 type Props = ComponentProps<typeof BotGroupMessageList> & { roster: BotGroup; roomId: string }
 
 export function ReceiptMessages({ roster, roomId, ...props }: Props) {
+  const images = useReceiptImages(
+    props.hostId === 'local' && roomId === (props.threadId ?? props.groupId) ? roomId : null
+  )
   const visit = useReceiptVisit(props.ownerRows)
   const query = useNativeChatFindQuery()
   const preview = useCallback(
@@ -74,7 +79,9 @@ export function ReceiptMessages({ roster, roomId, ...props }: Props) {
   return (
     <>
       <NativeChatAnswerPreviewContext value={props.findActive ? preview : projectAnswerMarkdown}>
-        <BotGroupMessageList {...props} revealIndex={index} />
+        <BotGroupImagePreviewContext value={images}>
+          <BotGroupMessageList {...props} revealIndex={index} />
+        </BotGroupImagePreviewContext>
       </NativeChatAnswerPreviewContext>
       {here && !visit && copy?.text && (
         <ReceiptOriginal text={copy.text} title={copy.title} close={() => setCopy(undefined)} />

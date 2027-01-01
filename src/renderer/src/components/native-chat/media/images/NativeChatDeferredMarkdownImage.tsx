@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { basename } from '@/lib/path'
 import { routeNativeChatHref } from '../../../../../../shared/native-chat/file-access/native-chat-href-routing'
+import { NativeChatMarkdownImageOwnerContext } from './native-chat-markdown-image-owner'
 import { NativeChatMarkdownImage } from './NativeChatMarkdownImage'
 import { observeTranscriptVisibility } from './native-chat-image-visibility'
 
@@ -13,6 +14,7 @@ export function NativeChatDeferredMarkdownImage(props: {
   src?: string
   alt?: string
 }): React.JSX.Element {
+  const owner = useContext(NativeChatMarkdownImageOwnerContext)
   const placeholderRef = useRef<HTMLSpanElement>(null)
   const [near, setNear] = useState(false)
   useEffect(() => {
@@ -27,7 +29,11 @@ export function NativeChatDeferredMarkdownImage(props: {
     })
   }, [near])
   if (near) {
-    return <NativeChatMarkdownImage {...props} />
+    return (
+      (props.src ? owner?.preview?.(props.src, props.alt) : undefined) ?? (
+        <NativeChatMarkdownImage {...props} />
+      )
+    )
   }
   const route = routeNativeChatHref(props.src)
   // Screen readers still meet the image by name before it mounts.
