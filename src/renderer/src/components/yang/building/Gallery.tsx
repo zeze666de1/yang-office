@@ -7,6 +7,7 @@ import {
   MessagesSquare,
   RotateCcw
 } from 'lucide-react'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Delivery } from '../../../../../shared/yang-deliveries'
@@ -25,6 +26,8 @@ import type { Navigate } from './places'
 
 function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; go: Navigate }) {
   const image = usePicture(row)
+  const actions = useRef<HTMLDivElement>(null)
+  useKeepFloatingTerminalTriggerClear(actions)
   const [working, lock] = useState(false)
   const [problem, report] = useState('')
   async function change(adopt: boolean) {
@@ -75,7 +78,7 @@ function RetainedVersion({ row, rows, go }: { row: Delivery; rows: Delivery[]; g
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      <div ref={actions} className="flex flex-wrap items-center gap-1">
         <Button size="sm" disabled={working} onClick={() => void change(false)}>
           <FolderOpen />
           取件

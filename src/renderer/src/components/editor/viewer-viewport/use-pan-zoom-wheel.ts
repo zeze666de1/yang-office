@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type React from 'react'
 import { getPinchZoomFactor, getWheelDeltaPixels } from './image-viewer-zoom'
 import {
@@ -68,14 +68,22 @@ export function usePanZoomAltHeld(active: boolean): [boolean, (held: boolean) =>
 /** Tracks the canvas element's client dimensions via ResizeObserver. */
 export function usePanZoomViewportSize(canvas: HTMLDivElement | null): PanZoomSize | null {
   const [viewport, setViewport] = useState<PanZoomSize | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!canvas) {
       return
     }
-    const observer = new ResizeObserver(() =>
-      setViewport({ width: canvas.clientWidth, height: canvas.clientHeight })
-    )
-    // observe() delivers the initial size, so no synchronous measure is needed.
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = canvas
+      if (!width || !height) {
+        return
+      }
+      setViewport((prev) =>
+        prev?.width === width && prev.height === height ? prev : { width, height }
+      )
+    }
+    // Decoding can beat the first observer callback. Fit before painting a loaded image.
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(canvas)
     return () => observer.disconnect()
   }, [canvas])

@@ -1,6 +1,6 @@
 // Page parts the floating terminal button must never cover, such as the item page's comment box. The button
 // gets out of their way by showing just below or above them, so pages never reserve space for it.
-import { useEffect, useSyncExternalStore, type RefObject } from 'react'
+import { useLayoutEffect, useSyncExternalStore, type RefObject } from 'react'
 import type { FloatingTerminalTriggerKeepClearRect } from './floating-terminal-trigger-position'
 
 const NONE: readonly FloatingTerminalTriggerKeepClearRect[] = []
@@ -196,7 +196,8 @@ export function useKeepFloatingTerminalTriggerClear(
   options?: { observeStyle?: boolean }
 ): void {
   const observeStyle = options?.observeStyle === true
-  useEffect(() => {
+  // Register new controls before paint. Later changes still share the frame measurement.
+  useLayoutEffect(() => {
     const node = enabled ? element.current : null
     return node ? keepClearOf(node, observeStyle) : undefined
   }, [element, enabled, observeStyle])

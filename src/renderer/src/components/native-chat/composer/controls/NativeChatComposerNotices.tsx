@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { AlertCircle, EyeOff, Paperclip, ServerOff, Smartphone, X } from 'lucide-react'
+import { useKeepFloatingTerminalTriggerClear } from '@/components/floating-terminal/trigger/floating-terminal-trigger-keep-clear'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -16,6 +18,12 @@ export function NativeChatComposerNotices({
   notices: readonly NativeChatComposerNotice[]
   className?: string
 }): React.JSX.Element {
+  // A sign-in action can appear above the composer before the dock resize is delivered.
+  const region = useRef<HTMLUListElement>(null)
+  useKeepFloatingTerminalTriggerClear(
+    region,
+    notices.some((notice) => !!notice.signIn)
+  )
   if (notices.length === 0) {
     return <ul aria-live="polite" />
   }
@@ -24,6 +32,7 @@ export function NativeChatComposerNotices({
   )
   return (
     <ul
+      ref={region}
       aria-live="polite"
       className={cn(
         'divide-y divide-border overflow-hidden rounded-md border border-border bg-card text-xs text-card-foreground',
