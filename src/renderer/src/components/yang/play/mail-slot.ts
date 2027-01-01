@@ -157,7 +157,8 @@ export function slideCallout(
   scale: number,
   used: Zone[],
   stops: Zone[],
-  paired: boolean
+  paired: boolean,
+  sideInset = 2
 ): [number, number] {
   const a = x + offset[0] * scale
   const b = y + offset[1] * scale
@@ -166,8 +167,8 @@ export function slideCallout(
     return offset
   }
   const row = used.concat(stops).sort((l, r) => l.x - r.x)
-  const low = Math.max(2, owner.x - 2 * w)
-  const high = Math.min(bounds.width - w - 2, owner.x + owner.w + w)
+  const low = Math.max(sideInset, owner.x - 2 * w)
+  const high = Math.min(bounds.width - w - sideInset, owner.x + owner.w + w)
   const rows = new Set([y, b, 2, bounds.height - h - 2])
   for (const r of row) {
     rows.add(r.y - h - 1.5)

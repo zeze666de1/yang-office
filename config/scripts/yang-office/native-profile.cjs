@@ -12,6 +12,7 @@ const {
   inventory,
   digest: fileDigest,
   projectReference,
+  historyBoundary,
   offlineDatabase,
   readJSON,
   writeJSON,
@@ -581,6 +582,14 @@ function verify(stage, target = stage) {
       )
     }
   }
+  if (receipt.summary.edition || receipt.editionSha256 !== undefined) {
+    check(
+      receipt.summary.edition &&
+        receipt.editionSha256 ===
+          digest(require('./profile-edition.cjs').editionFiles(stage, receipt.summary.edition)),
+      'delivery files changed after import'
+    )
+  }
   const homes = projectedHomes(directory(join(stage, 'bots')), profile)
   const dir = DirectorySchema.parse(readJSON(join(receipts, 'directory.json')))
   check(
@@ -607,6 +616,9 @@ async function run(action, options) {
   if (action === 'inspect') {
     return {
       ...metrics(profile, room),
+      ...(options.editions && {
+        editions: require('./profile-edition.cjs').listEditions(source, profile, readOnly)
+      }),
       ...memoryReport,
       sourceRevision: revision,
       folderRepoIds: profile.repos
@@ -632,6 +644,11 @@ async function run(action, options) {
     privateSessionsImported: 0
   }
   const inputs = [source, homesDir, ...Object.values(mapping)]
+  const edition = options.edition && require('./profile-edition.cjs')
+  const work = edition && historyBoundary(options['work-root'])
+  if (work) {
+    inputs.push(work)
+  }
   return publishNew(target, inputs, async (stage) => {
     const receipts = join(stage, receiptFolder)
     // Read the same offline company before detaching private sessions. Publish only
@@ -670,10 +687,28 @@ async function run(action, options) {
     }
     writeState(stage, domains)
     writeRooms(stage, room)
+    if (edition) {
+      summary.edition = await edition.importEdition({
+        id: options.edition,
+        source,
+        work,
+        stage,
+        target,
+        profile,
+        domains,
+        dir,
+        room,
+        readOnly,
+        homesDir
+      })
+    }
     writeJSON(join(receipts, 'directory.json'), dir)
     writeJSON(join(receipts, 'receipt.json'), {
       version: 1,
       ...(history && { historySha256: fileDigest(join(receipts, 'history.json')) }),
+      ...(edition && {
+        editionSha256: digest(edition.editionFiles(stage, summary.edition))
+      }),
       homeFiles: digest(inventory(join(stage, 'bots'))),
       summary: history ? { ...summary, history } : summary,
       hashes: fingerprints(domains, room, homes, dir)

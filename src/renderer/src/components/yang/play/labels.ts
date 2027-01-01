@@ -33,6 +33,8 @@ type CompassLayout = {
 // delivery moves with its button so the visible file remains the click target.
 export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
   const prior = new WeakMap<HTMLElement, [number, number]>()
+  const wrapped = new WeakMap<HTMLElement, string>()
+  const wrapKey = (el: HTMLElement) => `${host.offsetWidth}:${el.getAttribute('aria-label')}`
   const tags = new Set<HTMLElement>()
   let pawns: HTMLElement[] = []
   let nearby: HTMLElement | null = null
@@ -45,6 +47,11 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
       return
     }
     function measure(el: HTMLElement): Box {
+      // A narrower scroll is sticky for this delivery and room width, not for the next one.
+      if (wrapped.has(el) && wrapped.get(el) !== wrapKey(el)) {
+        el.style.maxWidth = ''
+        wrapped.delete(el)
+      }
       const rect = el.getBoundingClientRect()
       const [dx, dy] = prior.get(el) ?? [0, 0]
       return {
@@ -230,16 +237,22 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
           owner.node.dataset.document === 'delivery' &&
           el.querySelector('span:not(.ga-art)')?.getClientRects().length
         ) {
-          offset = slideCallout(
-            box,
-            offset,
-            owner,
-            bounds,
-            scale,
-            used.concat(stops, fixtures, pawns.map(measure)),
-            [boardBox],
-            false
-          )
+          const avoid = used.concat(stops, fixtures, pawns.map(measure))
+          const target = [boardBox]
+          const fit = (edge: number, area = box, start = offset) =>
+            slideCallout(area, start, owner, bounds, scale, avoid, target, false, edge)
+          const normal = fit(2)
+          // Only the scroll’s one-pixel horizontal rim needs room at the stage edge.
+          offset = normal === offset ? fit(scale) : normal
+          // Still on the board? Let the existing two-line scroll fit beside the desk.
+          // ResizeObserver measures the reflow and repeats the same collision checks.
+          const at = { x: x + offset[0] * scale, y: y + offset[1] * scale, w, h }
+          const lane = { ...boardBox, w: bounds.width * 0.24, h }
+          const start: [number, number] = [0, 0]
+          if (w > lane.w && overlap(at, boardBox) && fit(scale, lane, start) !== start) {
+            wrapped.set(el, wrapKey(el))
+            el.style.maxWidth = '24cqw'
+          }
         }
       }
       const [dx, dy] = offset
