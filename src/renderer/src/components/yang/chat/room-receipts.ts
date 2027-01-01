@@ -187,13 +187,12 @@ export function requestLine(message: BotGroupMessage, turn: BotGroupTurn) {
   return (line.startsWith(prefix) ? line.slice(prefix.length).trimStart() : line).slice(0, 100)
 }
 
-// Old listings have no operation ID. Use only the open room's already indexed, unambiguous reply.
-export function openedRoomPreview(
+// Old listings have no operation ID. Require one unambiguous source on the current page.
+export function roomPreviewSource(
   group: BotGroup,
   room: string,
   cursor: string,
-  messages: readonly BotGroupMessage[],
-  sessions: ReadonlyMap<string, Pick<Session, 'readCurrent' | 'groupTurnItems'>>
+  messages: readonly BotGroupMessage[]
 ) {
   const { latest } = group
   if (!cursor || !latest?.authorName) {
@@ -229,14 +228,32 @@ export function openedRoomPreview(
   ) {
     return
   }
-  const session = sessions.get(seat.sessionId)
-  if (!session?.readCurrent) {
-    return
-  }
-  const display = readBotGroupDisplayTurn(seat, session.groupTurnItems)
+  return seat
+}
+
+export function seatReplyPreview(
+  seat: BotGroupTurn,
+  at: number,
+  read: Session['groupTurnItems'] | undefined
+) {
+  const display = readBotGroupDisplayTurn(seat, read)
   const result = !display.openerKeepsTurn && botGroupReplyWithPreview(display.journalItems)
-  return result && result.completedAt === latest.at && result.text === seat.reply
+  return result && result.completedAt === at && result.text === seat.reply
     ? result.preview
+    : undefined
+}
+
+export function openedRoomPreview(
+  group: BotGroup,
+  room: string,
+  cursor: string,
+  messages: readonly BotGroupMessage[],
+  sessions: ReadonlyMap<string, Pick<Session, 'readCurrent' | 'groupTurnItems'>>
+) {
+  const seat = roomPreviewSource(group, room, cursor, messages)
+  const session = seat && sessions.get(seat.sessionId)
+  return seat && group.latest && session?.readCurrent
+    ? seatReplyPreview(seat, group.latest.at, session.groupTurnItems)
     : undefined
 }
 

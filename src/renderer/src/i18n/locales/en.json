@@ -22,6 +22,8 @@
       "respond": "Respond now",
       "delivery": "{{author}} submitted “{{filename}}”",
       "colleague": "A colleague",
+      "roomReply": "Awaiting reply · {{total}}",
+      "roomReplyShort": "Req: {{total}}",
       "viewDelivery": "View delivery",
       "groupQuestion": "{{name}} is waiting for your reply in the group",
       "viewMessage": "View message",

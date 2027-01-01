@@ -22,6 +22,8 @@
       "respond": "现在答",
       "delivery": "{{author}} 交了「{{filename}}」",
       "colleague": "同事",
+      "roomReply": "等你回话 · {{total}}",
+      "roomReplyShort": "待答 {{total}}",
       "viewDelivery": "取件",
       "groupQuestion": "{{name}} 在群里等你回话",
       "viewMessage": "看原话",

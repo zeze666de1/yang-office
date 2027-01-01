@@ -1,8 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect } from 'react'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { previewLine } from './preview-line'
 import type { BotGroupRoomTools } from '@/components/bots/bot-group-room-tools'
-import { openedRoomPreview, requestLine } from './room-receipts'
+import { openedRoomPreview, roomPreviewSource, requestLine } from './room-receipts'
 import {
   questionCursor,
   scanQuestions,
@@ -14,27 +14,18 @@ import {
   type BotGroup,
   type BotGroupMessage
 } from '../../../../../shared/bots/bot-group'
-
-export type RoomSignal = {
-  room: string
-  group: string
-  title: string
-  by: string
-  text: string
-  at: number
-  working: string[]
-  workerIds?: string[]
-  unread: boolean
-  questions?: readonly FollowUp[]
-  latestQuestion?: boolean
-  opened?: { saved: string; text: string }
-}
-
+import {
+  registry,
+  publish,
+  samePreviewSource,
+  useRoomSignals,
+  type RoomSignal
+} from './room-signal-store'
+export { useRoomSignals, useRoomSeatPreview, type RoomSignal } from './room-signal-store'
 const seenKey = (id: string) => `yang.office.seen.v1:${id}`
 const start = Date.now()
 const questionKey = (group: string, room: string) =>
   `yang.office.questions.v1:${JSON.stringify([group, room])}`
-const registry = new Map<string, { item: RoomSignal; cursor: string; follow: QuestionCursor }>()
 function readQuestions(group: string, room: string) {
   try {
     return questionCursor(localStorage.getItem(questionKey(group, room)))
@@ -86,24 +77,6 @@ export function dismissQuestion(q: FollowUp) {
   }
 }
 const active = new Map<string, Map<string, string>>()
-const listeners = new Set<() => void>()
-let current: readonly RoomSignal[] = []
-function publish() {
-  current = Array.from(registry.values(), (v) => v.item).sort((a, b) => b.at - a.at)
-  for (const listener of listeners) {
-    listener()
-  }
-}
-const subscribe = (fn: () => void) => {
-  listeners.add(fn)
-  return () => {
-    listeners.delete(fn)
-  }
-}
-export function useRoomSignals() {
-  return useSyncExternalStore(subscribe, () => current)
-}
-
 function showOpenedPreview(room: string, opened?: RoomSignal['opened']) {
   const entry = registry.get(room)
   const prior = entry?.item.opened
@@ -136,11 +109,19 @@ export function roomLatestLine(group: BotGroup, signals: readonly RoomSignal[]) 
   }
   const rooms = signals.filter((s) => s.group === group.id)
   const matching = rooms.filter((s) => s.at === latest.at && s.by === latest.authorName)
-  const opened =
+  const row =
     matching.length === 1 && rooms.length === 1 + (group.threads?.length ?? 0)
-      ? matching[0]?.opened
+      ? matching[0]
       : undefined
-  return previewLine(opened?.saved === latest.text ? opened.text : latest.text)
+  const watched = row?.watched
+  const members =
+    row?.room === group.id ? group.members : group.threads?.find((t) => t.id === row?.room)?.members
+  const preview =
+    row?.opened ??
+    (watched && members?.some((m) => m.botId === watched.botId && m.sessionId === watched.sessionId)
+      ? watched
+      : undefined)
+  return previewLine(preview?.saved === latest.text ? preview.text : latest.text)
 }
 
 // A restored turn can have neither a reply nor an end marker. Only live session
@@ -265,6 +246,13 @@ export function signalRoom(
 ) {
   const { item, cursor, incoming } = summarizeRoom(group, thread, messages)
   const old = registry.get(item.room)
+  const latest = group.latest
+  const members = thread ? group.threads?.find((t) => t.id === thread)?.members : group.members
+  const turn =
+    latest && item.at === latest.at && members
+      ? roomPreviewSource({ ...group, members }, item.room, cursor, messages)
+      : undefined
+  const source = turn && latest ? { turn, at: latest.at, saved: latest.text } : undefined
   const previous = old?.item.group === group.id ? old.follow : readQuestions(group.id, item.room)
   const { cursor: follow, open: questions } = scanQuestions(
     group,
@@ -296,6 +284,7 @@ export function signalRoom(
   if (
     old &&
     old.cursor === cursor &&
+    samePreviewSource(old.source, source) &&
     JSON.stringify(old.follow) === JSON.stringify(follow) &&
     JSON.stringify(old.item.questions) === JSON.stringify(questions) &&
     old.item.by === item.by &&
@@ -308,6 +297,11 @@ export function signalRoom(
   ) {
     return
   }
-  registry.set(item.room, { cursor, follow, item: { ...item, unread, questions, latestQuestion } })
+  registry.set(item.room, {
+    cursor,
+    follow,
+    source,
+    item: { ...item, unread, questions, latestQuestion }
+  })
   publish()
 }

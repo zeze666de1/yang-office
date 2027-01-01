@@ -558,6 +558,20 @@
     opacity: 0;
   }
 }
+.yp-object[data-binding]:is(:hover, :focus-visible, [data-active='true']) .yp-tag {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: clamp(min(10rem, 90cqw), 23cqw, 13rem);
+  padding-inline: 0.28rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-align: center;
+}
+.yp-object[data-binding='source'] .yp-tag {
+  word-break: keep-all;
+}
 .yp-room[data-marks='true'] .yp-door span:not(.ga-art),
 .yp-door:is(:hover, :focus-visible) span:not(.ga-art) {
   opacity: 1;

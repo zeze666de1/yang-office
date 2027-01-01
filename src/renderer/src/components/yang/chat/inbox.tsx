@@ -23,7 +23,7 @@ import {
 } from './inbox-store'
 import { dismissQuestionToast } from '../skin/chat-notifications'
 import { RoomCollector } from './RoomCollector'
-import { reportRoomWorker } from './room-signals'
+import { reportRoomWorker, useRoomSeatPreview } from './room-signals'
 
 export { useOfficeInbox, type OfficeRequest }
 type Seat = Omit<OfficeRequest, 'id' | 'kind'>
@@ -31,8 +31,9 @@ const host = { hostId: local } as const
 
 function SeatWatch({ seat }: { seat: Seat }) {
   const { sessionId } = seat
-  const { prompt, current, working, id } = useOfficePrompt(sessionId)
+  const { prompt, current, working, id, journal } = useOfficePrompt(sessionId)
   const room = seat.threadId ?? seat.groupId
+  useRoomSeatPreview(room, seat.botId, sessionId, current && !working, journal)
   useEffect(() => {
     if (!room || !current || !working || id) {
       return undefined

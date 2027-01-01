@@ -202,11 +202,33 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
+/* Keep the sender visible in the gap between the compass and wall objects. */
+.yo-push[data-waiting] {
+  padding-inline: clamp(0.2rem, (var(--yo-mail-space) - 19em) / 2, 0.8rem);
+}
 [data-compact-mail] > .yo-push {
   top: 2px;
   height: 28px;
   gap: 0.3rem;
   padding: 0 0.45rem;
+}
+[data-mail-reply='brief'] {
+  display: none;
+}
+@container office (max-width: 820px) {
+  [data-mail-reply='full'] {
+    display: none;
+  }
+  [data-mail-reply='brief'] {
+    display: inline;
+  }
+  [data-compact-mail] > .yo-push[data-waiting] {
+    padding-inline: 0.2rem;
+    font-size: clamp(var(--text-2xs), 2cqw, var(--text-xs));
+  }
+  [data-compact-mail] > .yo-push[data-waiting] > .ga-art {
+    display: none;
+  }
 }
 .yo-push:hover,
 .yo-alert:hover {

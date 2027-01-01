@@ -1,3 +1,6 @@
+// @vitest-environment happy-dom
+import { act, renderHook } from '@testing-library/react'
+import { agentJournalSubmissionKey } from '../../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { expect, it } from 'vitest'
 import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
 import { botGroupRoomTimeline } from '../../../../../shared/bots/bot-group-room-order'
@@ -5,7 +8,15 @@ import { openedRoomPreview } from './room-receipts'
 import type { BotGroup, BotGroupMessage } from '../../../../../shared/bots/bot-group'
 import { answerOnce, reportPrompt, type OfficeRequest } from './inbox-store'
 import { catchUpRoom, parseCursor } from './room-cursor'
-import { reportRoomWorker, summarizeRoom } from './room-signals'
+import {
+  forgetRoom,
+  reportRoomWorker,
+  roomLatestLine,
+  signalRoom,
+  summarizeRoom,
+  useRoomSeatPreview,
+  useRoomSignals
+} from './room-signals'
 
 const group: BotGroup = {
   id: 'group',
@@ -43,7 +54,7 @@ it('uses the image-aware preview for unread replies without changing the origina
   expect(summarizeRoom(group, room.threadId, [literal]).item.text).toBe(literal.text)
 })
 
-it('recovers only the verified operation in an old sidebar without rewriting its reply', () => {
+function oldListing() {
   const post = message(42, 'Viewed image\n\n**Ready**')
   const [turn] = post.turns
   const members = [{ botId: turn.botId, sessionId: turn.sessionId }]
@@ -65,6 +76,11 @@ it('recovers only the verified operation in an old sidebar without rewriting its
     observedAt: 91,
     turnScope: { kind: 'turn', turnItemId: 't' }
   }))
+  return { post, turn, members, latest, items }
+}
+
+it('recovers only the verified operation in an old sidebar without rewriting its reply', () => {
+  const { post, turn, members, latest, items } = oldListing()
   const live = {
     readCurrent: true,
     groupTurnItems: (id: string) => (id === turn.operationId ? items : [])
@@ -86,6 +102,52 @@ it('recovers only the verified operation in an old sidebar without rewriting its
   expect(turn.reply).toBe('Viewed image\n\n**Ready**')
   turn.revoked = true
   expect(read()).toBeUndefined()
+})
+
+it('uses the observed seat before opening a room and drops its preview on replacement', () => {
+  const { post, turn, members, latest, items } = oldListing()
+  const main = { ...post, threadId: undefined }
+  const g = { ...group, latest, members }
+  const original = 'Viewed image Ready'
+  const prompt: AgentJournalRenderItem = {
+    ...items[0],
+    itemId: agentJournalSubmissionKey(turn.operationId),
+    body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'Check' }] }
+  }
+  const journal = { items: [prompt, ...items], submissions: [] }
+  const view = renderHook(
+    ({ current, rows }) => {
+      useRoomSeatPreview(g.id, turn.botId, turn.sessionId, current, rows)
+      return useRoomSignals()
+    },
+    { initialProps: { current: true, rows: journal } }
+  )
+  const read = (target = g) => roomLatestLine(target, view.result.current)
+  try {
+    act(() => signalRoom(g, undefined, [main]))
+    expect(read()).toBe('Ready')
+    expect(read({ ...g, members: [{ ...members[0], botId: 'other' }] })).toBe(original)
+    expect(read({ ...g, latest: { ...latest, text: 'New' } })).toBe('New')
+    const literal: AgentJournalRenderItem = {
+      ...items[1],
+      body: { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: 'Viewed image' }] }
+    }
+    view.rerender({
+      current: true,
+      rows: { ...journal, items: [prompt, items[0], literal, items[2]] }
+    })
+    expect(read()).toBe(original)
+    view.rerender({ current: false, rows: journal })
+    expect(read()).toBe(original)
+    view.rerender({ current: true, rows: journal })
+    expect(read()).toBe('Ready')
+    act(() => signalRoom(g, undefined, [{ ...main, turns: [{ ...turn, revoked: true }] }]))
+    expect(read()).toBe(original)
+    expect(turn.reply).toBe('Viewed image\n\n**Ready**')
+  } finally {
+    view.unmount()
+    forgetRoom(g.id)
+  }
 })
 
 it('does not attach a newer preview to a separately published older reply', () => {

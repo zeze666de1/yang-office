@@ -23,8 +23,11 @@ function wordsOf(line: string): string {
 }
 
 function looksSecret(line: string): boolean {
+  // The drive colon in a second Markdown link can look like an assignment to "pin" in the first.
+  // Ignore just that colon for field matching. Check the original line for key shapes and log redaction.
+  const fields = line.replace(/(\]\([a-z]):(?=[\\/])/gi, '$1')
   // redactString is the log redactor; anything it would rewrite is a line to leave out.
-  return SECRET_LINE.test(wordsOf(line)) || SECRET_SHAPE.test(line) || redactString(line) !== line
+  return SECRET_LINE.test(wordsOf(fields)) || SECRET_SHAPE.test(line) || redactString(line) !== line
 }
 
 type SecretRead = {
