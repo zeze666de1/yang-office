@@ -15088,6 +15088,14 @@
   {
     "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
     "kind": "jsx-text",
+    "text": "仅限副本修复与候选复试，未授权安装、发布或正式施工。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/Repair.tsx",
+    "kind": "jsx-text",
     "text": "本版只核对指定副本的源码修订和独立复验记录，不含发布或安装许可。另有正式交件时，请在原单「再补一句」写明新依据，存为下一版重新交办。",
     "dynamic": false,
     "count": 1,
@@ -16511,7 +16519,15 @@
   },
   {
     "filePath": "src/renderer/src/components/yang/works/WorkHistory.tsx",
-    "kind": "jsx-text",
+    "kind": "jsx-expression",
+    "text": "本版批复仅限副本修复与候选复试，未授权发布或安装。",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Yang Office maintenance and furniture uses Chinese in game (README.en.md, Enter the office)."
+  },
+  {
+    "filePath": "src/renderer/src/components/yang/works/WorkHistory.tsx",
+    "kind": "jsx-expression",
     "text": "本版批复仅限隔离副本的源码核修。",
     "dynamic": false,
     "count": 1,

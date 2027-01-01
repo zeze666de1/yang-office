@@ -2,8 +2,9 @@ import type { Delivery } from '../../../../../shared/yang-deliveries'
 import type { Company } from '../company/roster'
 import type { SessionRow } from '../workshop/history'
 import { managerDecision } from './decision'
+import { copyTrialDecision } from './repair-scope'
 import { workTag, type WorkOrder, type WorkReceipt } from './model'
-import { noteRepairTrial } from './repair-trial'
+import { noteCandidateReads, noteRepairTrial } from './repair-trial'
 import {
   identifiedTurn,
   peerReadEnvelope,
@@ -13,25 +14,7 @@ import {
   silentMail
 } from './wiring-evidence'
 
-// This permission is about source in the designated working copy. It does not authorize a
-// deployment, installation or retest. A later edition is judged on its own original request.
-export function sourceOnly(order: WorkOrder) {
-  const posted = order.posted
-  return (
-    order.target.kind === 'software' &&
-    !!posted &&
-    order.receipts.some(
-      (r) =>
-        r.role === 'manager' &&
-        r.revision === order.revision &&
-        r.botId === posted.botId &&
-        r.sessionId === posted.sessionId &&
-        r.operationId === posted.operationId &&
-        r.action === 'approve' &&
-        r.repairScope === 'source'
-    )
-  )
-}
+export { sourceOnly } from './repair-scope'
 
 export function clauses(row: SessionRow, order: WorkOrder) {
   return (row.answer ?? '')
@@ -242,6 +225,17 @@ export function repairReceipts(
   const engineers = rows.filter(
     (r, i) => receipts[i].role === 'engineering' && directQuestion(root, r)
   )
+  if (
+    root.turn.reply &&
+    !root.turn.answer &&
+    !root.turn.continuedBy &&
+    copyTrialDecision(root.turn.reply.replace(workTag(order), '').trim(), order.revision)
+  ) {
+    const result = [...receipts]
+    result[0] = { ...first, action: 'approve', repairScope: 'source', candidateTrial: true }
+    noteCandidateReads(rows, result, deliveries, order.revision)
+    return result
+  }
   if (!limitedApproval(order, company, rows, receipts, engineers)) {
     return receipts
   }

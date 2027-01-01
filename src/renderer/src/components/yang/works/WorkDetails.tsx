@@ -307,7 +307,9 @@ export function WorkReceipts({
             : expand && r.role === 'engineering' && r.action === 'note'
               ? '工务跟进中 · 暂无新意见'
               : r.repairScope === 'source'
-                ? '仅批准隔离副本核修'
+                ? r.candidateTrial
+                  ? '仅批准副本修复与候选复试'
+                  : '仅批准隔离副本核修'
                 : (repair ?? actions[r.action])
         return (
           <div key={r.operationId} className="space-y-1 border-l pl-2 text-xs">

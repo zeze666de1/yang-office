@@ -140,6 +140,11 @@ export function Pawn({ actor, room, screen, profile }: ActorProps) {
           <span>{smallTalk}</span>
         </button>
       ) : null}
+      {delivery && !isVisitor && room.key === 'project' && screen.actors.length > 4 && (
+        <span className="yp-caption yp-file-tip" aria-hidden="true">
+          {work}
+        </span>
+      )}
       {isVisitor && work && !knock && (
         <button
           type="button"

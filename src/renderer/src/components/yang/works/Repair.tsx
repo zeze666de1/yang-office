@@ -15,7 +15,7 @@ import {
   selectRepairProof,
   type Proof
 } from './repair-proof'
-import { sourceOnly } from './repair-approval'
+import { repairScope, sourceOnly } from './repair-scope'
 import { reviseWork } from './store'
 
 type Props = {
@@ -111,6 +111,9 @@ export function Repair({ order, files, unavailable, run, refresh }: Props) {
               : '尚未交办'}
         </p>
         <p>当前运行 · {buildLabel(current)}</p>
+        {repairScope(order) === 'candidate' && (
+          <p>仅限副本修复与候选复试，未授权安装、发布或正式施工。</p>
+        )}
         {sourceOnly(order) && (
           <p>
             本版只核对指定副本的源码修订和独立复验记录，不含发布或安装许可。另有正式交件时，请在原单「再补一句」写明新依据，存为下一版重新交办。

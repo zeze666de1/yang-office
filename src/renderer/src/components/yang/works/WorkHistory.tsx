@@ -146,7 +146,11 @@ export function WorkHistory({ order, company, unavailable, openRoom, run }: Prop
             <Edition order={order} old={old} />
             {old.checked && <TrialRecord checked={old.checked} openRoom={openRoom} />}
             {old.receipts.some((r) => r.repairScope === 'source') && (
-              <p>本版批复仅限隔离副本的源码核修。</p>
+              <p>
+                {old.receipts.some((r) => r.candidateTrial)
+                  ? '本版批复仅限副本修复与候选复试，未授权发布或安装。'
+                  : '本版批复仅限隔离副本的源码核修。'}
+              </p>
             )}
             {old.repairEvidence && (
               <p>

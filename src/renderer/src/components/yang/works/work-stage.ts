@@ -1,6 +1,6 @@
 import { requiresEngineer } from './brief'
 import type { WorkOrder, WorkStatus } from './model'
-import { sourceOnly } from './repair-approval'
+import { permitsProof } from './repair-scope'
 import { wiringCrew } from './wiring-evidence'
 
 export function latestDecision(order: WorkOrder) {
@@ -125,7 +125,7 @@ export function currentRepairProof(order: WorkOrder) {
   return (
     !!proof &&
     !!latest &&
-    (!sourceOnly(order) || proof.stage === 'source') &&
+    permitsProof(order, proof.stage) &&
     proof.operationId === latest.operationId &&
     latest.deliveryIds.includes(proof.deliveryId)
   )

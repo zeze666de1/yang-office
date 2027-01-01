@@ -25,6 +25,7 @@ import type { PlayItem } from '../../play'
 import type { Navigate } from '../places'
 
 type Index = { target: KnowledgeTarget; entries: KnowledgeBookmark[]; sources: KnowledgeSource[] }
+type Trigger = { button: HTMLButtonElement; spot: string }
 type Book = { item: PlayItem; entry?: KnowledgeBookmark; row?: Delivery }
 
 // Follow the curved shelves in archive.png. Leave the middle of the tree free for the shelf action.
@@ -199,7 +200,7 @@ export function useArchive(
   const profile = useAppStoreKey('activeOrcaProfileId')
   const origin = JSON.stringify([profile, enabled, initialPerson, initialRoom])
   const [pinned, setPinned] = useState<{ origin: string; scope: KnowledgeScope }>()
-  const [picking, select] = useState<string>()
+  const [picking, select] = useState<{ origin: string; trigger?: Trigger }>()
   const { personId, projectId } =
     pinned?.origin === origin ? pinned.scope : { personId: initialPerson, projectId: initialRoom }
   const anchor =
@@ -220,9 +221,9 @@ export function useArchive(
   const [choice, choose] = useState<{
     target: KnowledgeTarget
     id: string
-    trigger?: HTMLButtonElement
+    trigger?: Trigger
   }>()
-  const resume = useRef<HTMLButtonElement | null>(null)
+  const resume = useRef<Trigger | null>(null)
   const [revision, revise] = useState(0)
   const refresh = useCallback(() => revise((v) => v + 1), [])
   useEffect(() => {
@@ -260,36 +261,61 @@ export function useArchive(
     choice && choice.target === target
       ? current?.entries.find((e) => e.id === choice.id)
       : undefined
-  function open(id: string) {
-    if (enabled && id === 'shelf') {
-      select(origin)
+  function returnFocus(event: Event) {
+    const trigger = resume.current
+    const button = trigger?.button
+    resume.current = null
+    if (
+      button?.isConnected &&
+      button.dataset.spot === trigger?.spot &&
+      !button.disabled &&
+      !button.closest('[inert]') &&
+      document.activeElement === document.body
+    ) {
+      event.preventDefault()
+      button.focus({ preventScroll: true })
+    }
+  }
+  function open(id: string, spot = id, rememberBook?: (spot: string) => void) {
+    if (!enabled) {
+      return false
+    }
+    const button = document.activeElement
+    const trigger =
+      button instanceof HTMLButtonElement &&
+      button.dataset.spot === spot &&
+      button.matches(':focus-visible')
+        ? { button, spot }
+        : undefined
+    if (id === 'shelf') {
+      select({ origin, trigger })
       return true
     }
-    if (!enabled || !id.startsWith('archive/')) {
+    if (id === 'book' && trigger) {
+      rememberBook?.(spot)
+    }
+    if (!id.startsWith('archive/')) {
       return false
     }
     const picked = books.find((b) => b.item.id === id)
     if (picked?.row) {
       go('gallery', { itemId: picked.row.id, projectId: picked.row.room })
     } else if (picked?.entry && target) {
-      const button = document.activeElement
-      const trigger =
-        button instanceof HTMLButtonElement &&
-        button.dataset.spot === id &&
-        button.matches(':focus-visible')
-          ? button
-          : undefined
       choose({ target, id: picked.entry.id, trigger })
     }
     return true
   }
   const dialog =
-    enabled && picking === origin ? (
+    enabled && picking?.origin === origin ? (
       <Bookcase
         company={company}
         personId={personId}
         projectId={projectId}
-        close={() => select(undefined)}
+        close={() => {
+          resume.current = picking.trigger ?? null
+          select(undefined)
+        }}
+        onCloseAutoFocus={returnFocus}
         apply={(scope) => {
           setPinned({ origin, scope })
           select(undefined)
@@ -316,19 +342,7 @@ export function useArchive(
           target={target}
           source={current?.sources.find((s) => s.id === entry.sourceId)}
           refresh={refresh}
-          onCloseAutoFocus={(event) => {
-            const button = resume.current
-            resume.current = null
-            if (
-              button?.isConnected &&
-              button.dataset.spot === `archive/mark/${entry.id}` &&
-              !button.closest('[inert]') &&
-              document.activeElement === document.body
-            ) {
-              event.preventDefault()
-              button.focus({ preventScroll: true })
-            }
-          }}
+          onCloseAutoFocus={returnFocus}
           browse={() => {
             choose(undefined)
             go('knowledge', {

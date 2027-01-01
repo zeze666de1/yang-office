@@ -122,6 +122,7 @@ const receipt = z.object({
   operationId: text,
   role: z.enum(['manager', 'design', 'production', 'engineering', 'quality', 'user']),
   repairScope: z.literal('source').optional(),
+  candidateTrial: z.literal(true).optional(),
   action: z.enum([
     'review',
     'decline',

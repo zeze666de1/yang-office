@@ -7,7 +7,13 @@ export function overlap(a: Box, b: Box) {
   )
 }
 
-export function labelOptions({ x, y, w, h }: Box, owner: Box, speech: boolean) {
+export function labelOptions(
+  { x, y, w, h }: Box,
+  owner: Box,
+  speech: boolean,
+  centres: Box[] = [],
+  actors?: Box[]
+) {
   const { x: left, y: top, w: width, h: height } = owner
   const foot = top + height
   const above = top - h - 4
@@ -25,6 +31,24 @@ export function labelOptions({ x, y, w, h }: Box, owner: Box, speech: boolean) {
     [center, foot + h + 3],
     [center, above - h - 3]
   ]
+  if (actors) {
+    for (const r of actors) {
+      if (overlap({ x, y, w, h }, r)) {
+        options.push([x, r.y - h - 3], [r.x - w - 3, y], [r.x + r.w + 3, y])
+      }
+    }
+  }
+  // Slide a footplate just past the item instead of jumping a whole row in compact rooms.
+  if (!speech) {
+    for (const r of centres) {
+      if (overlap({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }, r)) {
+        options.push([r.x - w - 2, y], [r.x + r.w + 2, y])
+        if (r.y + r.h + 2 - y <= r.h) {
+          options.push([x, r.y + r.h + 2])
+        }
+      }
+    }
+  }
   return { above, foot, options }
 }
 

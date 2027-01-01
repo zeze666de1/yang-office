@@ -1,4 +1,5 @@
 import * as rule from './instructions'
+import { refusalOrLimit } from './repair-scope'
 import { seatCrew, seatDetail, seatReference, seatReport, seatUpdate } from './seat-reports'
 import { seatPlan, type Scope } from './seat-plan'
 
@@ -109,10 +110,9 @@ export function managerDecision(answer: string, label?: string, scope?: Scope): 
     /^(?:总经理(?:批复|意见)?|工务审批|工务决定|审批结论|结论|决定|批复)[：:，,\s]+/,
     ''
   )
-  const refusal =
-    /(?:[不未]予?|拒绝|不能|取消|暂时不)(?:批准|同意|施工|动工|开工)|撤[回销]|[别勿禁停]止?(?:装|动|施工|开工)|驳回/
-  if (refusal.test(decision)) {
-    return 'decline'
+  const stop = refusalOrLimit(decision, scope?.kind)
+  if (stop) {
+    return stop
   }
   if (otherVersion(decision, scope) || (scope?.kind === 'tool' && limitedWiring(decision))) {
     return 'review'

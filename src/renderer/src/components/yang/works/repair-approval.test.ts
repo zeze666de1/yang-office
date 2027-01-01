@@ -19,6 +19,7 @@ import {
 import { workOrder, workTag } from './model'
 import { originalFiles, receiptRow, repairReview } from './receipt-origin'
 import { directQuestion, sourceOnly } from './repair-approval'
+import { repairUpdates } from './repair-proof'
 
 const manager = { id: 'gm', name: '总经理' }
 const works = { id: 'works', name: '工务总监' }
@@ -251,6 +252,142 @@ const report = [
   '[工务单 JSON 原件](F:/team/修订.json) · [补丁](F:/team/change.patch)',
   '已核实原交件和请示均未操作，完整程序及原用户现场尚未复验，不代替本人验收。'
 ].join('\n\n')
+
+describe('copy repair with a candidate trial', () => {
+  const permission = '批准工务单第 1 版申请，限本地练习项目独立副本修复及实际候选复试。'
+  const restriction = '未批准安装、发布或正式施工。'
+  const grant = permission + restriction
+  const edition: Delivery = {
+    ...source,
+    relays: ['op9', 'op13'].map((operation) => ({
+      operation,
+      person: manager.id,
+      author: manager.name
+    }))
+  }
+  const link = '[本版](F:/team/修订.json)'
+  function thread(reply = grant) {
+    return [
+      post(1, manager, { reply, outcome: 'success', mailed: [works.id, design.id] }),
+      post(2, works, silent),
+      post(3, design, { ...silent, answer: '已核对位置。' }),
+      post(
+        4,
+        manager,
+        { ...silent, reply: '已请工务在复试时记录原入口。', mailed: [works.id] },
+        design
+      ),
+      post(5, works, silent),
+      post(6, manager, silent, works),
+      { ...post(8, works, { ...silent, answer: `候选修订。${link}` }), requester: undefined },
+      post(
+        9,
+        manager,
+        { ...silent, reply: `已转交${link}独立复试。`, mailed: [user.id, design.id] },
+        works
+      ),
+      post(10, user, { ...silent, answer: '已试用。' }),
+      post(11, design, { ...silent, answer: '仍有一处遮挡。' }),
+      post(12, manager, { ...silent, reply: '已看过测点。' }, user),
+      post(
+        13,
+        manager,
+        { ...silent, reply: `本版交付候选。局部未通过。${link} [测点](F:/team/测点.json)` },
+        design
+      )
+    ]
+  }
+
+  it('keeps the original decision and the engineering edition without installing or passing a trial', () => {
+    const rows = thread()
+    const current = workOrder.parse(replay(rows, office, [edition]))
+    expect(latestDecision(current)).toMatchObject({
+      operationId: 'op1',
+      action: 'approve',
+      repairScope: 'source',
+      candidateTrial: true
+    })
+    expect(latestRepair(current)?.operationId).toBe('op8')
+    expect(rows[0].turns[0].reply).toBe(grant)
+    const proof = {
+      deliveryId: edition.id,
+      operationId: edition.operation,
+      stage: 'candidate' as const,
+      version: '1.5.9-rc.2',
+      reproduction: '窄窗',
+      change: '移开',
+      rollback: '还原',
+      test: '复试'
+    }
+    const stable = { kind: 'stable' as const, version: '1.5.9' }
+    const next = workOrder.parse({ ...current, ...repairUpdates(current, proof, stable) })
+    expect(currentRepairProof(next)).toBe(true)
+    expect(workStage(next)).toBe('making')
+    expect(next.installation).toBeUndefined()
+    expect(next.checked).toBeUndefined()
+    for (const stage of ['release', undefined] as const) {
+      const released = { ...proof, version: stable.version, stage }
+      expect(currentRepairProof({ ...current, repairEvidence: released })).toBe(false)
+      expect(() => repairUpdates(current, released, stable)).toThrow()
+    }
+    expect(() => repairUpdates(replay(mail()), proof, stable)).toThrow()
+  })
+
+  it('requires a direct current decision with both limits, never assembled from two answers', () => {
+    for (const reply of [
+      grant,
+      ['批准本版申请，仅限独立工作副本修复并候选包复试。未批准安装。', annotation].join(''),
+      '同意本版申请：仅在工作副本内核修并对候选包复测，不含安装和上线。',
+      '**批准第1版工务单申请，只限隔离副本修复及候选复试。** 不批准正式施工。'
+    ]) {
+      expect(latestDecision(replay(thread(reply).slice(0, 3)))).toMatchObject({
+        action: 'approve',
+        candidateTrial: true
+      })
+    }
+    for (const reply of [
+      `转述：${grant}`,
+      `“${grant}”`,
+      grant.replace('1', '2'),
+      grant.replace('修复', '只读核查'),
+      `${permission}未批准安装或修复。`,
+      `${grant}待核。`,
+      `${grant}仍待复核。`,
+      `${grant}需老板确认。`,
+      `${grant}须先审核再处理。`,
+      `${grant}暂缓办理。`,
+      `${grant}撤销批准。`
+    ]) {
+      expect(canBuild(replay(thread(reply).slice(0, 3)))).toBe(false)
+    }
+    const split = thread(permission).slice(0, 3)
+    split[0].turns[0].answer = restriction
+    expect(canBuild(replay(split))).toBe(false)
+    const other = thread().slice(0, 3)
+    other[0].turns[0].sessionId = 'different'
+    expect(canBuild(replay(other))).toBe(false)
+  })
+
+  it('keeps holds, returns and missing relays effective through later progress', () => {
+    for (const extra of [
+      '撤销批准。',
+      '本单退回返工。',
+      '先等复核。',
+      '本单仍待复核。',
+      '暂缓副本修复。',
+      '变更为第2版。'
+    ]) {
+      const messages = thread()
+      messages[10].turns[0].reply = `已看过测点。${extra}`
+      expect(canBuild(replay(messages, office, [edition]))).toBe(false)
+    }
+    expect(canBuild(replay(thread(), office, [source]))).toBe(false)
+    expect(canBuild(replay(thread(), office, [{ ...edition, integrity: 'changed' }]))).toBe(false)
+    const changed = thread()
+    changed[11].turns[0].reply = '交付候选。[新件](F:/team/其他.json)'
+    expect(canBuild(replay(changed, office, [edition]))).toBe(false)
+  })
+})
 
 function trial(reply: string | null = report, request = transfer) {
   const file = post(8, works, { ...silent, answer: '按源码阶段交付 [原件](F:/team/修订.json)。' })

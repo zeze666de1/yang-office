@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import type { Destination } from './places'
@@ -39,7 +39,41 @@ export function onOfficeVisit(callback: (next: Route) => void, siteReady = true)
   return () => window.removeEventListener(event, take)
 }
 
-export function useDeskEscape(enabled: boolean, close: () => void) {
+export function useDeskEscape(
+  enabled: boolean,
+  close: () => void,
+  root: RefObject<HTMLElement | null>,
+  room: string,
+  current: Destination
+) {
+  // Only a keyboard visit from the archive book can request a return. The desk
+  // replaces the room, so remember the physical spot, never the detached button.
+  const origin = useRef<{
+    room: string
+    spot: string
+    profile: string
+    visit?: Destination
+    returning?: boolean
+  } | null>(null)
+  useLayoutEffect(() => {
+    const from = origin.current
+    if (!from) {
+      return
+    }
+    origin.current = null
+    if (from.room !== room || from.profile !== useAppStore.getState().activeOrcaProfileId) {
+      return
+    }
+    if (!from.visit && enabled && current.desk === 'knowledge') {
+      origin.current = { ...from, visit: current }
+    } else if (from.returning && !current.desk && document.activeElement === document.body) {
+      const buttons = root.current?.querySelectorAll<HTMLButtonElement>('button[data-spot]')
+      const button = Array.from(buttons ?? []).find((b) => b.dataset.spot === from.spot)
+      if (button && !button.disabled && !button.closest('[inert]')) {
+        button.focus({ preventScroll: true })
+      }
+    }
+  }, [current, enabled, room, root])
   const onBack = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.key !== 'Escape' || !enabled) {
       return
@@ -55,6 +89,10 @@ export function useDeskEscape(enabled: boolean, close: () => void) {
     ) {
       return
     }
+    const from = origin.current
+    if (from?.visit === current) {
+      from.returning = true
+    }
     close()
   })
   useEffect(() => {
@@ -62,4 +100,8 @@ export function useDeskEscape(enabled: boolean, close: () => void) {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [])
+  return (spot: string) => {
+    const profile = useAppStore.getState().activeOrcaProfileId
+    origin.current = profile ? { room, profile, spot } : null
+  }
 }

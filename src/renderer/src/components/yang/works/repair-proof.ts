@@ -7,7 +7,7 @@ import {
 import type { Delivery } from '../../../../../shared/yang-deliveries'
 import { updateDesk } from '../chat/inbox-store'
 import { canBuild, latestRepair } from './dispatch'
-import { sourceOnly } from './repair-approval'
+import { permitsProof } from './repair-scope'
 import type { WorkOrder, WorkReceipt } from './model'
 import type { Build } from './runtime'
 
@@ -135,8 +135,8 @@ export async function repairProofs(order: WorkOrder, files: Delivery[]): Promise
   ) {
     throw new Error('未找到唯一对应本单、本版和原报修版本的修复记录，请工程核对最新交件。')
   }
-  if (sourceOnly(order) && proofs[0].stage !== 'source') {
-    throw new Error('本版只核对隔离副本的源码修订。核对发布版本需另有依据，请在原单补充新要求。')
+  if (!permitsProof(order, proofs[0].stage)) {
+    throw new Error('这份留版超出本版副本核修范围，请核对原批复。')
   }
   return proofs
 }
@@ -168,8 +168,8 @@ export async function repairFile(order: WorkOrder, files: Delivery[]): Promise<P
 }
 
 export function repairUpdates(order: WorkOrder, proof: Proof, build?: Build): Partial<WorkOrder> {
-  if (sourceOnly(order) && proof.stage !== 'source') {
-    throw new Error('当前批复仅限源码核修，未登记安装。')
+  if (!permitsProof(order, proof.stage)) {
+    throw new Error('当前批复仅限副本核修，未登记安装。')
   }
   const live = installedProof(proof, build)
   const previous = order.repairEvidence

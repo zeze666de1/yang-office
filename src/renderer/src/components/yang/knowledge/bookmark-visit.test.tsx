@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { useRef, useState } from 'react'
+import { useDeskEscape } from '../building/route'
 import { act, cleanup, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { subscribeOverlayCloses } from '@/lib/overlay-interaction/overlay-focus-ownership'
@@ -9,7 +11,7 @@ import type {
   KnowledgeSource
 } from '../../../../../shared/yang-knowledge'
 import type { Company } from '../company/roster'
-import type { Navigate } from '../building/places'
+import type { Destination, Navigate } from '../building/places'
 import { useArchive } from '../building/stations/Archive'
 import KnowledgePanel from './index'
 import { request } from './request'
@@ -21,7 +23,8 @@ vi.mock('@/lib/clipboard/copy-clipboard-text', () => ({}))
 vi.mock('@/i18n/use-translate', () => ({
   useTranslate: () => (_key: string, label: string) => label
 }))
-vi.mock('../building/stations/Bookcase', () => ({}))
+vi.mock('@/store', () => ({ useAppStore: { getState: () => ({ activeOrcaProfileId: profile }) } }))
+vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 vi.mock('./manager', () => ({ Manager: () => null }))
 vi.mock('./Memory', () => ({ PersonalMemory: () => null }))
 vi.mock('./Automatic', () => ({ Automatic: () => null }))
@@ -330,3 +333,160 @@ it.each(['person', 'topic', 'company', 'close'])(
     expect(reopen()).toHaveLength(1)
   }
 )
+
+const archiveSpots = { book: 'piece/dept%2Fkm#book-5', shelf: 'piece/dept%2Fkm#bookshelf-11' }
+
+function ArchiveRoom({ remember, go }: { remember: (spot: string) => void; go: Navigate }) {
+  const archive = useArchive(true, company, 'a', 'group', [], go)
+  return (
+    <>
+      {(['book', 'shelf'] as const).map((id) => (
+        <button
+          key={id}
+          type="button"
+          data-spot={archiveSpots[id]}
+          onClick={() => {
+            if (!archive.open(id, archiveSpots[id], remember)) {
+              go('knowledge')
+            }
+          }}
+        >
+          {id}
+        </button>
+      ))}
+      {archive.dialog}
+    </>
+  )
+}
+
+function ArchiveVisit({ room = 'dept/km', opened }: { room?: string; opened: () => void }) {
+  const [current, select] = useState<Destination>({})
+  const root = useRef<HTMLElement>(null)
+  const remember = useDeskEscape(!!current.desk, () => select({}), root, room, current)
+  return (
+    <main
+      ref={root}
+      data-room={room}
+      onClickCapture={(e) => {
+        if (e.target instanceof HTMLButtonElement && e.target.dataset.spot) {
+          opened()
+        }
+      }}
+    >
+      {current.desk ? (
+        <button type="button" onClick={() => select({ desk: 'gallery' })}>
+          {current.desk}
+        </button>
+      ) : (
+        <ArchiveRoom
+          remember={remember}
+          go={(action) => {
+            if (action === 'knowledge') {
+              select({ desk: action })
+            }
+          }}
+        />
+      )}
+    </main>
+  )
+}
+
+it.each(['book', 'shelf'] as const)(
+  'returns Escape to the keyboard fixture %s without opening it again',
+  async (id) => {
+    const opened = vi.fn()
+    const view = render(<ArchiveVisit opened={opened} />)
+    const button = view.getByText(id)
+    button.focus()
+    const matches = button.matches.bind(button)
+    vi.spyOn(button, 'matches').mockImplementation((s) => s === ':focus-visible' || matches(s))
+    fireEvent.click(button, { detail: 0 })
+    await view.findByText(id === 'book' ? 'knowledge' : '环形书架')
+    expect(button.isConnected).toBe(id === 'shelf')
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-spot')).toBe(archiveSpots[id])
+    )
+    expect(document.activeElement).toBe(view.getByText(id))
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(reopen()).toHaveLength(0)
+  }
+)
+it.each([
+  'pointer',
+  'other',
+  'company',
+  'room',
+  'elsewhere',
+  'editing',
+  'replacement',
+  'browse',
+  'shelf-pointer',
+  'shelf-gone'
+])('does not reclaim an unrelated office focus (%s)', async (mode) => {
+  const id = mode.startsWith('shelf') || mode === 'browse' ? 'shelf' : 'book'
+  const opened = vi.fn()
+  const view = render(<ArchiveVisit opened={opened} />)
+  const button = view.getByText(id)
+  button.focus()
+  const matches = button.matches.bind(button)
+  const mouse = mode.endsWith('pointer')
+  vi.spyOn(button, 'matches').mockImplementation((s) =>
+    s === ':focus-visible' ? !mouse : matches(s)
+  )
+  if (mode === 'other') {
+    button.dataset.spot = 'other'
+  }
+  fireEvent.click(button, { detail: mouse ? 1 : 0 })
+  await view.findByText(id === 'book' ? 'knowledge' : '环形书架')
+  const closed = vi.fn()
+  const off = subscribeOverlayCloses(closed)
+  try {
+    if (mode === 'replacement') {
+      fireEvent.click(view.getByText('knowledge'))
+    }
+    if (mode === 'company') {
+      profile = 'another'
+    }
+    if (mode === 'room') {
+      view.rerender(<ArchiveVisit room="dept/other" opened={opened} />)
+    }
+    if (mode === 'elsewhere') {
+      view.container.tabIndex = -1
+      view.container.focus()
+    }
+    if (mode === 'shelf-gone') {
+      button.dataset.spot = 'replacement'
+    }
+    if (mode === 'editing') {
+      const field = document.createElement('input')
+      view.container.appendChild(field)
+      fireEvent.keyDown(field, { key: 'Escape' })
+      expect(view.getByText('knowledge')).toBeTruthy()
+      return
+    }
+    if (mode === 'browse') {
+      fireEvent.click(view.getByText('翻档案'))
+    } else {
+      fireEvent.keyDown(document, { key: 'Escape' })
+    }
+    if (id === 'shelf') {
+      await waitFor(() => expect(closed).toHaveBeenCalled())
+    }
+    if (mode === 'browse') {
+      expect(view.getByText('knowledge')).toBeTruthy()
+    } else {
+      expect(view.getByText(id)).toBeTruthy()
+    }
+    if (mode === 'elsewhere') {
+      expect(document.activeElement).toBe(view.container)
+    }
+    expect(document.activeElement?.hasAttribute('data-spot')).toBe(false)
+    expect(opened).toHaveBeenCalledTimes(1)
+    expect(reopen()).toHaveLength(0)
+  } finally {
+    off()
+  }
+})

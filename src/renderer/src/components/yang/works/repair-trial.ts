@@ -173,3 +173,126 @@ export function noteRepairTrial(
     }
   }
 }
+
+// A read is progress only in the original manager's mailbox. Keep a multi-party
+// trial pending until the same engineering edition actually comes back.
+export function noteCandidateReads(
+  rows: SessionRow[],
+  receipts: WorkReceipt[],
+  deliveries: readonly Delivery[],
+  revision: number
+) {
+  const root = rows[0]
+  let file: Delivery | undefined
+  let trial: SessionRow | undefined
+  const pending: number[] = []
+  for (const [i, receipt] of receipts.entries()) {
+    const row = rows[i]
+    if (receipt.role === 'engineering' && receipt.action !== 'note') {
+      if (trial) {
+        return
+      }
+      file = undefined
+      trial = undefined
+      const [doc, ...more] = originalFiles(receipt, row, deliveries).filter((f) =>
+        /\.json$/i.test(f.filename)
+      )
+      if (
+        receipt.action === 'deliver' &&
+        identifiedTurn(row.turn) &&
+        doc &&
+        !more.length &&
+        doc.integrity !== 'changed' &&
+        references(row, doc) &&
+        rows
+          .slice(1, i)
+          .some(
+            (r) =>
+              r.turn.botId === row.turn.botId &&
+              r.turn.sessionId === row.turn.sessionId &&
+              receivedQuestion(root, r)
+          )
+      ) {
+        file = doc
+      }
+      continue
+    }
+    if (!i || receipt.role !== 'manager' || receipt.action === 'note') {
+      continue
+    }
+    const prior = rows.slice(0, i)
+    const peer = prior.findLast((r) => r.turn.botId === row.post.answeredBy?.id)
+    const text = row.answer ?? ''
+    if (
+      receipt.action !== 'review' ||
+      !peer ||
+      !identifiedTurn(peer.turn) ||
+      !reads(row, peer) ||
+      candidateChange(text, revision)
+    ) {
+      return
+    }
+    const assigned = prior.findLast(
+      (r) =>
+        r.turn.botId === root.turn.botId &&
+        r.turn.sessionId === root.turn.sessionId &&
+        receivedQuestion(r, peer)
+    )
+    const forwards = rows.slice(i + 1).some((r) => receivedQuestion(row, r))
+    // Reports may also link raw measurements. Match the sole retained relay and original path.
+    const original = file && pathKey(file.original)
+    const linked =
+      file &&
+      receipt.deliveryIds.length === 1 &&
+      receipt.deliveryIds[0] === file.id &&
+      deliveryLinks(row.turn).some((link) => pathKey(link.path) === original)
+    if (
+      file &&
+      linked &&
+      peer.turn.operationId === file.operation &&
+      forwards &&
+      /试用|复试|复测/.test(text)
+    ) {
+      trial = row
+    } else if (trial && trial === assigned && peer.turn.answer && !row.turn.mailed?.length) {
+      if (!receipt.deliveryIds.length) {
+        pending.push(i)
+        continue
+      }
+      if (!linked || !/交付|交回/.test(text)) {
+        return
+      }
+      for (const j of pending) {
+        receipts[j] = { ...receipts[j], action: 'note' }
+      }
+      pending.length = 0
+      trial = undefined
+    } else if (
+      !assigned ||
+      file ||
+      !(silentMail(row.post, row.turn) || (forwards && /复试|复测|核验|实测/.test(text)))
+    ) {
+      return
+    }
+    receipts[i] = { ...receipt, action: 'note' }
+  }
+}
+
+function candidateChange(text: string, revision: number) {
+  // A report can describe hover, occlusion, collapsing a control or ending a trial.
+  // Exclude only these observations; an actual stop or return still takes precedence.
+  const words = text
+    .replace(/\]\([^)]+\)/g, ']')
+    .replace(/\*\*/g, '')
+    .replace(
+      /不能(?=判定|断言)|悬停|停稳|短暂(?=遮挡)|展开、收回|停用(?:独立)?试用入口(?=即可回退)/g,
+      ''
+    )
+  return (
+    hasDecisionText(words) ||
+    /退件|返工|拒收|待(?:复核|确认|核|审)|改判|只读|(?:本单|整单|交件|工单|候选)均?(?:未|不)通过|不再修|复核后再|另行|不执行|内部核查|仅复核|报老板|另报|(?:需要?|提|再|先)请示|重新审批|不接受|撤批|勿修|另等|待定|\b(?:reject|stop|cancel|revoke|hold)\b/i.test(
+      words
+    ) ||
+    [...words.matchAll(/第\s*(\d+)\s*版/g)].some((m) => Number(m[1]) !== revision)
+  )
+}

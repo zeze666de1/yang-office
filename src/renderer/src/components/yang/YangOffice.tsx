@@ -206,8 +206,7 @@ export default function YangOffice(): React.JSX.Element {
     }
   }
   useOfficeVisit(company, places, growth, answer, go)
-  useDeskEscape(!!desk && !open, close)
-  const main = roomLayout(place.key).interactions[0]
+  const rememberBook = useDeskEscape(!!desk && !open, close, root, place.id, current)
   const loading = (
     <div className="yo-loading" role="status">
       正在开门…
@@ -248,6 +247,7 @@ export default function YangOffice(): React.JSX.Element {
                   people={people}
                   growth={growth}
                   paused={open}
+                  rememberBook={rememberBook}
                   go={go}
                   onAnswer={answer}
                   onExit={() => (place.parent ? travel(place.parent) : go('elevator'))}
@@ -308,7 +308,7 @@ export default function YangOffice(): React.JSX.Element {
               onClick={() => go(place.action, { personId: place.seats[0], projectId: roomId })}
             >
               <GameArt name="spark" size={24} />
-              {main?.label ?? '开工'}
+              {roomLayout(place.key).interactions[0]?.label ?? '开工'}
             </button>
             <span className="min-w-0 flex-1 truncate">
               {board ? `${board.working ? '正在跟进' : '在组'} · ${board.name}` : place.note}

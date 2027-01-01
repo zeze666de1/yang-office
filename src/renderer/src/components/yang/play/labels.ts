@@ -159,7 +159,9 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         labels.push({ el: nearby, owner, speech: true, x, y, w, h })
       }
     }
-    if (nearby || tags.size || artwork) {
+    const isTip = (el: HTMLElement) => el.classList.contains('yp-file-tip')
+    const hasTip = labels.some(({ el }) => isTip(el))
+    if (nearby || tags.size || artwork || hasTip) {
       const scope = host.closest('.yang-office') ?? host.closest('.yp-room') ?? host
       const targets = [
         '.yp-hit,.yp-envelope,.yp-state',
@@ -188,27 +190,19 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         crown.style.visibility = visibility
       }
     }
+    // Place file hints last so they cannot displace their own buttons or other labels.
+    if (hasTip) {
+      labels.sort((a, b) => Number(isTip(a.el)) - Number(isTip(b.el)))
+    }
     for (const { el, owner, x, y, w, h, speech } of labels) {
+      if (el.classList.contains('yp-letter')) {
+        const hint = el.nextElementSibling?.classList.contains('yp-file-tip')
+        const band = { ...owner, y: owner.y - owner.h / 2, h: owner.h / 2 }
+        el.toggleAttribute('data-board-note', !!(hint && boardBox && overlap(band, boardBox)))
+      }
       const box = { x, y, w, h }
-      const { above, foot, options } = labelOptions(box, owner, speech)
-      if (el === artwork) {
-        for (const r of used.slice(0, pawns.length)) {
-          if (overlap({ x, y, w, h }, r)) {
-            options.push([x, r.y - h - 3], [r.x - w - 3, y], [r.x + r.w + 3, y])
-          }
-        }
-      }
-      // Slide a footplate just past the item instead of jumping a whole row in compact rooms.
-      if (!speech) {
-        for (const r of centres) {
-          if (overlap({ x: x - 1, y: y - 1, w: w + 2, h: h + 2 }, r)) {
-            options.push([r.x - w - 2, y], [r.x + r.w + 2, y])
-            if (r.y + r.h + 2 - y <= r.h) {
-              options.push([x, r.y + r.h + 2])
-            }
-          }
-        }
-      }
+      const actors = el === artwork ? used.slice(0, pawns.length) : undefined
+      const { above, foot, options } = labelOptions(box, owner, speech, centres, actors)
       if (el === nearby || tags.has(el)) {
         used.push(...controls)
         controls.length = 0
@@ -220,13 +214,18 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
         }
       }
       let obstacles = used
-      if (el === nearby) {
+      if (isTip(el) && boardBox) {
+        obstacles = used.concat(controls, stops, boardBox, pawns.map(measure))
+      } else if (el === nearby) {
         obstacles = used.concat(reserved)
       } else if (el === artwork) {
         obstacles = used.concat(controls)
       }
       let offset = nearestLabelOffset(box, options, bounds, scale, obstacles, pawns.length)
-      if (!speech || el.classList.contains('yp-speech')) {
+      if (isTip(el)) {
+        const clear = slideCallout(box, offset, owner, bounds, scale, obstacles, fixtures, true)
+        offset = slideCallout(box, clear, owner, bounds, scale, [], obstacles, false)
+      } else if (!speech || el.classList.contains('yp-speech')) {
         offset = slideCallout(box, offset, owner, bounds, scale, used, stops, paired)
         // Keep the lower part of the project board usable too. If no free gap remains,
         // retain the original placement instead of covering another control or piece.

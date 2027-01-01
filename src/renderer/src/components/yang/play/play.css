@@ -723,6 +723,22 @@
     max-width: clamp(13.5cqw, 10em, 16cqw);
   }
 }
+@container room-art (width > 570px) {
+  /* Keep the small button under the pointer. Only its read-only caption expands. */
+  .yp-room .yp-pawn .yp-letter[data-board-note] {
+    padding: 0.21rem 0.38rem;
+  }
+  .yp-pawn .yp-letter[data-board-note] span:not(.ga-art) {
+    display: none;
+  }
+  .yp-pawn:is(:hover, :focus-within) .yp-letter[data-board-note] + .yp-file-tip {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    word-break: normal;
+  }
+}
 @container room-art (max-width: 570px) {
   .yp-people[data-shared='true'] .yp-brief .ga-art {
     display: none;
@@ -744,7 +760,7 @@
   }
   .yp-people[data-shared='true']
     .yp-pawn:not([data-guest]):has(.yp-letter):is(:hover, :focus-within)
-    .yp-caption {
+    .yp-caption:not(.yp-file-tip) {
     display: block;
     max-width: 43cqw;
   }

@@ -19,7 +19,8 @@ export function Bookcase({
   projectId,
   apply,
   browse,
-  close
+  close,
+  onCloseAutoFocus
 }: {
   company: Company
   personId?: string
@@ -27,6 +28,7 @@ export function Bookcase({
   apply: (scope: KnowledgeScope) => void
   browse: (scope: Partial<KnowledgeScope>) => void
   close: () => void
+  onCloseAutoFocus: (event: Event) => void
 }) {
   const [room, setRoom] = useState(projectId ?? '')
   const [owner, setOwner] = useState(personId ?? '')
@@ -50,7 +52,11 @@ export function Bookcase({
   const selected = eligible.find((p) => p.id === owner)
   return (
     <Dialog open onOpenChange={close}>
-      <DialogContent surface="yang-paper" className="max-w-[92vw] sm:max-w-md">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        surface="yang-paper"
+        className="max-w-[92vw] sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>环形书架</DialogTitle>
           <DialogDescription>

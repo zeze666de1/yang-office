@@ -41,6 +41,7 @@ type Props = {
   onAnswer: (id: string) => void
   onExit: () => void
   onRow: (id: string) => void
+  rememberBook?: (spot: string) => void
   board?: ReturnType<typeof projectOnBoard>
 }
 
@@ -63,6 +64,7 @@ function Scene({
   onAnswer,
   onExit,
   board,
+  rememberBook,
   gear = noGear
 }: ObjectProps & { gear?: WorkshopItem[] }) {
   const { requests, deliveries } = useOfficeInbox()
@@ -240,7 +242,8 @@ function Scene({
   function talk(id: string) {
     go('call', { personId: id })
   }
-  function handle(id: string) {
+  function handle(spot: string) {
+    let id = spot
     const instanceId = id.startsWith('piece/') ? id.slice(6) : undefined
     if (layout && assigned && instanceId) {
       const action = desk.select(instanceId)
@@ -261,7 +264,7 @@ function Scene({
     if (owner && (id === 'board' || id === 'files' || id === 'frame')) {
       return browse(id)
     }
-    if (archive.open(id)) {
+    if (archive.open(id, spot, rememberBook)) {
       return
     }
     if (facility && id === facility.item.id) {
