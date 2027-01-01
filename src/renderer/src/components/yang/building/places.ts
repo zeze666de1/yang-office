@@ -2,6 +2,7 @@ import type { Company, OfficePerson } from '../company/roster'
 import { identity } from '../scene/layout'
 import { roomLayout } from '../rooms/catalog'
 import type { CompanyEntry } from '../company'
+import type { KnowledgeBookmark } from '../../../../../shared/yang-knowledge'
 import type { Space, SpaceLayout } from '../space/types'
 import { expandRooms } from '../space/rooms'
 
@@ -56,6 +57,7 @@ export type Destination = {
   projectFiles?: boolean
   direct?: boolean
   itemId?: string
+  bookmark?: Pick<KnowledgeBookmark, 'id' | 'sourceId' | 'taskId'> & { profile: string }
   entry?: CompanyEntry
   subject?: string
   repairSite?: CompanyEntry['repairSite']

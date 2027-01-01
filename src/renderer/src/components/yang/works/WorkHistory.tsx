@@ -1,9 +1,11 @@
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { assetTargetFor, useOfficeAssets } from '../assets'
-import { hint, row } from '../company/elements'
+import { box, heading, hint, Problem, row } from '../company/elements'
 import type { Company } from '../company/roster'
 import { currentSpace, useSpace } from '../space'
+import { orderTitle } from './identity'
 import { workStatusLabel, type WorkOrder } from './model'
 import { canReadReceipt } from './receipt-origin'
 import { openReceiptRoom, visitReceipt } from './receipt-visit'
@@ -43,6 +45,47 @@ export function TrialRecord({
         {deliveryId && <p>原件 · {deliveryId}</p>}
         {sha256 && <p>原件摘要 · {sha256}</p>}
       </details>
+    </div>
+  )
+}
+
+function Edition({ order, old }: { order: WorkOrder; old: WorkOrder['history'][number] }) {
+  return (
+    <>
+      <p className="whitespace-pre-wrap">
+        第 {old.revision} 版 · {workStatusLabel(old.status, order)} · {old.description}
+      </p>
+      {old.checked && <p>该版复试 · {old.checked.note}</p>}
+    </>
+  )
+}
+
+export function PastWorkOrder({
+  order,
+  company,
+  revision,
+  onCurrent
+}: Pick<Props, 'order' | 'company'> & { revision: number; onCurrent: () => void }) {
+  const t = useTranslate()
+  const old = order.history.find((r) => r.revision === revision)
+  return (
+    <div className={box}>
+      <h3 className={heading}>{orderTitle(order, company)}</h3>
+      {old ? (
+        <Edition order={order} old={old} />
+      ) : (
+        <Problem
+          message={t(
+            'yangOffice.work.orderNotFound',
+            'This work order version is missing. Check the original post.'
+          )}
+        />
+      )}
+      <Button size="sm" variant="outline" onClick={onCurrent}>
+        {t('yangOffice.work.currentOrder', 'View current version {{revision}}', {
+          revision: order.revision
+        })}
+      </Button>
     </div>
   )
 }
@@ -100,10 +143,7 @@ export function WorkHistory({ order, company, unavailable, openRoom, run }: Prop
               : undefined
         return (
           <div key={revision} className="space-y-1 py-1">
-            <p className="whitespace-pre-wrap">
-              第 {revision} 版 · {workStatusLabel(old.status, order)} · {old.description}
-            </p>
-            {old.checked && <p>该版复试 · {old.checked.note}</p>}
+            <Edition order={order} old={old} />
             {old.checked && <TrialRecord checked={old.checked} openRoom={openRoom} />}
             {old.receipts.some((r) => r.repairScope === 'source') && (
               <p>本版批复仅限隔离副本的源码核修。</p>

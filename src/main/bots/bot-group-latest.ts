@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 // A room's newest post, for its sidebar row, when a member finishes a reply; the owner's send stamps its own.
 import {
-  botGroupCompletedReply,
+  botGroupReplyWithPreview,
   botGroupTurnEndFields,
   botGroupTurnItems,
   botGroupTurnOperation,
@@ -209,7 +209,9 @@ async function settleReply(
     return
   }
   const rawFinished = ended.completed
-    ? botGroupCompletedReply(botGroupTurnItems(snapshot, direct, turn.workerDispatchIds, takesOver))
+    ? botGroupReplyWithPreview(
+        botGroupTurnItems(snapshot, direct, turn.workerDispatchIds, takesOver)
+      )
     : null
   // Guard quiet wakes so a NO_REPLY marker is never saved as visible reply text when rows age out.
   const finished = rawFinished && !isQuietBotResult(rawFinished.text) ? rawFinished : null
@@ -249,6 +251,7 @@ async function settleReply(
       ...currentTurn,
       ...(resumed ? { resumedBy: direct } : {}),
       reply: nextReply,
+      replyPreview: finished?.preview,
       ...(ended.outcome !== undefined ? { outcome: ended.outcome } : {}),
       ...(ended.durationMs !== undefined ? { durationMs: ended.durationMs } : {})
     }
@@ -263,6 +266,7 @@ async function settleReply(
     }
     if (
       currentTurn.reply !== nextTurn.reply ||
+      currentTurn.replyPreview !== nextTurn.replyPreview ||
       currentTurn.outcome !== nextTurn.outcome ||
       currentTurn.durationMs !== nextTurn.durationMs
     ) {
@@ -270,7 +274,7 @@ async function settleReply(
       changed = true
     }
     if (finished) {
-      const latest = { authorName: turn.botName, text: finished.text, at }
+      const latest = { authorName: turn.botName, text: finished.preview ?? finished.text, at }
       changed =
         groups.store.setLatest(groupId, latest, place ?? { after, reply }) || !!place || changed
     }

@@ -1,5 +1,5 @@
 import {
-  botGroupCompletedReply,
+  botGroupReplyWithPreview,
   botGroupTurnEndFields,
   botGroupTurnHasSavedEnd
 } from '../../shared/bots/bot-group'
@@ -111,15 +111,17 @@ export function settleContinuedGroupTurns(
     if (!independent && !joinedMail && !previous.has(operationId)) {
       continue
     }
-    const said = botGroupCompletedReply(rows)?.text ?? null
-    if (independent && (!said || isQuietBotResult(said))) {
+    const projected = botGroupReplyWithPreview(rows)
+    const said = projected && !isQuietBotResult(projected.text) ? projected : null
+    if (independent && !said) {
       continue
     }
     const settled = openerKeepsTurn
-      ? { ...turn, reply: null, openerKeepsTurn }
+      ? { ...turn, reply: null, replyPreview: undefined, openerKeepsTurn }
       : {
           ...turn,
-          reply: said && !isQuietBotResult(said) ? said : null,
+          reply: said?.text ?? null,
+          replyPreview: continuedBy ? undefined : said?.preview,
           continuedBy,
           ...(row?.body.kind === 'turn' ? botGroupTurnEndFields(row.body) : {})
         }

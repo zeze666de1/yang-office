@@ -1,5 +1,8 @@
 import {
   botGroupCompletedText,
+  botGroupReplyWithPreview,
+  botGroupSidebarText,
+  type BotGroup,
   botGroupSavedTurnNoReplyKind,
   botGroupTurnHasSavedEnd,
   readBotGroupDisplayTurn,
@@ -182,6 +185,59 @@ export function requestLine(message: BotGroupMessage, turn: BotGroupTurn) {
       ?.trim() ?? ''
   const prefix = `@${turn.botName} `
   return (line.startsWith(prefix) ? line.slice(prefix.length).trimStart() : line).slice(0, 100)
+}
+
+// Old listings have no operation ID. Use only the open room's already indexed, unambiguous reply.
+export function openedRoomPreview(
+  group: BotGroup,
+  room: string,
+  cursor: string,
+  messages: readonly BotGroupMessage[],
+  sessions: ReadonlyMap<string, Pick<Session, 'readCurrent' | 'groupTurnItems'>>
+) {
+  const { latest } = group
+  if (!cursor || !latest?.authorName) {
+    return
+  }
+  let source: BotGroupTurn | undefined
+  for (const post of messages) {
+    if (post.groupId !== group.id || (post.threadId ?? post.groupId) !== room) {
+      continue
+    }
+    for (const turn of post.turns) {
+      if (
+        turn.botName === latest.authorName &&
+        turn.reply &&
+        botGroupSidebarText(turn.reply) === latest.text
+      ) {
+        if (source || turn.operationId !== cursor) {
+          return
+        }
+        source = turn
+      }
+    }
+  }
+  const seat = source
+  if (
+    !seat ||
+    seat.replyPreview ||
+    seat.revoked ||
+    seat.error !== undefined ||
+    seat.continuedBy ||
+    (seat.outcome && seat.outcome !== 'success') ||
+    !group.members.some((m) => m.botId === seat.botId && m.sessionId === seat.sessionId)
+  ) {
+    return
+  }
+  const session = sessions.get(seat.sessionId)
+  if (!session?.readCurrent) {
+    return
+  }
+  const display = readBotGroupDisplayTurn(seat, session.groupTurnItems)
+  const result = !display.openerKeepsTurn && botGroupReplyWithPreview(display.journalItems)
+  return result && result.completedAt === latest.at && result.text === seat.reply
+    ? result.preview
+    : undefined
 }
 
 export function roomProgress(

@@ -1,4 +1,5 @@
 import { BrowserWindow, Notification, powerMonitor, webContents } from 'electron'
+import { skipsWindowsRegistration } from '../startup/windows-registration'
 import { isResourceWindowVisible } from '../window/visibility/resource-view-admission'
 import { readDesktopAwayState } from '../notifications/desktop-away-state'
 import { showDesktopNotification } from '../notifications/desktop-notification'
@@ -37,7 +38,7 @@ export const electronRuntimeDesktopSurface: RuntimeDesktopSurface = {
   translateNotification: translateMain,
   isAwayForMobileNotifications: () => readDesktopAwayState(powerMonitor),
   showNotification: ({ title, body, sound, worktreeId, paneKey }) => {
-    if (!Notification.isSupported()) {
+    if (skipsWindowsRegistration() || !Notification.isSupported()) {
       return false
     }
     const clickRoute = resolveChatNoticeClickRoute(worktreeId, paneKey)

@@ -13,10 +13,11 @@ export function useWorkPostAction(
 ) {
   const t = useTranslate()
   const linkFor = useWorkPostLinks(roster, roomId)
-  return (post: BotGroupMessage) => {
-    const link = linkFor(post)
+  return (post: BotGroupMessage, handoff?: BotGroupMessage) => {
+    const link = linkFor(post, handoff)
     if (!link) {
       if (
+        handoff ||
         roster.hostId !== 'local' ||
         (post.threadId ?? post.groupId) !== roomId ||
         !unstartedRecipient(post)
@@ -29,14 +30,17 @@ export function useWorkPostAction(
         </div>
       )
     }
-    const title = t(
-      'yangOffice.work.itemTitle',
-      'Back to item · {{label}} · Version {{revision}}',
-      {
-        label: link.label,
-        revision: link.revision
-      }
-    )
+    const orderLabel = link.seat
+      ? t('yangOffice.work.openOrder', 'View work order · Version {{revision}}', {
+          revision: link.revision
+        })
+      : undefined
+    const title = orderLabel
+      ? [orderLabel, link.label].join(' · ')
+      : t('yangOffice.work.itemTitle', 'Back to item · {{label}} · Version {{revision}}', {
+          label: link.label,
+          revision: link.revision
+        })
     return (
       <div className="flex justify-end">
         <Button
@@ -52,7 +56,7 @@ export function useWorkPostAction(
             }
           }}
         >
-          {t('yangOffice.work.backToItem', 'Back to item')}
+          {orderLabel ?? t('yangOffice.work.backToItem', 'Back to item')}
         </Button>
       </div>
     )

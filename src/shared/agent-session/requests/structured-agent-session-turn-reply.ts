@@ -17,7 +17,9 @@ import { isQuietBotResult, stripQuietBotMarker } from '../../bot-quiet-result'
  *  are found it may stay false. */
 export function structuredAgentSessionTurnReply(
   items: readonly AgentJournalRenderItem[],
-  turnItemId: string
+  turnItemId: string,
+  // Selected reply parts arrive newest first, after tool, quiet and wakeup boundaries.
+  onBotProse?: (item: AgentJournalRenderItem, words: string) => void
 ): { prose: string; botProse: string; toolsRan: boolean } {
   let prose = ''
   let stepProse = ''
@@ -86,7 +88,9 @@ export function structuredAgentSessionTurnReply(
         } else if (teardown?.kind === 'lookup') {
           answered = true
         } else {
-          answer.push(stripQuietBotMarker(said).trim())
+          const words = stripQuietBotMarker(said).trim()
+          answer.push(words)
+          onBotProse?.(item, words)
         }
       }
     }

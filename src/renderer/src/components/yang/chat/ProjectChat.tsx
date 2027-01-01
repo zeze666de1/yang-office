@@ -38,7 +38,7 @@ import { ReceiptMessages } from './ReceiptMessages'
 import { GroupDeliveries } from '../GroupDeliveries'
 import { RoomTools } from './RoomTools'
 import { roomRecipient } from './session-controls'
-import { useRoomSignals, markRoomSeen } from './room-signals'
+import { useOpenedRoomSignal, markRoomSeen } from './room-signals'
 import { useOfficeInbox } from './inbox-store'
 
 type ProjectProps = {
@@ -135,7 +135,7 @@ function RoomBar({
   const { directory } = company
   const project = projectOf(directory, roster)
   const { sessions, sending, loading } = tools
-  const notice = useRoomSignals().find((row) => row.room === roomId)
+  const notice = useOpenedRoomSignal(group, roomId, tools)
   const { requests } = useOfficeInbox()
   const question =
     requests.find((item) => (item.threadId ?? item.groupId) === roomId) ??

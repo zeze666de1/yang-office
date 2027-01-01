@@ -84,7 +84,8 @@ export default function YangOffice(): React.JSX.Element {
   const badges = count + fresh.length + unread.length + Number(paper)
   const nameRef = useRef<HTMLButtonElement>(null)
   function update(next: Destination) {
-    previous = next
+    // A shelf click belongs to this visit, even when the office restores the last desk.
+    previous = next.bookmark ? { ...next, bookmark: undefined } : next
     select(next)
   }
   function close() {

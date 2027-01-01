@@ -38,7 +38,14 @@
       "draftReady": "已帶到新話題。請核對原文、收件人和附件後再傳送。",
       "draftMissing": "未能帶入草稿，原訊息仍在。"
     },
+    "knowledge": {
+      "noSource": "這枚書籤的來源已無法使用，請核對目前專案的知識來源。",
+      "missingBookmark": "這枚書籤已移除或來源無法使用，請重新搜尋原文。"
+    },
     "work": {
+      "orderNotFound": "找不到原訊息對應的工單版本，請核對來源。",
+      "currentOrder": "查看目前第 {{revision}} 版",
+      "openOrder": "查看工單 · 第 {{revision}} 版",
       "backToItem": "回到原件",
       "itemTitle": "回到原件 · {{label}} · 第 {{revision}} 版",
       "assignmentChanged": "原交辦內容有變，請重新查看這則訊息。",

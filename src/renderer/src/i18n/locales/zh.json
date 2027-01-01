@@ -38,7 +38,14 @@
       "draftReady": "已带到新话题。请核对原话、收件人和附件后再发送。",
       "draftMissing": "草稿未带入，原消息仍在。"
     },
+    "knowledge": {
+      "noSource": "这枚书签的来源已不可用，请核对当前项目的知识源。",
+      "missingBookmark": "这枚书签已移除或来源不可用，请重新检索原文。"
+    },
     "work": {
+      "orderNotFound": "未找到原帖对应的工单版本，请核对来源。",
+      "currentOrder": "查看当前第 {{revision}} 版",
+      "openOrder": "查看工单 · 第 {{revision}} 版",
       "backToItem": "回到原件",
       "itemTitle": "回到原件 · {{label}} · 第 {{revision}} 版",
       "assignmentChanged": "原交办有变化，请重新查看这条消息。",

@@ -5,6 +5,7 @@ import {
 import { isRemoteCliDrivenGuest } from '../../desktop-browser-bridge/remote-cli-driven-workspaces'
 import { browserManager } from '../../guest-lifecycle/manager/browser-manager'
 import type { Session } from 'electron'
+import { skipsWindowsRegistration } from '../../../startup/windows-registration'
 import type { BrowserSessionProfile } from '../../../../shared/browser/workspaces/browser-workspace-types'
 import { hasSystemMediaAccess, requestSystemMediaAccess } from './browser-media-access'
 import {
@@ -97,6 +98,7 @@ export function installBrowserSessionPermissionHandlers(
   options: BrowserSessionPermissionOptions
 ): void {
   const { partition } = profile
+  const blockNotifications = skipsWindowsRegistration()
   // Electron answers every File System Access grant here, overriding Chromium's own;
   // the user's pick or drop is the consent, and handles a site stores keep their access.
   const grantsFileSystem = options.fileSystemAccess !== false
@@ -108,14 +110,21 @@ export function installBrowserSessionPermissionHandlers(
       ? sessionBrowserSitePermissions(partition)
       : savedBrowserSitePermissions(profile.id)
   registerBrowserSessionSitePermissions(sess, siteMemory)
-  registerBrowserSessionNotificationGrant(sess, (pageUrl) =>
-    isBrowserSitePermissionAllowed({
+  registerBrowserSessionNotificationGrant(sess, (pageUrl) => {
+    if (blockNotifications) {
+      return false
+    }
+    return isBrowserSitePermissionAllowed({
       source: { pageUrl, frameOrigin: pageUrl },
       memory: siteMemory,
       permissions: ['notifications']
     })
-  )
+  })
   sess.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (blockNotifications && permission === 'notifications') {
+      callback(false)
+      return
+    }
     if (
       permission === 'openExternal' &&
       browserManager.requestExternalAppLaunch(
@@ -184,6 +193,9 @@ export function installBrowserSessionPermissionHandlers(
     )
   })
   sess.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    if (blockNotifications && permission === 'notifications') {
+      return false
+    }
     if (deniesRemoteDrivenClipboardRead(permission, webContents?.id, options)) {
       return false
     }

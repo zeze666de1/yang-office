@@ -1,4 +1,5 @@
 import { Notification, nativeImage } from 'electron'
+import { skipsWindowsRegistration } from '../../../startup/windows-registration'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
@@ -119,7 +120,7 @@ function detach(entry: Shown, closeNative = true): void {
 
 function show(caller: BrowserExtensionCaller, id: string, entry: Shown): void {
   // Why: background (test) launches must never put anything on the user's screen.
-  if (!Notification.isSupported() || isBackgroundLaunch()) {
+  if (skipsWindowsRegistration() || !Notification.isSupported() || isBackgroundLaunch()) {
     return
   }
   const { options } = entry
@@ -223,7 +224,7 @@ export function registerNotificationsNamespace(): void {
         Object.fromEntries([...shownFor(caller).keys()].map((id) => [id, true]))
       ),
       getPermissionLevel: defineBrowserExtensionMethod(z.tuple([]), () =>
-        Notification.isSupported() ? 'granted' : 'denied'
+        !skipsWindowsRegistration() && Notification.isSupported() ? 'granted' : 'denied'
       )
     },
     events: ['onClicked', 'onButtonClicked', 'onClosed', 'onPermissionLevelChanged']

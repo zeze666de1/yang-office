@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest'
+import type { AgentJournalRenderItem } from '../../../../../shared/agent-session/journal/agent-session-journal-types'
+import { botGroupRoomTimeline } from '../../../../../shared/bots/bot-group-room-order'
+import { openedRoomPreview } from './room-receipts'
 import type { BotGroup, BotGroupMessage } from '../../../../../shared/bots/bot-group'
 import { answerOnce, reportPrompt, type OfficeRequest } from './inbox-store'
 import { catchUpRoom, parseCursor } from './room-cursor'
@@ -24,6 +27,83 @@ it('shows readable delivery previews, retaining real file names and original Mar
   expect(summary.item.text).toBe('预算够。 领费用单 · 总价_v2.md')
   expect(delivery.turns[0].reply).toBe(raw)
   expect(summary.cursor).toBe(delivery.turns[0].operationId)
+})
+
+it('uses the image-aware preview for unread replies without changing the original', () => {
+  const delivery = message(11, 'Viewed image\n\n**Board ready.**')
+  const turn = delivery.turns[0]
+  turn.replyPreview = '**Board ready.**'
+  const latest = { authorName: turn.botName, at: 32, text: turn.replyPreview }
+  const summary = summarizeRoom({ ...group, latest }, room.threadId, [delivery])
+  expect(summary.item).toMatchObject({ text: 'Board ready.', at: latest.at })
+  expect(summary.cursor).toBe(turn.operationId)
+  expect(turn.reply).toBe('Viewed image\n\n**Board ready.**')
+
+  const literal = { ...message(12), text: 'Viewed image', turns: [] }
+  expect(summarizeRoom(group, room.threadId, [literal]).item.text).toBe(literal.text)
+})
+
+it('recovers only the verified operation in an old sidebar without rewriting its reply', () => {
+  const post = message(42, 'Viewed image\n\n**Ready**')
+  const [turn] = post.turns
+  const members = [{ botId: turn.botId, sessionId: turn.sessionId }]
+  const latest = { authorName: turn.botName, at: 91, text: 'Viewed image **Ready**' }
+  const bodies: AgentJournalRenderItem['body'][] = [
+    { kind: 'turn', turnId: 't', state: 'completed', outcome: 'success', completedAt: 91 },
+    {
+      kind: 'message',
+      role: 'assistant',
+      blocks: [{ type: 'text', text: 'Viewed image', presentation: 'image-operation' }]
+    },
+    { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: '**Ready**' }] }
+  ]
+  const items: AgentJournalRenderItem[] = bodies.map((body, sequence) => ({
+    body,
+    itemId: sequence ? String(sequence) : 't',
+    sequence,
+    revision: 1,
+    observedAt: 91,
+    turnScope: { kind: 'turn', turnItemId: 't' }
+  }))
+  const live = {
+    readCurrent: true,
+    groupTurnItems: (id: string) => (id === turn.operationId ? items : [])
+  }
+  const sessions = new Map([[turn.sessionId, live]])
+  const read = (cursor = turn.operationId, at = 91, posts = [post]) =>
+    openedRoomPreview(
+      { ...group, members, latest: { ...latest, at } },
+      room.threadId,
+      cursor,
+      posts,
+      sessions
+    )
+  expect(read()).toBe('**Ready**')
+  expect(read('')).toBeUndefined()
+  expect(read('other')).toBeUndefined()
+  expect(read(turn.operationId, 92)).toBeUndefined()
+  expect(read(turn.operationId, 91, [post, message(43, turn.reply ?? '')])).toBeUndefined()
+  expect(turn.reply).toBe('Viewed image\n\n**Ready**')
+  turn.revoked = true
+  expect(read()).toBeUndefined()
+})
+
+it('does not attach a newer preview to a separately published older reply', () => {
+  const post = message(15, 'New')
+  const [turn] = post.turns
+  turn.replyPreview = 'New'
+  const rows = botGroupRoomTimeline(
+    [post],
+    [
+      {
+        turn: { ...turn, reply: 'Original', replyPreview: undefined },
+        order: { after: post.sequence, reply: 22 }
+      }
+    ]
+  )
+  const detached = rows.find((row) => row.detached)
+  expect(detached?.turns[0].reply).toBe('Original')
+  expect(detached?.turns[0].replyPreview).toBeUndefined()
 })
 
 it('counts only live workers, never a missing end marker left after reopening a project', () => {

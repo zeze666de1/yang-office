@@ -1,4 +1,5 @@
 import { Notification, ipcMain } from 'electron'
+import { skipsWindowsRegistration } from '../../startup/windows-registration'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   NotificationDeliveryProbeResult,
@@ -28,7 +29,7 @@ export function registerNotificationPermissionHandlers(
 
   // Keep the legacy status surface observational; native authorization is read by onboarding below.
   ipc.handle('notifications:getPermissionStatus', (): NotificationPermissionStatusResult => ({
-    supported: Notification.isSupported(),
+    supported: !skipsWindowsRegistration() && Notification.isSupported(),
     platform: process.platform,
     requested: store.getUI().notificationPermissionRequested === true
   }))

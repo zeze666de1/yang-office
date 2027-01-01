@@ -93,7 +93,7 @@ export function BotGroupChat({
     React.ComponentProps<typeof BotGroupMessageList> & { roster: BotGroup; roomId: string }
   >
   AsyncQuestion?: React.ComponentType<BotGroupAsyncQuestionProps>
-  renderOwnerAction?: (post: BotGroupMessage) => React.ReactNode
+  renderOwnerAction?: React.ComponentProps<typeof BotGroupMessageList>['renderOwnerAction']
   renderRoomTools?: RenderTools
 }): React.JSX.Element {
   const t = useTranslate()
@@ -355,6 +355,7 @@ export function BotGroupChat({
                       readerAtEnd={follow.readerAtEnd}
                       leaveEnd={follow.leaveEnd}
                       ownerRows={ownerRows}
+                      sourcePosts={loaded}
                       renderOwnerAction={renderOwnerAction}
                       roomContext={roomContext}
                       fileContexts={fileContexts}

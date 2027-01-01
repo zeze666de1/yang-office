@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   ContextMenu,
@@ -30,6 +30,35 @@ export function openChange(target: WorkTarget, options: ChangeOptions = {}) {
 
 export function openLayout(instanceId?: string) {
   window.dispatchEvent(new CustomEvent('yang:studio:layout', { detail: instanceId }))
+}
+
+export function useOpenLayoutFromSpot(paused: boolean) {
+  const layoutTrigger = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    if (paused) {
+      return
+    }
+    const button = layoutTrigger.current
+    layoutTrigger.current = null
+    if (
+      button?.isConnected &&
+      !button.closest('[inert]') &&
+      document.activeElement === document.body
+    ) {
+      button.focus({ preventScroll: true })
+    }
+  }, [paused])
+  return (id: string, instanceId: string) => {
+    // The room is inert while arranging. Resume at the same keyboard target only.
+    const button = document.activeElement
+    layoutTrigger.current =
+      button instanceof HTMLButtonElement &&
+      button.dataset.spot === id &&
+      button.matches(':focus-visible')
+        ? button
+        : null
+    return openLayout(instanceId)
+  }
 }
 
 type Entry = ChangeDraft & { label?: string }

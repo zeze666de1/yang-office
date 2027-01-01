@@ -1,7 +1,10 @@
 import type { AgentJournalRenderItem } from '../agent-session/journal/agent-session-journal-types'
 import { readAgentJournalTurnOutcome } from '../agent-session/lifecycle/records/agent-session-turn-record'
 import { structuredAgentSessionTurnReply } from '../agent-session/requests/structured-agent-session-turn-reply'
-import { sliceTailAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
+import { rootAssistantProse } from '../agent-session/requests/structured-agent-session-assistant-prose'
+import { isImageOperation } from '../native-chat/transcript/images/native-chat-generated-image'
+import { isQuietBotResult, stripQuietBotMarker } from '../bot-quiet-result'
+import { sliceAtCodeUnitLimit, sliceTailAtCodeUnitLimit } from '../text/surrogate-safe-text-slice'
 import { remoteMemberKey } from './bot-group-mentions'
 import { remoteAnswerLines, remoteMemberAsked } from './bot-group-remote-context'
 import type { BotGroup, BotGroupMember, BotGroupMessage } from './bot-group-schema'
@@ -149,7 +152,8 @@ export function botGroupCompletedText(items: readonly AgentJournalRenderItem[]):
 /** A turn's finished reply (`text` cut for room history, `full` whole) and when it finished; null
  *  until it completes with text. */
 export function botGroupCompletedReply(
-  items: readonly AgentJournalRenderItem[]
+  items: readonly AgentJournalRenderItem[],
+  onBotProse?: (item: AgentJournalRenderItem, words: string) => void
 ): { text: string; full: string; completedAt: number | undefined } | null {
   const turn = items.find((item) => item.body.kind === 'turn')
   if (turn?.body.kind !== 'turn' || turn.body.state !== 'completed') {
@@ -159,8 +163,32 @@ export function botGroupCompletedReply(
     return null
   }
   const completedAt = turn.body.completedAt
-  const { botProse: full } = structuredAgentSessionTurnReply(items, turn.itemId)
+  const { botProse: full } = structuredAgentSessionTurnReply(items, turn.itemId, onBotProse)
   return full ? { text: sliceTailAtCodeUnitLimit(full, 16_000), full, completedAt } : null
+}
+
+export const botGroupSidebarText = (text: string) =>
+  sliceAtCodeUnitLimit(text.replace(/\s+/g, ' ').trim(), 500)
+
+// Use only the prose the journal selected, even across silent wakeups.
+// Image-only results fall back to their saved labels. Never edit the reply or its links.
+export function botGroupReplyWithPreview(items: readonly AgentJournalRenderItem[]) {
+  const parts: string[] = []
+  let hasImages = false
+  const reply = botGroupCompletedReply(items, (item, words) => {
+    const { body } = item
+    if (body.kind === 'message' && body.blocks.some(isImageOperation)) {
+      hasImages = true
+      const blocks = body.blocks.filter((block) => !isImageOperation(block))
+      words = stripQuietBotMarker(rootAssistantProse({ ...item, body: { ...body, blocks } })).trim()
+    }
+    if (words) {
+      parts.push(words)
+    }
+  })
+  const text = hasImages ? parts.toReversed().join('\n\n') : ''
+  const preview = text && !isQuietBotResult(text) ? botGroupSidebarText(text) : undefined
+  return reply && { ...reply, preview }
 }
 
 /** What a member has not seen: posts and replies since it was last asked (all, if new), newest kept

@@ -38,7 +38,14 @@
       "draftReady": "Draft created. Check the message, recipient and attachments before sending.",
       "draftMissing": "Could not copy the draft. The original message is still in the group."
     },
+    "knowledge": {
+      "noSource": "The source for this bookmark is unavailable. Check the project’s knowledge sources.",
+      "missingBookmark": "This bookmark was removed or its source is unavailable. Search for the original again."
+    },
     "work": {
+      "orderNotFound": "This work order version is missing. Check the original post.",
+      "currentOrder": "View current version {{revision}}",
+      "openOrder": "View work order · Version {{revision}}",
       "backToItem": "Back to item",
       "itemTitle": "Back to item · {{label}} · Version {{revision}}",
       "assignmentChanged": "The original assignment has changed. Check this message again.",

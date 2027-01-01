@@ -51,6 +51,8 @@ export const BotGroupTurnSchema = lazyZodSchema(() =>
     /** The finished reply, saved when the turn ended; null when it ended without one. Absent while
      *  the turn runs, and on turns saved before replies were. */
     reply: z.string().nullable().optional(),
+    /** Sidebar prose only when image operations would obscure the saved reply. */
+    replyPreview: z.string().max(500).optional().catch(undefined),
     /** How the turn ended, saved beside `reply`. */
     outcome: z.enum(AGENT_TURN_OUTCOMES).optional().catch(undefined),
     /** How long the turn worked, in milliseconds, saved beside `reply`. */

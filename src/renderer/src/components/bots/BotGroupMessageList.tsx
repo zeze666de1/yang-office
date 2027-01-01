@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef
 } from 'react'
 import { elementScroll, type Range } from '@tanstack/react-virtual'
@@ -53,6 +54,7 @@ export function BotGroupMessageList({
   readerAtEnd,
   leaveEnd,
   ownerRows,
+  sourcePosts,
   renderOwnerAction,
   roomContext,
   fileContexts,
@@ -75,7 +77,8 @@ export function BotGroupMessageList({
   readerAtEnd: () => boolean
   leaveEnd: () => void
   ownerRows: ReadonlyMap<string, BotGroupOwnerRow>
-  renderOwnerAction?: (post: BotGroupMessage) => React.ReactNode
+  sourcePosts?: readonly BotGroupMessage[]
+  renderOwnerAction?: (post: BotGroupMessage, handoff?: BotGroupMessage) => React.ReactNode
   roomContext: BotGroupFileContext | null
   fileContexts: ReadonlyMap<string, BotGroupFileContext>
   roomLinks: BotGroupRoomLinks
@@ -84,6 +87,20 @@ export function BotGroupMessageList({
   onReply: (botId: string) => void
   scrollMessageToTop: (row: HTMLElement, edge?: 'start' | 'end', inset?: number) => void
 }): React.JSX.Element {
+  const withActions = !!renderOwnerAction
+  const handoffs = useMemo(() => {
+    if (!withActions) {
+      return undefined
+    }
+    const peers = new Map<string, BotGroupMessage | null>()
+    for (const post of sourcePosts ?? []) {
+      if (post.author.kind === 'bot' && post.rootRequestId && post.turns.length === 1) {
+        const id = post.turns[0].operationId
+        peers.set(id, peers.has(id) ? null : post)
+      }
+    }
+    return peers
+  }, [sourcePosts, withActions])
   const ownerTextDetails = useContext(BotGroupOwnerTextContext)
   const virtualizerScrollOffset = useRef<(() => number | null | undefined) | null>(null)
   const { scrollMargin, sizerRef } = useNativeChatScrollMargin({
@@ -266,6 +283,12 @@ export function BotGroupMessageList({
         const previousEnd = virtualItems[position - 1]?.end ?? scrollMargin
         const owner =
           !message.detached && message.author.kind === 'owner' && ownerRows.get(message.id)
+        // The timeline can move an answer away from its request. Recover its original
+        // sequence and root using the turn, never the row it now follows.
+        const turn =
+          message.author.kind === 'bot' && message.turns.length === 1 ? message.turns[0] : undefined
+        const peer = turn && handoffs?.get(turn.operationId)
+        const rootPost = peer?.rootRequestId ? ownerRows.get(peer.rootRequestId)?.post : undefined
         return (
           <Fragment key={item.key}>
             <div aria-hidden style={{ height: Math.max(0, item.start - previousEnd) }} />
@@ -311,6 +334,17 @@ export function BotGroupMessageList({
                     scrollMessageToTop={scrollMessageToTop}
                   />
                 ))}
+                {rootPost &&
+                  peer &&
+                  turn &&
+                  !rootPost.automationRun &&
+                  message.groupId === peer.groupId &&
+                  message.threadId === peer.threadId &&
+                  (message.detached || message.id === peer.id) &&
+                  !peer.turns[0].revoked &&
+                  peer.turns[0].botId === turn.botId &&
+                  peer.turns[0].sessionId === turn.sessionId &&
+                  renderOwnerAction?.(rootPost, { ...peer, turns: [turn] })}
                 {message.remoteAsks?.map((ask) => (
                   <BotGroupRemoteAsk key={ask.requestId} ask={ask} />
                 ))}

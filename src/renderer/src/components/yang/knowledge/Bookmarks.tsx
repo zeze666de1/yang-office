@@ -1,42 +1,49 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type {
   KnowledgeBookmark,
   KnowledgeSource,
   KnowledgeTarget
 } from '../../../../../shared/yang-knowledge'
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
+import type { Destination } from '../building/places'
 import { request } from './request'
+
+export function MissingBookmarkSource() {
+  const t = useTranslate()
+  return (
+    <p role="alert">
+      {t(
+        'yangOffice.knowledge.noSource',
+        'The source for this bookmark is unavailable. Check the project’s knowledge sources.'
+      )}
+    </p>
+  )
+}
 
 export function Bookmarks({
   target,
   sources,
+  bookmark,
   revision,
   refresh
-}: {
+}: Pick<Destination, 'bookmark'> & {
   target: KnowledgeTarget
   sources: KnowledgeSource[]
   revision: number
   refresh: () => void
 }) {
+  const t = useTranslate()
   const [items, setItems] = useState<KnowledgeBookmark[]>([])
   const [open, setOpen] = useState<{ id: string; text: string }>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const { personId, projectId, taskId } = target
-  useEffect(() => {
-    let live = true
-    void request({ personId, projectId, taskId, action: 'bookmarks' }).then((r) => {
-      if (live) {
-        setItems(r.action === 'bookmarks' ? r.items : [])
-        setProblem(r.action === 'bookmarks' ? '' : '暂时无法获取书签。')
-        setOpen(undefined)
-      }
-    })
-    return () => {
-      live = false
-    }
-  }, [personId, projectId, taskId, revision])
-  async function act(item: KnowledgeBookmark, action: 'reopen' | 'unpin') {
+  const reading = useRef<HTMLParagraphElement>(null)
+  useLayoutEffect(() => {
+    reading.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [open, problem])
+  async function act(item: KnowledgeBookmark, action: 'reopen' | 'unpin', current?: () => boolean) {
     if (action === 'reopen' && item.id === open?.id) {
       setOpen(undefined)
       return
@@ -52,6 +59,9 @@ export function Bookmarks({
       id: item.id,
       action
     })
+    if (current && !current()) {
+      return
+    }
     if (reply.action === 'read') {
       setOpen({ id: item.id, text: reply.text })
     } else if (reply.action === 'saved') {
@@ -61,6 +71,42 @@ export function Bookmarks({
     }
     setBusy(false)
   }
+  const openFromShelf = useEffectEvent((available: KnowledgeBookmark[], current: () => boolean) => {
+    if (!bookmark || revision) {
+      return
+    }
+    const item = available.find(
+      (i) =>
+        i.id === bookmark.id && i.sourceId === bookmark.sourceId && i.taskId === bookmark.taskId
+    )
+    if (!item || !sources.some((s) => s.id === item.sourceId)) {
+      setProblem(
+        t(
+          'yangOffice.knowledge.missingBookmark',
+          'This bookmark was removed or its source is unavailable. Search for the original again.'
+        )
+      )
+      return
+    }
+    void act(item, 'reopen', current)
+  })
+  useEffect(() => {
+    let live = true
+    void request({ personId, projectId, taskId, action: 'bookmarks' }).then((r) => {
+      if (live) {
+        setItems(r.action === 'bookmarks' ? r.items : [])
+        setProblem(r.action === 'bookmarks' ? '' : '暂时无法获取书签。')
+        setOpen(undefined)
+        setBusy(false)
+        if (r.action === 'bookmarks') {
+          openFromShelf(r.items, () => live)
+        }
+      }
+    })
+    return () => {
+      live = false
+    }
+  }, [personId, projectId, taskId, revision])
   if (!items.length && !problem) {
     return null
   }
@@ -85,14 +131,17 @@ export function Bookmarks({
             移除书签
           </Button>
           {open?.id === i.id && (
-            <p className="scrollbar-sleek max-h-64 overflow-auto whitespace-pre-wrap select-text">
+            <p
+              ref={reading}
+              className="scrollbar-sleek max-h-64 overflow-auto whitespace-pre-wrap select-text"
+            >
               {open.text}
             </p>
           )}
         </article>
       ))}
       {problem && (
-        <p role="alert" className="text-destructive">
+        <p ref={reading} role="alert" className="text-destructive">
           {problem}
         </p>
       )}

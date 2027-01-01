@@ -6,6 +6,10 @@ import type {
   AgentJournalItemBody,
   AgentJournalRenderItem
 } from '../../shared/agent-session/journal/agent-session-journal-types'
+import {
+  AGENT_SESSION_REPLY_BOUNDARY_FRAME,
+  AGENT_SESSION_REPLY_BOUNDARY_TEXT
+} from '../../shared/agent-session/journal/agent-session-reply-boundary'
 import { OrchestrationDb } from '../runtime/orchestration/db/orchestration-db'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { completedGroupReplies } from './bot-group-completed-replies'
@@ -126,6 +130,63 @@ it('publishes final room prose while keeping legacy archived answers in context'
   }
   expect(store.messages(groupId).some(({ mentioned }) => mentioned)).toBe(false)
   expect(cases.map(({ id }) => store.message(id)?.turns[0]?.reply)).toEqual(['done', null, null])
+
+  const view: AgentJournalItemBody = {
+    kind: 'message',
+    role: 'assistant',
+    blocks: [
+      { type: 'text', text: 'Viewed image', presentation: 'image-operation' },
+      { type: 'image-ref', path: '/work/release/board.png' }
+    ]
+  }
+  const boundary: AgentJournalItemBody = {
+    kind: 'status',
+    text: AGENT_SESSION_REPLY_BOUNDARY_TEXT,
+    providerFrame: {
+      ...AGENT_SESSION_REPLY_BOUNDARY_FRAME,
+      payload: { head: '', byteLength: 0, digest: '', truncated: false }
+    }
+  }
+  const result = 'Wait for the board. [Original](board.png)'
+  for (const { id, steps, saved, preview } of [
+    {
+      id: 'mixed',
+      steps: [view, view, say(result)],
+      saved: `Viewed image\n\nViewed image\n\n${result}`,
+      preview: result
+    },
+    {
+      id: 'literal',
+      steps: [say('Viewed image'), say(result)],
+      saved: `Viewed image\n\n${result}`,
+      preview: `Viewed image ${result}`
+    },
+    {
+      id: 'image-wake',
+      steps: [say('Previous report.'), boundary, tool, view],
+      saved: 'Viewed image',
+      preview: 'Viewed image'
+    },
+    { id: 'image-only', steps: [view], saved: 'Viewed image', preview: 'Viewed image' }
+  ]) {
+    const post = append(id)
+    if (id === 'mixed') {
+      // Reading history can save the end before the sidebar notification arrives.
+      store.update({
+        ...post,
+        turns: post.turns.map((t) => ({ ...t, reply: saved, outcome: 'success' }))
+      })
+    }
+    const turn = snapshot(id, 'success', tool, ...steps)
+    const original = structuredClone(turn.items)
+    journal.mockResolvedValueOnce({ snapshot: turn })
+    await noteBotGroupMemberReply(groups.runtime, SESSION, id)
+    const stored = store.message(id)?.turns[0]
+    expect(stored?.reply).toBe(saved)
+    expect(stored?.replyPreview).toBe(id === 'mixed' ? preview : undefined)
+    expect(turn.items).toEqual(original)
+    expect(store.listing()[0]?.latest?.text).toBe(preview)
+  }
 
   const legacy = append('legacy')
   const frozen = indexFrozenBotGroupJournal(snapshot('legacy', undefined, say('Archived answer.')))

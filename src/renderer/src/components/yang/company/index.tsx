@@ -13,6 +13,7 @@ import { Problem, hint, row } from './elements'
 export type CompanyEntry = {
   tab: 'people' | 'projects' | 'maintenance'
   workOrderId?: string
+  workOrderRevision?: number
   personId?: string
   groupId?: string
   projectId?: string

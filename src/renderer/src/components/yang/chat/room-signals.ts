@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { botGroupRoomLabel } from '@/lib/bot-group-room-label'
 import { previewLine } from './preview-line'
-import { requestLine } from './room-receipts'
+import type { BotGroupRoomTools } from '@/components/bots/bot-group-room-tools'
+import { openedRoomPreview, requestLine } from './room-receipts'
 import {
   questionCursor,
   scanQuestions,
@@ -26,6 +27,7 @@ export type RoomSignal = {
   unread: boolean
   questions?: readonly FollowUp[]
   latestQuestion?: boolean
+  opened?: { saved: string; text: string }
 }
 
 const seenKey = (id: string) => `yang.office.seen.v1:${id}`
@@ -100,6 +102,45 @@ const subscribe = (fn: () => void) => {
 }
 export function useRoomSignals() {
   return useSyncExternalStore(subscribe, () => current)
+}
+
+function showOpenedPreview(room: string, opened?: RoomSignal['opened']) {
+  const entry = registry.get(room)
+  const prior = entry?.item.opened
+  if (entry && (prior?.text !== opened?.text || prior?.saved !== opened?.saved)) {
+    entry.item = { ...entry.item, opened }
+    publish()
+  }
+}
+
+export function useOpenedRoomSignal(group: BotGroup, room: string, tools: BotGroupRoomTools) {
+  const notice = useRoomSignals().find((row) => row.room === room)
+  const { messages, sessions, loading } = tools
+  useEffect(() => {
+    const row = registry.get(room)
+    const latest = group.latest
+    if (!row || row.item !== notice || notice?.group !== group.id) {
+      return
+    }
+    const text = !loading && openedRoomPreview(group, room, row.cursor, messages, sessions)
+    showOpenedPreview(room, latest && text ? { saved: latest.text, text } : undefined)
+  }, [notice, group, room, messages, sessions, loading])
+  useEffect(() => () => showOpenedPreview(room), [room])
+  return notice
+}
+
+export function roomLatestLine(group: BotGroup, signals: readonly RoomSignal[]) {
+  const latest = group.latest
+  if (!latest) {
+    return ''
+  }
+  const rooms = signals.filter((s) => s.group === group.id)
+  const matching = rooms.filter((s) => s.at === latest.at && s.by === latest.authorName)
+  const opened =
+    matching.length === 1 && rooms.length === 1 + (group.threads?.length ?? 0)
+      ? matching[0]?.opened
+      : undefined
+  return previewLine(opened?.saved === latest.text ? opened.text : latest.text)
 }
 
 // A restored turn can have neither a reply nor an end marker. Only live session
@@ -184,7 +225,7 @@ export function summarizeRoom(
       if (t.revoked || t.continuedBy || t.error !== undefined) {
         continue
       }
-      const reply = botGroupTurnReplyText(t.reply, t.answer)
+      const reply = botGroupTurnReplyText(t.reply && (t.replyPreview ?? t.reply), t.answer)
       if (!reply) {
         continue
       }

@@ -6,7 +6,7 @@ import { liveLayout, seatAssignments, useSpace } from '../space'
 import { useDeskAction } from '../space/CheckedTool'
 import { displayTool } from '../space/action'
 import { useHomeSeats } from '../space/use-home-seats'
-import { openLayout } from '../studio'
+import { useOpenLayoutFromSpot } from '../studio'
 import { useArchive } from './stations/Archive'
 import { Suspense, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
@@ -78,6 +78,7 @@ function Scene({
     [layout, place, space, project]
   )
   const desk = useDeskAction(paused ? null : positionId, layout, assigned, company, site, go)
+  const openSpot = useOpenLayoutFromSpot(paused)
   const muted = useLifeMute()
   const isBoss = place.key === 'boss'
   const owner = place.parent && growth.get(place.seats[0])
@@ -253,7 +254,7 @@ function Scene({
         return go('group', { personId: action.id, projectId: action.projectId })
       }
       if (!action) {
-        return openLayout(instanceId)
+        return openSpot(id, instanceId)
       }
       id = action.anchor
     }

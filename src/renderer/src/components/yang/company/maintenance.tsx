@@ -17,6 +17,7 @@ import { prepareGroupDraft } from './project-draft'
 import type { CompanyEntry } from './index'
 import type { ProjectProps } from './project-page'
 import { ManagerDispatch } from '../works/ManagerDispatch'
+import { PastWorkOrder } from '../works/WorkHistory'
 import { WorkCard } from '../works/WorkActions'
 import { submitWorksRequest, useWorkOrders } from '../works/store'
 import { workStatusLabel } from '../works/model'
@@ -26,6 +27,8 @@ import { orderTitle, staffLabel } from '../works/identity'
 import { reportScreen, runningBuild } from '../works/runtime'
 import { toolRequest } from '../works/tool-link'
 import type { WorkshopRequest } from '../workshop/improvement'
+
+type OrderLink = Pick<CompanyEntry, 'workOrderId' | 'workOrderRevision'>
 
 export function Maintenance({
   company,
@@ -39,7 +42,9 @@ export function Maintenance({
 }) {
   const { directory, bots, groups, people } = company
   const orders = useWorkOrders()
-  const [selected, select] = useState(source?.workOrderId)
+  const [link, setLink] = useState<OrderLink>(source ?? {})
+  const { workOrderId: selected, workOrderRevision: revision } = link
+  const select = (workOrderId?: string) => setLink({ workOrderId })
   const selectedOrder = orders.find((o) => o.id === selected)
   const [kind, setKind] = useState<RequestKind>(
     source?.groupId && !source.subject && !source.personId ? 'conflict' : 'repair'
@@ -210,6 +215,17 @@ export function Maintenance({
           setPending(false)
         }
       })
+  }
+  // A group link addresses one edition. Never give an earlier post the new edition's actions.
+  if (selectedOrder && revision !== undefined && selectedOrder.revision !== revision) {
+    return (
+      <PastWorkOrder
+        order={selectedOrder}
+        revision={revision}
+        company={company}
+        onCurrent={() => select(selectedOrder.id)}
+      />
+    )
   }
   return (
     <>

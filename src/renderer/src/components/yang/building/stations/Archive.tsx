@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BookOpen, LibraryBig, RefreshCw } from 'lucide-react'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Bookcase } from './Bookcase'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,7 +37,11 @@ const shelf = [
   [71.8, 7.5]
 ]
 
-function display(rows: readonly Delivery[], entries: KnowledgeBookmark[]): Book[] {
+function display(
+  rows: readonly Delivery[],
+  entries: KnowledgeBookmark[],
+  sources: KnowledgeSource[]
+): Book[] {
   const books: Book[] = []
   const recentlyPinned = entries.toReversed()
   const copies = rows.slice().sort((a, b) => b.recorded - a.recorded)
@@ -46,7 +51,12 @@ function display(rows: readonly Delivery[], entries: KnowledgeBookmark[]): Book[
       return
     }
     const [x, y] = slot
-    const title = entry ? (entry.shared ? entry.title : '个人书签') : row?.filename
+    const source = entry && sources.find((s) => s.id === entry.sourceId)
+    const title = entry
+      ? entry.shared
+        ? entry.title
+        : [`个人书签 ${books.length + 1}`, source?.name].filter(Boolean).join(' · ')
+      : row?.filename
     const item: PlayItem = {
       id: entry ? `archive/mark/${entry.id}` : `archive/copy/${row?.id}`,
       label: `${entry ? '原库' : '留版'} · ${title || '未命名'}`,
@@ -183,7 +193,8 @@ export function useArchive(
   go: Navigate
 ) {
   const { directory, groups, problem } = company
-  const origin = JSON.stringify([enabled, initialPerson, initialRoom])
+  const profile = useAppStoreKey('activeOrcaProfileId')
+  const origin = JSON.stringify([profile, enabled, initialPerson, initialRoom])
   const [pinned, setPinned] = useState<{ origin: string; scope: KnowledgeScope }>()
   const [picking, select] = useState<string>()
   const { personId, projectId } =
@@ -196,12 +207,14 @@ export function useArchive(
   const project = anchor?.projectId
   const task = anchor?.taskId
   const target = useMemo(
-    () => (owner && project ? { personId: owner, projectId: project, taskId: task } : undefined),
-    [owner, project, task]
+    () =>
+      profile && owner && project
+        ? { personId: owner, projectId: project, taskId: task }
+        : undefined,
+    [profile, owner, project, task]
   )
-  const key = JSON.stringify([owner, project, task])
   const [index, setIndex] = useState<Index>()
-  const [choice, choose] = useState<{ key: string; id: string }>()
+  const [choice, choose] = useState<{ target: KnowledgeTarget; id: string }>()
   const [revision, revise] = useState(0)
   const refresh = useCallback(() => revise((v) => v + 1), [])
   useEffect(() => {
@@ -229,9 +242,16 @@ export function useArchive(
   }, [target, revision, refresh])
   const current = index?.target === target && target ? index : undefined
   const books = enabled
-    ? display(projectId ? rows.filter((r) => r.room === projectId) : rows, current?.entries ?? [])
+    ? display(
+        projectId ? rows.filter((r) => r.room === projectId) : rows,
+        current?.entries ?? [],
+        current?.sources ?? []
+      )
     : []
-  const entry = choice?.key === key ? current?.entries.find((e) => e.id === choice.id) : undefined
+  const entry =
+    choice && choice.target === target
+      ? current?.entries.find((e) => e.id === choice.id)
+      : undefined
   function open(id: string) {
     if (enabled && id === 'shelf') {
       select(origin)
@@ -244,7 +264,7 @@ export function useArchive(
     if (picked?.row) {
       go('gallery', { itemId: picked.row.id, projectId: picked.row.room })
     } else if (picked?.entry && target) {
-      choose({ key, id: picked.entry.id })
+      choose({ target, id: picked.entry.id })
     }
     return true
   }
@@ -265,7 +285,7 @@ export function useArchive(
           go('knowledge', scope)
         }}
       />
-    ) : entry && target ? (
+    ) : entry && target && profile ? (
       <Dialog
         open
         onOpenChange={() => {
@@ -281,7 +301,11 @@ export function useArchive(
           refresh={refresh}
           browse={() => {
             choose(undefined)
-            go('knowledge', { personId, projectId })
+            go('knowledge', {
+              personId,
+              projectId,
+              bookmark: { profile, id: entry.id, sourceId: entry.sourceId, taskId: entry.taskId }
+            })
           }}
         />
       </Dialog>

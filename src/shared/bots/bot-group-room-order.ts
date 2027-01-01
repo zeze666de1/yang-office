@@ -46,7 +46,14 @@ export function botGroupRoomTimeline(
     for (const turn of message.turns) {
       const reply = posted.get(turn.operationId)
       if (reply) {
-        posted.set(turn.operationId, { ...reply, turn: { ...turn, reply: reply.turn.reply } })
+        posted.set(turn.operationId, {
+          ...reply,
+          turn: {
+            ...turn,
+            reply: reply.turn.reply,
+            replyPreview: turn.reply === reply.turn.reply ? turn.replyPreview : undefined
+          }
+        })
       }
     }
   }

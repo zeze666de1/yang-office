@@ -229,7 +229,9 @@ export default function Counter({
               onTools={(id) => go('gear', { personId: id })}
             />
           )}
-          {desk === 'knowledge' && <Knowledge {...scope} />}
+          {desk === 'knowledge' && (
+            <Knowledge key={target.bookmark?.id} {...scope} bookmark={target.bookmark} />
+          )}
           {desk === 'engines' && <Engine {...scope} />}
           {desk === 'ledger' && (
             <div className="scrollbar-sleek min-h-0 flex-1 overflow-y-auto p-4">

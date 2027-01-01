@@ -1,4 +1,5 @@
 import { Notification, ipcMain, powerMonitor } from 'electron'
+import { skipsWindowsRegistration } from '../../startup/windows-registration'
 import { readDesktopAwayState } from '../../notifications/desktop-away-state'
 import { closeDesktopNotification } from '../../notifications/desktop-notification'
 import type { Store } from '../../persistence/loading-store/store'
@@ -210,7 +211,8 @@ export function registerNotificationHandlers(store: Store, runtime?: OrcaRuntime
             findActiveWindow: (request) => findNotificationTargetWindow(request, runtime),
             isWindowVisible: isMainWindowVisible,
             setTrayAttention,
-            isNotificationSupported: () => Notification.isSupported(),
+            isNotificationSupported: () =>
+              !skipsWindowsRegistration() && Notification.isSupported(),
             dispatchMobileNotification: runtime
               ? (payload) => runtime.dispatchMobileNotification(payload)
               : null,

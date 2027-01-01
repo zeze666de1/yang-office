@@ -4,10 +4,11 @@ import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { request } from './request'
 import { Manager } from './manager'
 import { PersonalMemory } from './Memory'
-import { Bookmarks } from './Bookmarks'
+import { Bookmarks, MissingBookmarkSource } from './Bookmarks'
 import { preferenceKey, preference as readPreference } from './context'
 import { Automatic } from './Automatic'
 import { useCompany } from '../company/roster'
+import type { Destination } from '../building/places'
 import { knowledgeRoom } from '../../../../../shared/yang-knowledge/room'
 import { BookOpen, Database, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { WriteBack } from './WriteBack'
 import type {
   KnowledgeHit,
   KnowledgeScope,
+  KnowledgeTarget,
   KnowledgeSource,
   KnowledgeReply
 } from '../../../../../shared/yang-knowledge'
@@ -30,12 +32,14 @@ const messages = {
 }
 
 type Group = { source: KnowledgeSource; hits: KnowledgeHit[]; error?: string }
+type Arrival = Pick<Destination, 'bookmark'>
 
 function Browser({
   scope,
   sources,
+  bookmark,
   taskId
-}: {
+}: Arrival & {
   scope: KnowledgeScope
   sources: KnowledgeSource[]
   taskId?: string
@@ -132,6 +136,9 @@ function Browser({
     setBusy(false)
   }
   if (!sources.length) {
+    if (bookmark) {
+      return <MissingBookmarkSource />
+    }
     return <p className="text-muted-foreground">暂无来源。可为当前人员和项目添加知识源。</p>
   }
   return (
@@ -177,6 +184,7 @@ function Browser({
       <Bookmarks
         target={target}
         sources={sources}
+        bookmark={bookmark}
         revision={revision}
         refresh={() => refresh((v) => v + 1)}
       />
@@ -299,8 +307,9 @@ function ScopeView({
   personId,
   projectId,
   taskId,
+  bookmark,
   reload
-}: KnowledgeScope & { taskId?: string; reload: () => void }) {
+}: KnowledgeTarget & Arrival & { reload: () => void }) {
   const [result, setResult] = useState<KnowledgeReply>()
   useEffect(() => {
     let live = true
@@ -323,15 +332,16 @@ function ScopeView({
       </p>
     )
   }
+  const scope = { personId, projectId }
   return (
     <>
-      <Manager scope={{ personId, projectId }} sources={result.sources} reload={reload} />
+      <Manager scope={scope} sources={result.sources} reload={reload} />
       {taskId && (
         <p className="text-xs text-muted-foreground">
           使用所属项目的来源。常用项、自动检索和新增书签只设置到当前话题。
         </p>
       )}
-      <Browser scope={{ personId, projectId }} taskId={taskId} sources={result.sources} />
+      <Browser scope={scope} taskId={taskId} sources={result.sources} bookmark={bookmark} />
     </>
   )
 }
@@ -339,8 +349,9 @@ function ScopeView({
 export default function KnowledgePanel({
   personId,
   projectId,
+  bookmark,
   taskId
-}: Partial<KnowledgeScope> & { taskId?: string }) {
+}: Partial<KnowledgeTarget> & Arrival) {
   const [revision, setRevision] = useState(0)
   const profile = useAppStoreKey('activeOrcaProfileId')
   const { groups, directory, problem } = useCompany()
@@ -348,6 +359,13 @@ export default function KnowledgePanel({
     profile && personId && projectId && !problem
       ? knowledgeRoom(groups, directory, { personId, projectId, taskId })
       : null
+  const scopeKey = JSON.stringify([profile, personId, projectId, taskId, revision])
+  const [arrival, clearArrival] = useState(() =>
+    bookmark && bookmark.profile === profile ? { scopeKey, bookmark } : undefined
+  )
+  if (arrival && (!target || arrival.scopeKey !== scopeKey || arrival.bookmark !== bookmark)) {
+    clearArrival(undefined)
+  }
   return (
     <section
       aria-label="知识源"
@@ -370,7 +388,8 @@ export default function KnowledgePanel({
         {target ? (
           <ScopeView
             reload={() => setRevision((v) => v + 1)}
-            key={JSON.stringify([profile, personId, projectId, taskId, revision])}
+            key={scopeKey}
+            bookmark={arrival?.bookmark}
             {...target}
           />
         ) : (
