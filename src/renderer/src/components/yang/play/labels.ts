@@ -137,7 +137,7 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
       }
       // The edit button needs a wider margin than the labels.
       if (nearby) {
-        const inset = el.hasAttribute('data-item') ? 0 : 0.32
+        const inset = el.matches('[data-item], [data-project-board]') ? 0 : 0.32
         reserved.push({
           x: x + w * inset,
           y: y + h * inset,

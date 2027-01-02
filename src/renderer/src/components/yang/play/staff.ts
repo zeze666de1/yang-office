@@ -32,7 +32,9 @@ export function itemSpot(room: Room, item: Fixture) {
       }
     }
   }
-  return item.piece
+  const anchor = item.piece && room.space?.anchors.get(item.piece.instanceId)
+  const projectBoard = room.key === 'project' && anchor === 'board'
+  return item.piece && !projectBoard
     ? offsetSeatVisit(room, item.stand, item.piece.instanceId)
     : room.floor.place(item.stand, occupied(room), 9)
 }
