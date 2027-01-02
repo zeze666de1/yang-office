@@ -99,6 +99,7 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
     let boardBox: Box | undefined
     const centres: Box[] = []
     const reserved: Box[] = []
+    const projectRoom = nearby?.closest('.yp-room[data-room="project"]')
     let artwork: HTMLElement | undefined
     let restore: HTMLElement | undefined
     for (const el of host.querySelectorAll<HTMLElement>('.yp-object')) {
@@ -135,9 +136,9 @@ export function pawnLabels(host: HTMLElement, compass?: CompassLayout) {
       if (mail && overlap(centre, mail)) {
         stops.push({ x, y, w, h })
       }
-      // The edit button needs a wider margin than the labels.
+      // A project board's edit button can land on a neighbouring cabinet or chair.
       if (nearby) {
-        const inset = el.matches('[data-item], [data-project-board]') ? 0 : 0.32
+        const inset = projectRoom || el.hasAttribute('data-item') ? 0 : 0.32
         reserved.push({
           x: x + w * inset,
           y: y + h * inset,

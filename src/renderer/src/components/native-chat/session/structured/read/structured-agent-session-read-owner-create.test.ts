@@ -85,11 +85,30 @@ function loadDeepOwner(sessionId: string) {
   return { owner, deactivate }
 }
 
-describe('structured read owner parked history retention', () => {
+describe('structured read owner', () => {
   afterEach(() => {
     transportMock.current = null
     resetStructuredAgentSessionReadOwnersForTests()
   })
+
+  it.each([
+    { sessionId: 'bot-group-member-a', enabled: true, expected: false },
+    { sessionId: 'bot-home-a', enabled: true, expected: true },
+    { sessionId: 'bot-home-a', enabled: false, expected: false }
+  ])(
+    'keeps live replies while limiting suggestions for $sessionId (enabled=$enabled)',
+    ({ sessionId, enabled, expected }) => {
+      const state = EFFECTS.getState()
+      if (state.settings) {
+        state.settings.nativeChatPromptSuggestions = enabled
+      }
+      const owner = getStructuredAgentSessionReadOwner(sessionId, TARGET)
+      const deactivate = owner.activate({ ...EFFECTS, getState: () => state })
+      expect(transportMock.current?.replyText?.shown()).toBe(true)
+      expect(transportMock.current?.showsPromptSuggestions).toBe(expected)
+      deactivate()
+    }
+  )
 
   it('keeps loaded rows across release and kept-owner reuse when parked, and unparks on retainHistory or trimHistory', () => {
     const { owner, deactivate } = loadDeepOwner('parked-session')

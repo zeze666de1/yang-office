@@ -1,4 +1,5 @@
 import type { AgentProviderSessionMetadata } from '../../../../../../../shared/agent-session/lifecycle/agent-session-resume'
+import { isBotGroupMemberSession } from '../../../../../../../shared/bots/bot-group'
 import { startStructuredAgentSessionReadTransport } from './structured-agent-session-read-transport'
 import { nativeChatShowsPromptSuggestions } from '../../../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -55,7 +56,10 @@ export function createReadOwnerTransport(
       apply({ type: 'loading' })
     }
     const transport = startStructuredAgentSessionReadTransport({
-      showsPromptSuggestions: nativeChatShowsPromptSuggestions(effects.getState().settings),
+      // The room has one shared composer and never displays individual members' suggestions.
+      showsPromptSuggestions:
+        !isBotGroupMemberSession(sessionId) &&
+        nativeChatShowsPromptSuggestions(effects.getState().settings),
       replyText: getReplyText(),
       subscribeRetryNow: effects.subscribeRetryNow,
       applyRequests: apply,

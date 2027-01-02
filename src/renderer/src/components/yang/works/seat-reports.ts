@@ -27,6 +27,7 @@ function seatSchedule(line: string, scope: Scope) {
 }
 
 const pending = /^(?:但)?(?:回执|卡片|原单|工务单)(?:目前|仍|还|依然)*(?:显示|标为|记为)待复?核$/
+export { pending as pendingSeatCard }
 const limit = /^(?:只|仅)(?:限于?|做|在)?(?:楼内|室内|本楼|本地)的?(?:试摆|演练|试装)$/
 
 // Only peer progress, never a grant. Resolve the recipient before parsing the tasks.

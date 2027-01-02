@@ -1,7 +1,7 @@
 import * as rule from './instructions'
 import { refusalOrLimit } from './repair-scope'
-import { seatCrew, seatDetail, seatReference, seatReport, seatUpdate } from './seat-reports'
-import { seatPlan, type Scope } from './seat-plan'
+import { seatCrew, seatDetail, seatReference, seatReport } from './seat-reports'
+import { seatPlan, seatStatus, seatStep, type Scope } from './seat-plan'
 
 export { hasDecisionText } from './instructions'
 
@@ -199,19 +199,15 @@ export function progressOnly(answer: string, scope?: Scope) {
   if (!lines.length || otherVersion(words, scope)) {
     return false
   }
+  if (scope && seatStatus(lines, scope)) {
+    return true
+  }
   if (rule.hasDecisionText(words)) {
     return scope?.kind === 'seat' && !!scope.peerUpdate && seatReport(lines, scope)
   }
   const ack =
     /^(?:已?收到|谢谢|辛苦了|知道了|好的|已结单|已交件|已留版|验收通过|已回传|已接手|收件完成|复核通过|已交付|请查收)$/
-  return lines.every(
-    (line) =>
-      ack.test(line) ||
-      (scope?.kind === 'seat' &&
-        (rule.seatInstruction(line, scope) ||
-          rule.handoffStep(line, scope) ||
-          (scope.peerUpdate && (rule.seatProgress(line, scope) || seatUpdate(line, scope)))))
-  )
+  return lines.every((line) => ack.test(line) || (scope?.kind === 'seat' && seatStep(line, scope)))
 }
 
 export function repairReply(answer: string, hasFile: boolean) {

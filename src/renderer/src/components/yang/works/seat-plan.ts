@@ -1,10 +1,96 @@
+import { deliveryLinks } from '../../../../../shared/yang-delivery-links'
 import type { SessionRow } from '../workshop/history'
-import type { WorkOrder } from './model'
+import type { WorkOrder, WorkReceipt } from './model'
 import { seatPriority } from './brief'
 import * as rule from './instructions'
-import { seatDetail, preserveDraft } from './seat-reports'
+import { pendingSeatCard, seatDetail, seatUpdate, preserveDraft } from './seat-reports'
 
-export type Scope = rule.Scope & { survey?: { designer: string; request: string } }
+export type Scope = rule.Scope & {
+  survey?: { designer: string; request: string }
+  approvalPosts?: ReadonlySet<number>
+  productionLink?: string
+}
+
+// Only earlier receipts from this read can substantiate a report about the card.
+export function seatFollowUp(prior: WorkReceipt[], rows: SessionRow[]) {
+  const approvalPosts = new Set(
+    prior.flatMap((r) =>
+      r.role === 'manager' && r.action === 'approve' && r.sequence ? [r.sequence] : []
+    )
+  )
+  const production = prior.findLast((r) => r.role === 'production')
+  const source =
+    production?.action === 'deliver' && production.deliveryIds.length === 1
+      ? rows.find((r) => r.turn.operationId === production.operationId)
+      : undefined
+  const links = source ? deliveryLinks(source.turn) : []
+  return {
+    peerUpdate: true,
+    approvalPosts,
+    productionLink: links.length === 1 ? links[0].href : undefined
+  }
+}
+
+function sentToWorks(text: string, scope: Scope) {
+  return (
+    !!scope.productionLink &&
+    /^已(?:按|将|把)?(?:核对|核验|复核)(?:一致|通过|无误)的生产(?:交件|清单|原件)(?:转交|交给?|交由)工务(?:部|总监)?(?:接手|负责)?(?:安装|施工)$/.test(
+      text
+    )
+  )
+}
+
+export function seatStep(line: string, scope: Scope) {
+  return (
+    rule.seatInstruction(line, scope) ||
+    rule.handoffStep(line, scope) ||
+    (scope.peerUpdate &&
+      (rule.seatProgress(line, scope) || seatUpdate(line, scope) || sentToWorks(line, scope)))
+  )
+}
+
+export function seatStatus(lines: string[], scope: Scope) {
+  if (!scope.orderId || scope.kind !== 'seat' || !scope.peerUpdate) {
+    return false
+  }
+  const { approvalPosts, productionLink } = scope
+  if (!approvalPosts?.size) {
+    return false
+  }
+  return scope.beneficiary.some((name) => {
+    const seat = `${name}工位`
+    const status = lines.map((line) => (line.startsWith(seat) ? line.slice(seat.length) : line))
+    if (!status.some((s) => pendingSeatCard.test(s.replace(/\s/g, '')))) {
+      return false
+    }
+    return status.every((part) => {
+      const line = part.replace(/\s/g, '')
+      const cited = /^第(\d+)(?:帖|条)已(?:记录|登记)(?:批准施工|同意开工)$/.exec(line)
+      if (cited) {
+        return approvalPosts.has(Number(cited[1]))
+      }
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part)
+      if (link) {
+        const label = link[1].replace(/[｜|](?:生产)?(?:交件|交付)?原件$/, '')
+        return link[2] === productionLink && label === `${seat}.json`
+      }
+      return (
+        pendingSeatCard.test(line) ||
+        /^(?:当前|目前)?卡在(?:总)?经理审批(?:状态|环节)$/.test(line) ||
+        /^(?:但)?(?:后续)?(?:总)?经理回执(?:又|仍)?显示待复?核$/.test(line) ||
+        /^(?:设计|生产|工务|、|和|及)+(?:三方)?回执(?:均|都)?已(?:到位|收齐)$/.test(line) ||
+        /^已(?:核对|核验)(?:六|6)个?字段(?:及|与|和)(?:关联)?留版$/.test(line) ||
+        /^(?:内容|字段)(?:一致|相符)$/.test(line) ||
+        /^(?:目前|当前)?(?:未见|暂无)(?:安装|施工)完成记录$/.test(line) ||
+        /^(?:原[一二两三四五六七八九十\d]+席|工具|通路|通道|、|和|及)+(?:仍|均)?待现场(?:复核|核验)$/.test(
+          line
+        ) ||
+        (line.startsWith(name) && /^本人尚?未(?:试用|试坐)$/.test(line.slice(name.length))) ||
+        /^不代(?:报|为确认)验收通过$/.test(line)
+      )
+    })
+  })
+}
 
 // Only the original manager's own handoff to a designer on this ticket.
 // A designer's account of the decision cannot grant approval.
@@ -45,6 +131,14 @@ const card = /^(?:如|若)工务接手后仍显示待复?核,在原单说明(?:�
 
 export function seatPlan(steps: string[], scope: Scope) {
   const { survey, title, orderId, beneficiary, people } = scope
+  if (
+    scope.kind === 'seat' &&
+    orderId &&
+    scope.peerUpdate &&
+    steps.every((s) => sentToWorks(s, scope))
+  ) {
+    return true
+  }
   if (
     !survey ||
     !title ||

@@ -9,7 +9,7 @@ import { continuationPost, continuationReceipts } from './continuation'
 import { deliverySteers, sameTicket } from './delivery-steers'
 import { directQuestion, repairReceipts } from './repair-approval'
 import { reuseReceipts } from './reuse-approval'
-import { seatSurvey } from './seat-plan'
+import { seatFollowUp, seatSurvey } from './seat-plan'
 import { seatRow } from './reuse-evidence'
 import { beneficiaryNames, confirmedSelection, designCheck, peerUpdate } from './seat-replies'
 import { readPeerAnswer, wiringRoom } from './wiring-evidence'
@@ -174,7 +174,8 @@ export function observe(
   const report = latest
     ? assigned.filter((row) => row.post.author.kind !== 'owner' || row === latest)
     : assigned
-  const receipts = report.map((row): WorkReceipt => {
+  const receipts: WorkReceipt[] = []
+  for (const row of report) {
     const { post, turn, answer, room } = row
     const handoffs = assigned
       .filter(
@@ -205,7 +206,7 @@ export function observe(
       asked: expand
         ? assigned.filter((r) => directQuestion(row, r)).map((r) => r.turn.botName)
         : [],
-      peerUpdate: expand && peerUpdate(row, assigned)
+      ...(expand && peerUpdate(row, assigned) && seatFollowUp(receipts, report))
     }
     const approver =
       assignment.recipient !== 'producer' &&
@@ -287,7 +288,7 @@ export function observe(
         action = 'test'
       }
     }
-    return {
+    receipts.push({
       botId: turn.botId,
       operationId: turn.operationId,
       sessionId: turn.sessionId,
@@ -296,8 +297,8 @@ export function observe(
       action,
       role,
       deliveryIds: files.map((f) => f.id)
-    }
-  })
+    })
+  }
   const reviewed = order.seatReuse
     ? reuseReceipts(order, company, report, receipts, deliveries)
     : repairReceipts(order, company, report, receipts, deliveries)

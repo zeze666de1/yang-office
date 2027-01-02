@@ -49,6 +49,49 @@ const worksUpdate = [
 const peer = { ...meeting, peerUpdate: true }
 
 describe('same-order manager follow-ups', () => {
+  it('separates a decision with a handoff from a later report citing an earlier approval', () => {
+    const productionLink = 'F:/orders/小叶工位.json'
+    const read = {
+      ...scope,
+      orderId: 'seat',
+      peerUpdate: true,
+      productionLink,
+      approvalPosts: new Set([8, 10])
+    }
+    const handoff = '已按核对一致的生产交件交工务接手安装。'
+    const grant = `批准施工，${handoff}`
+    const report = [
+      '**小叶工位原单仍显示待核，卡在经理审批状态。**',
+      '第 8 帖已记录批准施工，但后续经理回执又显示待核。设计、生产和工务回执均已到位。',
+      `[小叶工位.json｜生产交件原件](${productionLink})`,
+      '已核对六个字段及关联留版，内容一致。目前未见安装完成记录。',
+      '原三席、工具和通路仍待现场复核，小叶本人尚未试用，不代报验收通过。'
+    ].join('\n')
+    expect(review(grant, read)).toBe('approve')
+    expect(review('同意开工。已将核验通过的生产清单转交工务负责施工。', read)).toBe('approve')
+    expect(review(handoff, read)).toBe('review')
+    expect(progressOnly(handoff, read)).toBe(true)
+    expect(progressOnly('原单仍显示待核，小叶本人未试坐。', read)).toBe(true)
+    expect(review(report, read)).toBe('review')
+    expect(progressOnly(report, read)).toBe(true)
+    expect(progressOnly(report, { ...read, peerUpdate: false })).toBe(false)
+    expect(progressOnly(report, { ...read, approvalPosts: new Set([10]) })).toBe(false)
+    expect(progressOnly(report.replace(productionLink, 'F:/other/小叶工位.json'), read)).toBe(false)
+    expect(progressOnly(report.replace('小叶本人', '小松本人'), read)).toBe(false)
+    for (const base of [grant, report]) {
+      for (const change of [
+        '撤回批准。',
+        '不批准施工。',
+        '暂停安装。',
+        '等老板确认。',
+        '改为第4版。'
+      ]) {
+        expect(review(base + change, read)).not.toBe('approve')
+        expect(progressOnly(base + change, read)).toBe(false)
+      }
+    }
+  })
+
   it('recognizes both peer reports without granting a new approval or erasing the old one', () => {
     for (const message of [productionUpdate, worksUpdate]) {
       expect(review(message, peer)).toBe('review')
